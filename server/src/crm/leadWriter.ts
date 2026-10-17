@@ -1,4 +1,5 @@
 import { normalizeEmail } from '../intake/dossier.js'
+import { instagramHandle, instagramUrl } from '../intake/links.js'
 import { crm } from './crmClient.js'
 import type { CrmLead } from './types.js'
 
@@ -22,7 +23,9 @@ export async function saveFoundEmail(leadId: number, email: string, note: string
     city: lead.city,
     address: lead.address,
     website: lead.website,
-    instagram: lead.instagram,
+    // El CRM rechaza los enlaces de Instagram que no llevan a un perfil (p. ej. la pantalla de login
+    // sin ?next=): se envía el perfil limpio, o nada si el enlace no servía.
+    instagram: instagramFor(lead.instagram),
     facebook: lead.facebook,
     tiktok: lead.tiktok,
     linkedin: lead.linkedin,
@@ -44,4 +47,9 @@ export async function saveFoundEmail(leadId: number, email: string, note: string
     description: note.slice(0, 5000),
   })
   return 'SAVED'
+}
+
+function instagramFor(raw: string | null): string | null {
+  const handle = instagramHandle(raw)
+  return handle ? instagramUrl(handle) : null
 }
