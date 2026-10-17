@@ -1,4 +1,5 @@
 import type { CrmLead, CrmResearch, LeadPriority, OpportunityLevel, OrderChannel } from '../crm/types.js'
+import { cleanFacebook, instagramHandle, instagramUrl, isRealWebsite } from './links.js'
 
 /**
  * Ficha normalizada de un negocio: lo que reciben los agentes.
@@ -12,7 +13,13 @@ export interface Dossier {
   countryCode: string | null
   address: string | null
   website: string | null
-  socials: { instagram: string | null; facebook: string | null; tiktok: string | null; linkedin: string | null }
+  socials: {
+    instagram: string | null
+    instagramHandle: string | null
+    facebook: string | null
+    tiktok: string | null
+    linkedin: string | null
+  }
   email: string | null
   emailKind: EmailKind | null
   phone: string | null
@@ -70,6 +77,8 @@ function clean(value: string | null | undefined): string | null {
 
 export function buildDossier(lead: CrmLead, research: CrmResearch | null): Dossier {
   const email = normalizeEmail(lead.email)
+  // A veces el Instagram está en el campo "Web".
+  const handle = instagramHandle(lead.instagram) ?? instagramHandle(lead.website)
   return {
     id: lead.id,
     businessName: lead.businessName.trim(),
@@ -77,10 +86,11 @@ export function buildDossier(lead: CrmLead, research: CrmResearch | null): Dossi
     city: clean(lead.city),
     countryCode: clean(lead.countryCode)?.toUpperCase() ?? null,
     address: clean(lead.address),
-    website: clean(lead.website),
+    website: isRealWebsite(lead.website) ? clean(lead.website) : null,
     socials: {
-      instagram: clean(lead.instagram),
-      facebook: clean(lead.facebook),
+      instagram: handle ? instagramUrl(handle) : null,
+      instagramHandle: handle,
+      facebook: cleanFacebook(lead.facebook),
       tiktok: clean(lead.tiktok),
       linkedin: clean(lead.linkedin),
     },

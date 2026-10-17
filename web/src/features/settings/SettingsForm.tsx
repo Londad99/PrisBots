@@ -85,6 +85,13 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
           <SecretInput label="Key C" {...secretProps('groqKeyC')} />
         </Section>
 
+        <Section
+          title="Brave Search"
+          description="La usa el buscador de contacto para encontrar el correo de los negocios que no lo tienen. Cada búsqueda gasta una consulta de tu plan."
+        >
+          <SecretInput label="API key de Brave Search" {...secretProps('braveApiKey')} />
+        </Section>
+
         <Section title="Modelos locales" description="Ollama debe estar instalado y abierto en este equipo.">
           <TextInput
             label="URL de Ollama"

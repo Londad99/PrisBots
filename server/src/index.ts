@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
 import { env } from './config/env.js'
 import { localOnly } from './localOnly.js'
+import { contactFinderRoutes } from './routes/contactFinder.js'
 import { intakeRoutes } from './routes/intake.js'
 import { settingsRoutes } from './routes/settings.js'
 import { statusRoutes } from './routes/status.js'
@@ -12,6 +13,7 @@ const app = new Hono()
   .route('/status', statusRoutes)
   .route('/settings', settingsRoutes)
   .route('/intake', intakeRoutes)
+  .route('/contact-finder', contactFinderRoutes)
 
 // Solo escucha en esta máquina: PrisBots no se expone a la red.
 serve({ fetch: app.fetch, port: env.PRISBOTS_PORT, hostname: '127.0.0.1' }, ({ port }) => {

@@ -10,7 +10,8 @@ test('permite los endpoints de la lista, con o sin query', () => {
 })
 
 test('rechaza métodos no listados aunque la ruta exista', () => {
-  assert.equal(isAllowed('PUT', '/api/leads/42'), false)
+  assert.equal(isAllowed('PUT', '/api/leads/42/research/1'), false)
+  assert.equal(isAllowed('PUT', '/api/users/1'), false)
   assert.equal(isAllowed('POST', '/api/leads/42/status'), false)
 })
 

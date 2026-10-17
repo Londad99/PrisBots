@@ -16,6 +16,8 @@ const ALLOWED: ReadonlyArray<readonly [HttpMethod, RegExp]> = [
   ['POST', route(`/api/review/${ID}/claim`)],
   ['POST', route(`/api/review/${ID}/return`)],
   ['GET', route(`/api/leads/${ID}`)],
+  // Solo para guardar el correo que encuentra el buscador de contacto (crm/leadWriter.ts).
+  ['PUT', route(`/api/leads/${ID}`)],
   ['GET', route(`/api/leads/${ID}/research`)],
   ['GET', route(`/api/leads/${ID}/interactions`)],
   ['POST', route(`/api/leads/${ID}/interactions`)],

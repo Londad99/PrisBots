@@ -4,7 +4,9 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
-**Fase 1 terminada:** el **receptor** lee del CRM todos los negocios en «Listo para contactar», arma la ficha de cada uno y los separa en tres carriles: **Listo** (Colombia, con investigación y correo válido), **Sin correo** y **Excluido** (fuera de Colombia, sin investigación o ya contactado). La pestaña **Negocios** muestra los carriles, la ficha en Markdown de cada negocio y el lote en TOON que recibirán los analizadores, con su ahorro frente a JSON.
+**Fase 1.5 terminada:** el **buscador de contacto** busca el correo de los negocios del carril «Sin correo»: primero en su web (página de inicio y de contacto), y si no, con **Brave Search** (hasta 3 búsquedas: por nombre y ciudad, y por el usuario de Instagram), leyendo los fragmentos de los resultados (incluidas las biografías de redes sociales) y abriendo hasta 3 páginas que no sean redes. Un modelo de Groq (`openai/gpt-oss-120b`) decide qué correo es de verdad del negocio, se comprueba que su dominio reciba correo (registro MX) y, si la confianza es alta o media, se guarda en el CRM con una interacción que deja la fuente. Funciona en segundo plano desde la pestaña Negocios y recuerda cada resultado para no gastar búsquedas repetidas.
+
+**Fase 1:** el **receptor** lee del CRM todos los negocios en «Listo para contactar», arma la ficha de cada uno y los separa en tres carriles: **Listo** (Colombia, con investigación y correo válido), **Sin correo** y **Excluido** (fuera de Colombia, sin investigación o ya contactado). La pestaña **Negocios** muestra los carriles, la ficha en Markdown de cada negocio y el lote en TOON que recibirán los analizadores, con su ahorro frente a JSON.
 
 Fase 0: pantalla de **Ajustes** (CRM, keys de Groq, Ollama y modo simulación), inicio de sesión del bot con lista blanca de endpoints y pantalla de **Estado**.
 
@@ -12,6 +14,7 @@ Fase 0: pantalla de **Ajustes** (CRM, keys de Groq, Ollama y modo simulación), 
 |---|---|
 | 0 · Esqueleto, ajustes y conexiones | ✅ |
 | 1 · Receptor y vista de solo lectura (TOON/MD) | ✅ |
+| 1.5 · Buscador de contacto (web propia + Brave Search) | ✅ |
 | 2 · Paquetes, agentes y supervisión (simulación) | ⏳ |
 | 3 · Dominio y envío real con tu clic | — |
 | 4 · Seguimiento (IMAP) | — |
@@ -37,10 +40,22 @@ Abre http://127.0.0.1:5180.
 ### 3. Configurar en **Ajustes**
 - **Prismond CRM:** URL de la **API** (`https://prismond-crm-675530218344.us-east1.run.app`, no la de Vercel), correo y contraseña del bot.
 - **Groq:** las keys A, B y C.
+- **Brave Search:** la API key (ver «Cómo sacar la key de Brave Search» abajo).
 - **Ollama:** la URL (por defecto `http://127.0.0.1:11434`).
 - **Modo simulación:** déjalo activado hasta la fase 3.
 
 Después, en **Estado**, cada conexión debe aparecer como «Conectado».
+
+## Cómo sacar la key de Brave Search
+
+1. Entra en https://api-dashboard.search.brave.com y crea una cuenta (correo y contraseña).
+2. Ve a **Plans** (Planes) y elige el plan gratuito de **Search** (unas 2.000 consultas al mes, 1 por segundo). Brave puede pedir una tarjeta para verificar la cuenta aunque el plan sea gratis; no cobra mientras no cambies de plan.
+3. Ve a **API Keys** → **Add API key**, ponle un nombre (por ejemplo, `PrisBots`) y elige la suscripción gratuita.
+4. Copia la key.
+5. En PrisBots → **Ajustes** → **Brave Search**, pégala y pulsa **Guardar ajustes**.
+6. En **Estado**, «Brave Search» debe salir «Conectado» (esa comprobación gasta 1 consulta y se repite como mucho cada 10 minutos).
+
+Cada negocio sin web propia gasta hasta 3 consultas: con 2.000 al mes alcanza para unos 600 negocios.
 
 ## Comandos
 
@@ -66,11 +81,16 @@ PrisBots/
     checks/              comprobación de CRM, Groq y Ollama
     intake/              receptor: lee la cola del CRM, arma la ficha (dossier) y clasifica en carriles
     format/              lote en TOON y ficha en Markdown (sin correos ni teléfonos)
-    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake
+    contact/             buscador de contacto: extracción de correos, descarga segura de páginas, verificación y trabajo en segundo plano
+    search/              cliente de Brave Search (1 consulta por segundo)
+    llm/                 cliente de Groq con JSON validado y cambio de key si una agota su cupo
+    config/models.ts     modelo de cada agente
+    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/contact-finder · POST /api/contact-finder/run
     localOnly.ts         solo acepta peticiones de la propia interfaz local
     index.ts             servidor Hono, solo en 127.0.0.1
   web/src/
     features/intake/     pestaña Negocios (carriles, fichas y lote TOON)
+    features/contactFinder/ tarjeta del buscador de contacto
     features/status/     pantalla de Estado
     features/settings/   pantalla de Ajustes
     lib/api.ts           cliente HTTP del servidor local
@@ -81,5 +101,6 @@ PrisBots/
 
 - El servidor solo escucha en `127.0.0.1` y rechaza las peticiones que no vengan de la propia interfaz (`localOnly.ts`). Así, una web abierta en el navegador no puede leer ni cambiar los ajustes.
 - Los secretos se guardan en `data/settings.json`, en texto plano y solo en este equipo. La interfaz nunca los recibe completos: solo ve si están configurados y los 4 últimos caracteres de cada key.
+- El buscador solo usa correos **publicados** (nunca los adivina), no abre páginas de redes sociales y no descarga nada de direcciones de la red local. Lo que encuentra se guarda en `data/contact-finder.json`.
 - Las fichas y el lote que verán los agentes (y que saldrán hacia Groq) no llevan correos ni teléfonos: solo si el correo es personal o genérico y si hay WhatsApp.
 - El bot es ADMIN en el CRM, pero `server/src/crm/allowlist.ts` limita qué puede llamar. Ningún `DELETE`.

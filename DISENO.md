@@ -132,6 +132,7 @@ Paquetes iniciales: **Presencia digital** y **Ventas en línea** (e-commerce, pa
 | # | Agente | Tipo · motor | Qué hace | Salida |
 |---|---|---|---|---|
 | 1 | **Receptor** | Código | Trae de `/api/review` los negocios listos; quita duplicados, los ya contactados y los de la lista de exclusión; separa los que no tienen correo (cola "sin correo"); arma la ficha en TOON/MD | Fichas normalizadas |
+| 1b | **Buscador de contacto** | Código y LLM · key C (respaldo A) | Para el carril "sin correo": busca en la web propia y con Brave Search (hasta 3 consultas, también por el usuario de Instagram; fragmentos, incluidas biografías de redes; abre hasta 3 páginas que no sean redes). `gpt-oss-120b` decide qué correo es del negocio, se comprueba el registro MX y, con confianza alta o media, se guarda en el CRM (PUT del negocio + interacción OTRO con la fuente). Nunca adivina correos | `{correo, confianza, fuente, motivo}` |
 | 2 | **Auditor de datos** | LLM local · Ollama | Comprueba que la investigación sea suficiente y coherente (¿hay problemas concretos?, ¿el correo parece real?). Si no lo es, la devuelve al CRM con `review/return` y un comentario para el operador | `{suficiente, faltantes[], comentario}` |
 
 ### Etapa 2 · Priorización

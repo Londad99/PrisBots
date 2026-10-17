@@ -1,5 +1,6 @@
 import { crm, CrmError } from '../crm/crmClient.js'
 import type { CrmUser } from '../crm/types.js'
+import { braveSearch } from '../search/braveSearch.js'
 import type { Settings } from '../settings/settingsStore.js'
 
 /** Comprobaciones de las conexiones externas, para la pantalla de estado. */
@@ -55,6 +56,26 @@ export async function checkGroqKey(key: string): Promise<CheckResult> {
   } catch {
     return { state: 'error', detail: 'No se pudo conectar con Groq.' }
   }
+}
+
+/** Cada comprobación gasta una consulta del plan de Brave: se recuerda 10 minutos. */
+const BRAVE_CHECK_TTL_MS = 10 * 60_000
+let braveCheckCache: { key: string; at: number; result: CheckResult } | null = null
+
+export async function checkBraveKey(key: string): Promise<CheckResult> {
+  if (!key) return { state: 'missing', detail: 'Sin configurar.' }
+  if (braveCheckCache && braveCheckCache.key === key && Date.now() - braveCheckCache.at < BRAVE_CHECK_TTL_MS) {
+    return braveCheckCache.result
+  }
+  let result: CheckResult
+  try {
+    await braveSearch('Prismond', 1)
+    result = { state: 'ok', detail: 'Válida.' }
+  } catch (error) {
+    result = { state: 'error', detail: error instanceof Error ? error.message : 'Error con Brave Search.' }
+  }
+  braveCheckCache = { key, at: Date.now(), result }
+  return result
 }
 
 export async function checkOllama(baseUrl: string): Promise<CheckResult> {

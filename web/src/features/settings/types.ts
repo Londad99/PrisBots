@@ -5,7 +5,7 @@ export interface SecretView {
   hint: string | null
 }
 
-export const SECRET_FIELDS = ['crmBotPassword', 'groqKeyA', 'groqKeyB', 'groqKeyC'] as const
+export const SECRET_FIELDS = ['crmBotPassword', 'groqKeyA', 'groqKeyB', 'groqKeyC', 'braveApiKey'] as const
 export type SecretField = (typeof SECRET_FIELDS)[number]
 
 export interface SettingsView {
@@ -17,6 +17,7 @@ export interface SettingsView {
   groqKeyA: SecretView
   groqKeyB: SecretView
   groqKeyC: SecretView
+  braveApiKey: SecretView
 }
 
 /** Secreto: texto = reemplazar, null = quitar, ausente = no tocar. */
@@ -29,4 +30,5 @@ export interface SettingsUpdate {
   groqKeyA?: string | null
   groqKeyB?: string | null
   groqKeyC?: string | null
+  braveApiKey?: string | null
 }

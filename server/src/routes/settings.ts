@@ -24,6 +24,7 @@ function toView(settings: Settings): SettingsView {
     groqKeyA: secret(settings.groqKeyA, true),
     groqKeyB: secret(settings.groqKeyB, true),
     groqKeyC: secret(settings.groqKeyC, true),
+    braveApiKey: secret(settings.braveApiKey, true),
   }
 }
 
@@ -61,6 +62,7 @@ const updateSchema = z.object({
   groqKeyA: secretUpdate,
   groqKeyB: secretUpdate,
   groqKeyC: secretUpdate,
+  braveApiKey: secretUpdate,
 })
 
 export const settingsRoutes = new Hono()

@@ -8,7 +8,7 @@ import { z } from 'zod'
  * todo es local y el servidor solo escucha en 127.0.0.1.
  */
 
-export const SECRET_FIELDS = ['crmBotPassword', 'groqKeyA', 'groqKeyB', 'groqKeyC'] as const
+export const SECRET_FIELDS = ['crmBotPassword', 'groqKeyA', 'groqKeyB', 'groqKeyC', 'braveApiKey'] as const
 export type SecretField = (typeof SECRET_FIELDS)[number]
 
 export interface Settings {
@@ -18,6 +18,7 @@ export interface Settings {
   groqKeyA: string
   groqKeyB: string
   groqKeyC: string
+  braveApiKey: string
   ollamaUrl: string
   /** true = no se envía nada real. */
   dryRun: boolean
@@ -30,6 +31,7 @@ const DEFAULTS: Settings = {
   groqKeyA: '',
   groqKeyB: '',
   groqKeyC: '',
+  braveApiKey: '',
   ollamaUrl: 'http://127.0.0.1:11434',
   dryRun: true,
 }
@@ -41,11 +43,12 @@ const storedSchema = z.object({
   groqKeyA: z.string(),
   groqKeyB: z.string(),
   groqKeyC: z.string(),
+  braveApiKey: z.string(),
   ollamaUrl: z.string(),
   dryRun: z.boolean(),
 }).partial()
 
-const DATA_DIR = fileURLToPath(new URL('../../../data/', import.meta.url))
+export const DATA_DIR = fileURLToPath(new URL('../../../data/', import.meta.url))
 const SETTINGS_FILE = `${DATA_DIR}settings.json`
 
 let cache: Settings | null = null
