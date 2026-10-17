@@ -2,10 +2,10 @@ import { saveFoundEmail } from '../crm/leadWriter.js'
 import type { Dossier } from '../intake/dossier.js'
 import { runReceptor } from '../intake/receptor.js'
 import { BackgroundJob } from '../jobs/backgroundJob.js'
-import { findContact } from './contactFinder.js'
+import { findEmail } from './emailFinder.js'
 import { getRecord, saveRecord, type FinderRecord } from './finderStore.js'
 
-/** Buscador de contacto en segundo plano: recorre el carril "Sin correo" uno a uno (Brave admite 1 consulta por segundo). */
+/** Buscador de correo en segundo plano: recorre el carril "Sin correo" uno a uno (Brave admite 1 consulta por segundo). */
 export const finderJob = new BackgroundJob()
 
 export interface StartOptions {
@@ -42,7 +42,7 @@ export function startFinderJob(options: StartOptions): boolean {
 async function searchOne(dossier: Dossier): Promise<FinderRecord> {
   const base = { leadId: dossier.id, businessName: dossier.businessName, searchedAt: new Date().toISOString() }
   try {
-    const outcome = await findContact(dossier)
+    const outcome = await findEmail(dossier)
     let crmResult: FinderRecord['crm'] = null
     if (outcome.status === 'FOUND' && outcome.email) {
       const note = [

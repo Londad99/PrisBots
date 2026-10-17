@@ -3,13 +3,13 @@ import { CircleAlert, Search } from 'lucide-react'
 import { useState } from 'react'
 import { JobProgress } from '@/components/JobProgress'
 import { useSettings } from '@/features/settings/settingsApi'
-import { useContactFinder, useStartContactFinder } from './contactFinderApi'
+import { useEmailFinder, useStartEmailFinder } from './emailFinderApi'
 import { CRM_RESULT_LABEL, FINDER_STATUS_META, type FinderRecord } from './types'
 
-/** Agente "Buscador de contacto": busca el correo de los negocios del carril "Sin correo". */
-export function ContactFinderCard({ pendingCount }: { pendingCount: number }) {
-  const { data } = useContactFinder()
-  const start = useStartContactFinder()
+/** Agente "Buscador de correo": busca el correo de los negocios del carril "Sin correo". */
+export function EmailFinderCard({ pendingCount }: { pendingCount: number }) {
+  const { data } = useEmailFinder()
+  const start = useStartEmailFinder()
   const { data: settings } = useSettings()
   const braveMissing = settings !== undefined && !settings.braveApiKey.configured
   const [retryNotFound, setRetryNotFound] = useState(false)
@@ -21,7 +21,7 @@ export function ContactFinderCard({ pendingCount }: { pendingCount: number }) {
       <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm" mb="md">
         <div style={{ flex: 1, minWidth: 220 }}>
           <Title order={2} size="h5">
-            Buscador de contacto
+            Buscador de correo
           </Title>
           <Text size="sm" c="dimmed">
             Busca el correo de los {pendingCount} negocios sin correo: primero en su web y después con Brave Search.

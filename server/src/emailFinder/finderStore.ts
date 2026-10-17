@@ -1,9 +1,9 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { DATA_DIR } from '../settings/settingsStore.js'
-import type { FinderOutcome } from './contactFinder.js'
+import type { FinderOutcome } from './emailFinder.js'
 
 /**
- * Resultados del buscador por negocio, en data/contact-finder.json.
+ * Resultados del buscador por negocio, en data/email-finder.json.
  * Así no se repite una búsqueda (y no se gasta cupo de Brave) cada vez que se abre la app.
  * En la fase 2 pasará a SQLite junto con el resto del estado.
  */
@@ -23,7 +23,7 @@ export interface FinderRecord {
   crm: 'SAVED' | 'ALREADY_HAD_EMAIL' | 'NOT_SAVED' | null
 }
 
-const FILE = `${DATA_DIR}contact-finder.json`
+const FILE = `${DATA_DIR}email-finder.json`
 let cache: Map<number, FinderRecord> | null = null
 
 async function load(): Promise<Map<number, FinderRecord>> {

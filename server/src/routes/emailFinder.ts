@@ -1,19 +1,19 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { finderJob, startFinderJob } from '../contact/finderJob.js'
-import { listRecords, type FinderRecord } from '../contact/finderStore.js'
+import { finderJob, startFinderJob } from '../emailFinder/finderJob.js'
+import { listRecords, type FinderRecord } from '../emailFinder/finderStore.js'
 import type { JobState } from '../jobs/backgroundJob.js'
 
-export interface ContactFinderResponse {
+export interface EmailFinderResponse {
   job: JobState
   results: FinderRecord[]
 }
 
 const runSchema = z.object({ retryNotFound: z.boolean().default(false) })
 
-export const contactFinderRoutes = new Hono()
+export const emailFinderRoutes = new Hono()
   .get('/', async (c) => {
-    const body: ContactFinderResponse = { job: finderJob.snapshot(), results: await listRecords() }
+    const body: EmailFinderResponse = { job: finderJob.snapshot(), results: await listRecords() }
     return c.json(body)
   })
   .post('/run', async (c) => {

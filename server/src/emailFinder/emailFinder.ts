@@ -18,8 +18,8 @@ export interface FinderOutcome {
   searchesUsed: number
 }
 
-/** Agente "Buscador de contacto": web propia → Brave Search → verificador (LLM) → registro MX. */
-export async function findContact(dossier: Dossier): Promise<FinderOutcome> {
+/** Agente "Buscador de correo": web propia → Brave Search → verificador (LLM) → registro MX. */
+export async function findEmail(dossier: Dossier): Promise<FinderOutcome> {
   const website = normalizeWebsite(dossier.website ?? dossier.research?.websiteUrl ?? null)
   const ownHost = website && !isSocialUrl(website) ? hostOf(website) : null
   const candidates = new Map<string, Candidate>()

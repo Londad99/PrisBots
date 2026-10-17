@@ -2,7 +2,7 @@ import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
 import { env } from './config/env.js'
 import { localOnly } from './localOnly.js'
-import { contactFinderRoutes } from './routes/contactFinder.js'
+import { emailFinderRoutes } from './routes/emailFinder.js'
 import { intakeRoutes } from './routes/intake.js'
 import { prioritizationRoutes } from './routes/prioritization.js'
 import { settingsRoutes } from './routes/settings.js'
@@ -14,7 +14,7 @@ const app = new Hono()
   .route('/status', statusRoutes)
   .route('/settings', settingsRoutes)
   .route('/intake', intakeRoutes)
-  .route('/contact-finder', contactFinderRoutes)
+  .route('/email-finder', emailFinderRoutes)
   .route('/prioritization', prioritizationRoutes)
 
 // Solo escucha en esta máquina: PrisBots no se expone a la red.

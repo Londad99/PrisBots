@@ -1,6 +1,6 @@
 import type { JobState } from '@/components/JobProgress'
 
-/** Espejo de server/src/routes/contactFinder.ts. */
+/** Espejo de server/src/routes/emailFinder.ts. */
 
 export type FinderStatus = 'FOUND' | 'NOT_FOUND' | 'ERROR'
 export type Confidence = 'ALTA' | 'MEDIA' | 'BAJA'
@@ -20,7 +20,7 @@ export interface FinderRecord {
 }
 
 
-export interface ContactFinderResponse {
+export interface EmailFinderResponse {
   job: JobState
   results: FinderRecord[]
 }

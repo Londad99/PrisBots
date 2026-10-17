@@ -1,7 +1,7 @@
 import { Alert, Badge, Button, Card, Code, Group, Loader, SegmentedControl, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { CircleAlert, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
-import { ContactFinderCard } from '@/features/contactFinder/ContactFinderCard'
+import { EmailFinderCard } from '@/features/emailFinder/EmailFinderCard'
 import { IntakeTable } from './IntakeTable'
 import { useIntake } from './intakeApi'
 import { LANE_META, type IntakeLane, type IntakeResponse } from './types'
@@ -46,7 +46,7 @@ export function IntakePage() {
 
       {data && (
         <>
-          <ContactFinderCard pendingCount={data.counts.SIN_CORREO} />
+          <EmailFinderCard pendingCount={data.counts.SIN_CORREO} />
           <Card withBorder padding="lg">
             <div className="table-scroll">
             <SegmentedControl

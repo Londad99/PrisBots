@@ -91,7 +91,7 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
 
         <Section
           title="Brave Search"
-          description="La usa el buscador de contacto para encontrar el correo de los negocios que no lo tienen. Cada búsqueda gasta una consulta de tu plan."
+          description="La usa el buscador de correo para encontrar el correo de los negocios que no lo tienen. Cada búsqueda gasta una consulta de tu plan."
         >
           <SecretInput label="API key de Brave Search" {...secretProps('braveApiKey')} />
         </Section>

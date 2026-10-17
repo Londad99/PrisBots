@@ -6,7 +6,7 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 **Fase 2a terminada:** la pestaña **Priorización** elige el canal de cada negocio (correo si lo tiene; si no, WhatsApp asistido si hay un móvil; si no, Instagram asistido) y lo puntúan dos analistas de familias distintas: el de **valor** (`openai/gpt-oss-120b`, key A) y el de **respuesta** (`qwen/qwen3.8-27b`, key B). La prioridad pondera ambas (60 % respuesta por defecto) y entran hoy los mejores hasta llenar dos cupos: correos según la semana de calentamiento y mensajes asistidos al día. Las puntuaciones se reutilizan 7 días si la ficha no cambia. Los paquetes viven en `paquetes/*.md` y el estado de cada negocio, el registro de eventos y cada llamada a un LLM (tokens incluidos), en `data/prisbots.db` (SQLite de Node).
 
-**Fase 1.5:** el **buscador de contacto** busca el correo de los negocios del carril «Sin correo»: primero en su web (página de inicio y de contacto), y si no, con **Brave Search** (hasta 3 búsquedas: por nombre y ciudad, y por el usuario de Instagram), leyendo los fragmentos de los resultados (incluidas las biografías de redes sociales) y abriendo hasta 3 páginas que no sean redes. Un modelo de Groq (`openai/gpt-oss-120b`) decide qué correo es de verdad del negocio, se comprueba que su dominio reciba correo (registro MX) y, si la confianza es alta o media, se guarda en el CRM con una interacción que deja la fuente. Funciona en segundo plano desde la pestaña Negocios y recuerda cada resultado para no gastar búsquedas repetidas.
+**Fase 1.5:** el **buscador de correo** busca el correo de los negocios del carril «Sin correo»: primero en su web (página de inicio y de contacto), y si no, con **Brave Search** (hasta 3 búsquedas: por nombre y ciudad, y por el usuario de Instagram), leyendo los fragmentos de los resultados (incluidas las biografías de redes sociales) y abriendo hasta 3 páginas que no sean redes. Un modelo de Groq (`openai/gpt-oss-120b`) decide qué correo es de verdad del negocio, se comprueba que su dominio reciba correo (registro MX) y, si la confianza es alta o media, se guarda en el CRM con una interacción que deja la fuente. Funciona en segundo plano desde la pestaña Negocios y recuerda cada resultado para no gastar búsquedas repetidas.
 
 **Fase 1:** el **receptor** lee del CRM todos los negocios en «Listo para contactar», arma la ficha de cada uno y los separa en tres carriles: **Listo** (Colombia, con investigación y correo válido), **Sin correo** y **Excluido** (fuera de Colombia, sin investigación o ya contactado). La pestaña **Negocios** muestra los carriles, la ficha en Markdown de cada negocio y el lote en TOON que recibirán los analizadores, con su ahorro frente a JSON.
 
@@ -16,7 +16,7 @@ Fase 0: pantalla de **Ajustes** (CRM, keys de Groq, Ollama y modo simulación), 
 |---|---|
 | 0 · Esqueleto, ajustes y conexiones | ✅ |
 | 1 · Receptor y vista de solo lectura (TOON/MD) | ✅ |
-| 1.5 · Buscador de contacto (web propia + Brave Search) | ✅ |
+| 1.5 · Buscador de correo (web propia + Brave Search) | ✅ |
 | 2a · Paquetes, analistas, priorizador y canal | ✅ |
 | 2b · Estratega, redactor, controles, supervisores y bandeja (correo + asistido) | ⏳ |
 | 3 · Dominio y envío real con tu clic | — |
@@ -86,7 +86,7 @@ PrisBots/
     checks/              comprobación de CRM, Groq y Ollama
     intake/              receptor: lee la cola del CRM, arma la ficha (dossier) y clasifica en carriles
     format/              lote en TOON y ficha en Markdown (sin correos ni teléfonos)
-    contact/             buscador de contacto: extracción de correos, descarga segura de páginas, verificación y trabajo en segundo plano
+    emailFinder/            buscador de correo: extracción de correos, descarga segura de páginas, verificación y trabajo en segundo plano
     search/              cliente de Brave Search (1 consulta por segundo)
     llm/                 cliente de Groq con JSON validado y cambio de key si una agota su cupo
     config/models.ts     modelo de cada agente
@@ -95,12 +95,12 @@ PrisBots/
     agents/analysts.ts   analistas de valor y de respuesta
     prioritization/      reglas (canal, prioridad, cupos) y trabajo en segundo plano
     jobs/                trabajo en segundo plano con progreso (buscador y priorizador)
-    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/contact-finder · POST /api/contact-finder/run · GET /api/prioritization · POST /api/prioritization/run
+    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run
     localOnly.ts         solo acepta peticiones de la propia interfaz local
     index.ts             servidor Hono, solo en 127.0.0.1
   web/src/
     features/intake/     pestaña Negocios (carriles, fichas y lote TOON)
-    features/contactFinder/ tarjeta del buscador de contacto
+    features/emailFinder/ tarjeta del buscador de correo
     features/prioritization/ pestaña Priorización
     components/JobProgress.tsx progreso de los trabajos en segundo plano
     features/status/     pantalla de Estado
@@ -113,6 +113,6 @@ PrisBots/
 
 - El servidor solo escucha en `127.0.0.1` y rechaza las peticiones que no vengan de la propia interfaz (`localOnly.ts`). Así, una web abierta en el navegador no puede leer ni cambiar los ajustes.
 - Los secretos se guardan en `data/settings.json`, en texto plano y solo en este equipo. La interfaz nunca los recibe completos: solo ve si están configurados y los 4 últimos caracteres de cada key.
-- El buscador solo usa correos **publicados** (nunca los adivina), no abre páginas de redes sociales y no descarga nada de direcciones de la red local. Lo que encuentra se guarda en `data/contact-finder.json`.
+- El buscador solo usa correos **publicados** (nunca los adivina), no abre páginas de redes sociales y no descarga nada de direcciones de la red local. Lo que encuentra se guarda en `data/email-finder.json`.
 - Las fichas y el lote que verán los agentes (y que saldrán hacia Groq) no llevan correos ni teléfonos: solo si el correo es personal o genérico y si hay WhatsApp.
 - El bot es ADMIN en el CRM, pero `server/src/crm/allowlist.ts` limita qué puede llamar. Ningún `DELETE`.

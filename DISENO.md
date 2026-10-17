@@ -132,7 +132,7 @@ Paquetes iniciales: **Presencia digital** y **Ventas en línea** (e-commerce, pa
 | # | Agente | Tipo · motor | Qué hace | Salida |
 |---|---|---|---|---|
 | 1 | **Receptor** | Código | Trae de `/api/review` los negocios listos; quita duplicados, los ya contactados y los de la lista de exclusión; separa los que no tienen correo (cola "sin correo"); arma la ficha en TOON/MD | Fichas normalizadas |
-| 1b | **Buscador de contacto** | Código y LLM · key C (respaldo A) | Para el carril "sin correo": busca en la web propia y con Brave Search (hasta 3 consultas, también por el usuario de Instagram; fragmentos, incluidas biografías de redes; abre hasta 3 páginas que no sean redes). `gpt-oss-120b` decide qué correo es del negocio, se comprueba el registro MX y, con confianza alta o media, se guarda en el CRM (PUT del negocio + interacción OTRO con la fuente). Nunca adivina correos | `{correo, confianza, fuente, motivo}` |
+| 1b | **Buscador de correo** | Código y LLM · key C (respaldo A) | Para el carril "sin correo": busca en la web propia y con Brave Search (hasta 3 consultas, también por el usuario de Instagram; fragmentos, incluidas biografías de redes; abre hasta 3 páginas que no sean redes). `gpt-oss-120b` decide qué correo es del negocio, se comprueba el registro MX y, con confianza alta o media, se guarda en el CRM (PUT del negocio + interacción OTRO con la fuente). Nunca adivina correos | `{correo, confianza, fuente, motivo}` |
 | 2 | **Auditor de datos** | LLM local · Ollama | Comprueba que la investigación sea suficiente y coherente (¿hay problemas concretos?, ¿el correo parece real?). Si no lo es, la devuelve al CRM con `review/return` y un comentario para el operador | `{suficiente, faltantes[], comentario}` |
 
 ### Etapa 2 · Priorización
@@ -268,7 +268,7 @@ Para los negocios sin correo. Los bots hacen todo el trabajo y **tú solo envía
 **Por qué no se automatiza el envío:** la API de Instagram y la de Messenger solo permiten responder a quien escribió primero (24 horas). La de WhatsApp Business solo permite iniciar con plantillas aprobadas y a quien haya aceptado recibir mensajes. Los bots no oficiales violan los términos y Meta bloquea la cuenta.
 
 **Elección del canal (código, por negocio):**
-1. **Correo**, si se tiene (de la ficha o del buscador de contacto).
+1. **Correo**, si se tiene (de la ficha o del buscador de correo).
 2. **WhatsApp asistido**, si hay WhatsApp o un teléfono móvil.
 3. **Instagram asistido**, si hay perfil.
 4. Ninguno: queda en «Sin canal» y no se contacta.
