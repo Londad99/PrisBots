@@ -55,7 +55,8 @@ Tu trabajo: decidir cuál correo pertenece de verdad a ESE negocio y sirve para 
 Reglas:
 - Solo puedes elegir un correo que esté en la lista. Nunca inventes ni completes uno.
 - Descarta correos de otros negocios con nombre parecido, de directorios, de la agencia que hizo la web, de proveedores o de plataformas.
-- Descarta correos personales de empleados que aparezcan en sitios ajenos.
+- Muchas pymes usan un Gmail, Hotmail u Outlook como correo oficial (p. ej. dcoffee.cucuta@gmail.com): es válido si el negocio lo publica como su contacto o si la dirección contiene su nombre o su usuario de Instagram y el contexto es de su ciudad.
+- Descarta correos de personas que no aparecen como contacto del negocio (empleados, clientes, autores de reseñas).
 - Entre varios correos válidos del negocio, prefiere el general o comercial (contacto, info, ventas, gerencia) frente a facturación, empleo o soporte técnico.
 - Señal fuerte: el contexto menciona el Instagram del negocio o su nombre junto a su ciudad, o el correo contiene ese nombre o ese usuario.
 - ALTA: está en la web oficial del negocio o el contexto lo liga sin duda al negocio y su ciudad.

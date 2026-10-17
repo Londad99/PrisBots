@@ -17,7 +17,7 @@
 - Leer las respuestas y clasificarlas.
 
 **No hace (por ahora):**
-- WhatsApp, que queda para la fase 6 y solo con contactos que aceptaron recibir mensajes.
+- Enviar por WhatsApp o Instagram de forma automática: Meta no permite iniciar conversaciones en frío por API. Para esos canales, los bots dejan el mensaje listo y **tú lo envías** (canal asistido, sección 10 bis).
 - Cobros, propuestas formales en el CRM ni reuniones.
 - Desplegarse en ningún sitio: corre **solo en tu equipo**.
 
@@ -261,6 +261,27 @@ No se usan píxeles de seguimiento de apertura: perjudican la entrega y no son f
 
 La secuencia se detiene en cuanto responde, pide la baja o el correo rebota. Cada toque pasa otra vez por los controles y los supervisores, y lo envías con un clic.
 
+## 10 bis. Canal asistido (WhatsApp e Instagram)
+
+Para los negocios sin correo. Los bots hacen todo el trabajo y **tú solo envías**.
+
+**Por qué no se automatiza el envío:** la API de Instagram y la de Messenger solo permiten responder a quien escribió primero (24 horas). La de WhatsApp Business solo permite iniciar con plantillas aprobadas y a quien haya aceptado recibir mensajes. Los bots no oficiales violan los términos y Meta bloquea la cuenta.
+
+**Elección del canal (código, por negocio):**
+1. **Correo**, si se tiene (de la ficha o del buscador de contacto).
+2. **WhatsApp asistido**, si hay WhatsApp o un teléfono móvil.
+3. **Instagram asistido**, si hay perfil.
+4. Ninguno: queda en «Sin canal» y no se contacta.
+
+**Cómo se envía:**
+- Pasa por los mismos agentes y supervisores que el correo, pero el redactor escribe en **formato chat**: 3–4 líneas, sin asunto ni firma larga, como mucho un enlace y con la opción de no volver a escribir.
+- **WhatsApp:** el botón abre `https://wa.me/57…?text=…` con el mensaje ya escrito en WhatsApp (web o app). Tú pulsas Enviar ahí.
+- **Instagram:** el botón copia el mensaje y abre el perfil. Tú lo pegas en el chat y lo envías.
+- Después pulsas **«Enviado»** en PrisBots. El Ejecutor registra la interacción (`WHATSAPP` o `INSTAGRAM`), toma el negocio, lo pasa a `CONTACTADO` y programa los toques siguientes, que también llegan listos para enviar.
+- **Respuestas:** las marcas tú con «Respondió» (positiva, negativa, más adelante o baja). Desde la fase 6, las de Instagram se leen por la API oficial y los bots preparan la respuesta, que tú apruebas.
+
+**Cupo propio:** los mensajes asistidos no calientan el dominio, pero un número que recibe reportes pierde calidad. Por defecto, **20 al día entre WhatsApp e Instagram**, configurable y aparte del cupo del correo.
+
 ## 11. Límites y seguridad
 
 - **Calentamiento por buzón** (contando también los seguimientos): semana 1, 10 al día; semana 2, 20; semana 3, 35; desde la semana 4, **50 como máximo**. Solo se sube de escalón si los rebotes se mantienen por debajo del 3 % y las quejas de spam en cero; si no, se baja uno. Lo controla el código, no un LLM.
@@ -330,11 +351,12 @@ PrisBots/
 |---|---|---|
 | **0** | Esqueleto del proyecto, pantalla de Ajustes, inicio de sesión del bot en el CRM y comprobación de Groq y Ollama | No |
 | **1** | Receptor e interfaz de solo lectura: lista de negocios listos en TOON/MD | No |
-| **2** | Paquetes, estratega, redactor, controles y supervisores, con la bandeja de aprobación | No (simulación) |
+| **2a** | Paquetes, estado en SQLite, analistas de valor y de respuesta, priorizador y elección de canal | No |
+| **2b** | Estratega, redactor (correo y chat), controles, supervisores y bandeja «Listo para enviar». En el canal asistido ya se puede enviar a mano y marcar «Enviado» | Solo los mensajes asistidos, que envías tú |
 | **3** | Configuración del dominio, envío por SMTP con tu aprobación y registro en el CRM | **Sí**, de 10 a 15 al día |
 | **4** | Seguimiento: lectura por IMAP, clasificación y secuencia de 4 toques | Sí |
 | **5** | Plantillas de correo y PDF de propuesta | Sí |
-| **6** | WhatsApp Business API (solo con contactos que aceptaron), con su guía paso a paso | Sí |
+| **6** | Instagram Messaging API para leer respuestas y contestar (con tu aprobación); WhatsApp Business API solo con contactos que aceptaron. Con guía paso a paso | Sí |
 
 ## 17. Decisiones tomadas (2026-10-16)
 
