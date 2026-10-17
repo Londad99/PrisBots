@@ -114,6 +114,10 @@ const MIGRATIONS: string[] = [
      key    TEXT PRIMARY KEY,
      value  TEXT NOT NULL
    );`,
+
+  // Fase 4b: toques de seguimiento (0 = primer mensaje) y el mensaje anterior del mismo hilo.
+  `ALTER TABLE draft ADD COLUMN touch INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE draft ADD COLUMN parent_id INTEGER;`,
 ]
 
 let database: DatabaseSync | null = null

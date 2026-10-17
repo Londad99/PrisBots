@@ -40,6 +40,10 @@ export interface DraftRecord {
   /** Correo programado: cuándo sale (UTC). */
   sendAfter: string | null
   messageId: string | null
+  /** 0 = primer mensaje; 1, 2 y 3 = toques de seguimiento. */
+  touch: number
+  /** El mensaje anterior del mismo hilo (para responder en el hilo del correo). */
+  parentId: number | null
 }
 
 interface Row {
@@ -63,6 +67,8 @@ interface Row {
   sent_at: string | null
   send_after: string | null
   message_id: string | null
+  touch: number
+  parent_id: number | null
 }
 
 function fromRow(row: Row): DraftRecord {
@@ -87,17 +93,25 @@ function fromRow(row: Row): DraftRecord {
     sentAt: row.sent_at,
     sendAfter: row.send_after,
     messageId: row.message_id,
+    touch: row.touch,
+    parentId: row.parent_id,
   }
 }
 
-export function createDraft(leadId: number, business: string, channel: DraftRecord['channel'], recipient: string): DraftRecord {
+export function createDraft(
+  leadId: number,
+  business: string,
+  channel: DraftRecord['channel'],
+  recipient: string,
+  thread: { touch: number; parentId: number | null } = { touch: 0, parentId: null },
+): DraftRecord {
   const now = new Date().toISOString()
   const result = db()
     .prepare(
-      `INSERT INTO draft (lead_id, business, channel, recipient, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 'EN_CURSO', ?, ?)`,
+      `INSERT INTO draft (lead_id, business, channel, recipient, status, touch, parent_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'EN_CURSO', ?, ?, ?, ?)`,
     )
-    .run(leadId, business, channel, recipient, now, now)
+    .run(leadId, business, channel, recipient, thread.touch, thread.parentId, now, now)
   return getDraft(Number(result.lastInsertRowid)) as DraftRecord
 }
 
@@ -156,6 +170,14 @@ export function lastEmailSendAt(): Date | null {
     )
     .get() as { last: string | null }
   return row.last ? new Date(row.last) : null
+}
+
+/** Los mensajes enviados a un negocio, del primero al último (el hilo). */
+export function sentThread(leadId: number): DraftRecord[] {
+  const rows = db()
+    .prepare("SELECT * FROM draft WHERE lead_id = ? AND status = 'ENVIADO' ORDER BY touch, sent_at")
+    .all(leadId) as unknown as Row[]
+  return rows.map(fromRow)
 }
 
 /** Correos programados cuya hora ya llegó. */

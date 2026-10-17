@@ -4,7 +4,14 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
-**Fase 4a terminada:** cada 5 minutos (y con «Revisar ahora») se lee el buzón de Prismond por **IMAP**, solo en lectura y solo desde el primer correo enviado. Cada correo nuevo se empareja con el envío al que responde (por el hilo o por el remitente):
+**Fase 4b terminada:** si un negocio no responde, PrisBots le escribe **3 toques más**: el **día 3** (recordatorio breve), el **día 7** (una idea concreta para su negocio) y el **día 14** (despedida amable). Los días cuentan en calendario de Colombia desde el primer mensaje. Cada 30 minutos se mira a quién le toca, y «Redactar mensajes» escribe primero esos toques, con la guía `contenido/seguimiento.md`:
+- reutilizan la estrategia y el paquete del primer mensaje, así que no se gasta el estratega;
+- pasan por los mismos controles y supervisores, con límites de palabras más cortos; la despedida no lleva llamada a la acción;
+- por correo, van **en el mismo hilo** («Re: …», con `In-Reply-To` y `References`); por WhatsApp e Instagram, en el mismo chat;
+- en el CRM, cada toque queda como interacción.
+La secuencia se detiene en cuanto responde, pide la baja o el correo rebota. Una semana después del toque 3 sin respuesta, el negocio queda «Sin respuesta» y en el CRM se deja una nota; descartarlo lo decides tú.
+
+**Fase 4a:** cada 5 minutos (y con «Revisar ahora») se lee el buzón de Prismond por **IMAP**, solo en lectura y solo desde el primer correo enviado. Cada correo nuevo se empareja con el envío al que responde (por el hilo o por el remitente):
 - **Rebotes:** el correo no existe. Se excluye, el negocio queda «Correo rebotó» y en el CRM se deja una nota y un seguimiento para conseguir otro contacto.
 - **Respuestas automáticas** (fuera de oficina): se ignoran y la secuencia sigue.
 - **Respuestas reales:** se quita el texto citado y las clasifica un **modelo local** (Ollama `qwen3:8b`; no gasta keys de Groq) como le interesa, pregunta, más adelante, no le interesa, pidió la baja u otra cosa:
@@ -42,7 +49,7 @@ Fase 0: pantalla de **Ajustes** (CRM, keys de Groq, Ollama y modo simulación), 
 | 2b · Estratega, redactor, controles, supervisores y bandeja (correo + asistido) | ✅ |
 | 3 · Dominio y envío real con tu clic | ✅ |
 | 4a · Respuestas: IMAP, rebotes, clasificación local y exclusión | ✅ |
-| 4b · Secuencia de toques (días 3, 7 y 14) en el mismo hilo | ⏳ |
+| 4b · Secuencia de toques (días 3, 7 y 14) en el mismo hilo | ✅ |
 | 5 · Plantillas de correo y PDF | — |
 | 6 · WhatsApp | — |
 
@@ -122,7 +129,7 @@ El puerto del servidor se puede cambiar con la variable `PRISBOTS_PORT` (y el pr
 PrisBots/
   DISENO.md              diseño completo (agentes, flujo, límites, fases)
   paquetes/              un archivo por paquete (cabecera YAML + qué incluye); edítalos sin reiniciar
-  contenido/             mensaje.md (guía de los mensajes) y datos-de-mercado.md (cifras con fuente)
+  contenido/             mensaje.md (primer mensaje), seguimiento.md (toques) y datos-de-mercado.md (cifras con fuente)
   data/settings.json     ajustes y secretos (se crea al guardar; fuera de git)
   server/src/
     settings/            almacén de ajustes
@@ -146,6 +153,7 @@ PrisBots/
     mail/                SMTP (Nodemailer), correo en texto + HTML ligero y comprobación de SPF/DKIM/DMARC
     sending/             reglas de envío (horario, separación, cupo, calentamiento) y programador de correos
     replies/             lector IMAP, rebotes, respuestas automáticas, clasificador local y acciones en el CRM
+    sequence/            secuencia de toques (días 3, 7 y 14) y cierre sin respuesta
     routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run · GET /api/outbox · POST /api/outbox/compose · POST /api/outbox/{id}/sent · POST /api/outbox/{id}/send · POST /api/outbox/{id}/cancel · POST /api/outbox/{id}/crm-retry · POST /api/outbox/{id}/discard · POST /api/mail/test · GET /api/replies · POST /api/replies/check · POST /api/replies/manual · POST /api/replies/{id}/classify
     localOnly.ts         solo acepta peticiones de la propia interfaz local
     index.ts             servidor Hono, solo en 127.0.0.1

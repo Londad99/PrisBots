@@ -30,8 +30,9 @@ export function OutboxPage() {
               Para enviar
             </Title>
             <Text size="sm" c="dimmed">
-              Los bots escriben un mensaje para cada negocio seleccionado hoy. Cada uno pasa por estratega, redactor, corrector,
-              verificador de hechos y dos supervisores. Aquí solo llegan los aprobados: tú los envías.
+              Los bots escriben un mensaje para cada negocio seleccionado hoy y los toques de seguimiento de quienes no han
+              respondido (días 3, 7 y 14). Cada uno pasa por redactor, corrector, verificador de hechos y dos supervisores. Aquí
+              solo llegan los aprobados: tú los envías.
             </Text>
           </div>
           <Button

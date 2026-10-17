@@ -1,8 +1,7 @@
 import { Hono } from 'hono'
-import { composeJob, startComposition } from '../composition/composeJob.js'
+import { composeJob, pendingToCompose, startComposition } from '../composition/composeJob.js'
 import { assistedLink } from '../composition/recipient.js'
 import { listDrafts, type DraftRecord } from '../db/drafts.js'
-import { listLeadStates } from '../db/leadState.js'
 import { discardDraft, markSent, retryCrmRegistration, SendError } from '../execution/markSent.js'
 import type { JobState } from '../jobs/backgroundJob.js'
 import { cancelScheduled, scheduleEmail } from '../sending/emailScheduler.js'
@@ -39,7 +38,7 @@ export const outboxRoutes = new Hono()
   .get('/', async (c) => {
     const body: OutboxResponse = {
       job: composeJob.snapshot(),
-      pendingToCompose: listLeadStates().filter((state) => state.stage === 'SELECCIONADO').length,
+      pendingToCompose: pendingToCompose().length,
       ready: listDrafts(['APROBADO']).map(withLink),
       scheduled: listDrafts(['PROGRAMADO'])
         .sort((a, b) => (a.sendAfter ?? '').localeCompare(b.sendAfter ?? ''))

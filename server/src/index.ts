@@ -13,6 +13,7 @@ import { settingsRoutes } from './routes/settings.js'
 import { statusRoutes } from './routes/status.js'
 import { startInboxPolling } from './replies/inboxJob.js'
 import { startEmailScheduler } from './sending/emailScheduler.js'
+import { startSequenceChecks } from './sequence/sequenceJob.js'
 
 const app = new Hono()
   .basePath('/api')
@@ -28,6 +29,7 @@ const app = new Hono()
 
 startEmailScheduler()
 startInboxPolling()
+startSequenceChecks()
 const recovered = recoverInterruptedComposition()
 if (recovered > 0) console.info(`Se liberaron ${recovered} redacciones interrumpidas.`)
 

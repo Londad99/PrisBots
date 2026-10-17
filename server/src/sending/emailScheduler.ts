@@ -1,4 +1,4 @@
-import { dueEmails, emailsUsedBetween, getDraft, lastEmailSendAt, updateDraft, type DraftRecord } from '../db/drafts.js'
+import { dueEmails, emailsUsedBetween, getDraft, lastEmailSendAt, sentThread, updateDraft, type DraftRecord } from '../db/drafts.js'
 import { logLeadEvent } from '../db/leadState.js'
 import { finishSent, SendError } from '../execution/markSent.js'
 import { buildEmail } from '../mail/emailContent.js'
@@ -70,7 +70,14 @@ export async function sendDueEmail(): Promise<void> {
   }
   try {
     const { text, html } = buildEmail(due.body ?? '', due.signature)
-    const messageId = await sendEmail({ to: due.recipient, subject: due.subject ?? 'Prismond', text, html })
+    const threadIds = due.touch > 0 ? sentThread(due.leadId).flatMap((draft) => (draft.messageId ? [draft.messageId] : [])) : []
+    const messageId = await sendEmail({
+      to: due.recipient,
+      subject: due.subject ?? 'Prismond',
+      text,
+      html,
+      ...(threadIds.length > 0 ? { inReplyTo: threadIds[threadIds.length - 1], references: threadIds } : {}),
+    })
     if (!settings.warmupStartDate) await updateSettings({ warmupStartDate: colombiaTime(now).date })
     await finishSent(due, messageId)
   } catch (error) {

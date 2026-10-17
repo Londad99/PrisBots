@@ -36,6 +36,8 @@ export interface OutboxDraft {
   sentAt: string | null
   sendAfter: string | null
   error: string | null
+  /** 0 = primer mensaje; 1 a 3 = toques de seguimiento. */
+  touch: number
   link: string | null
 }
 

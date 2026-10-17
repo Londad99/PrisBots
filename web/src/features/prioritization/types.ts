@@ -16,6 +16,8 @@ export type LeadStage =
   | 'NO_INTERESADO'
   | 'BAJA'
   | 'REBOTADO'
+  | 'SEGUIMIENTO_PENDIENTE'
+  | 'SIN_RESPUESTA'
 export type Channel = 'EMAIL' | 'WHATSAPP' | 'INSTAGRAM' | 'NONE'
 
 export interface LeadState {
@@ -56,6 +58,8 @@ export const STAGE_META: Record<LeadStage, { label: string; tone: string }> = {
   NO_INTERESADO: { label: 'No le interesa', tone: 'gray' },
   BAJA: { label: 'Pidió la baja', tone: 'red' },
   REBOTADO: { label: 'Correo rebotó', tone: 'red' },
+  SEGUIMIENTO_PENDIENTE: { label: 'Toca seguimiento', tone: 'blue' },
+  SIN_RESPUESTA: { label: 'Sin respuesta', tone: 'gray' },
 }
 
 export const CHANNEL_META: Record<Channel, { label: string; tone: string }> = {

@@ -35,6 +35,13 @@ Reglas que nunca se rompen:
 ${UNTRUSTED_DATA_RULE}
 Responde solo JSON: {"asunto": "texto" | null, "cuerpo": "texto con saltos de línea \\n"}`
 
+/** Toque de seguimiento (1, 2 o 3): mensajes anteriores del hilo y asunto del hilo. */
+export interface TouchContext {
+  number: number
+  previousMessages: string[]
+  subject: string | null
+}
+
 export interface WriteInput {
   dossierMarkdown: string
   businessName: string
@@ -46,6 +53,7 @@ export interface WriteInput {
   /** Problemas que encontraron los controles o los supervisores en el intento anterior. */
   feedback: string[]
   previous: Draft | null
+  touch?: TouchContext | null
 }
 
 export async function writeDraft(input: WriteInput): Promise<Draft> {
@@ -59,6 +67,12 @@ export async function writeDraft(input: WriteInput): Promise<Draft> {
       : 'No hay dato de mercado: el mensaje no lleva cifras.',
     tagged('ficha', input.dossierMarkdown),
   ]
+  if (input.touch) {
+    parts.push(
+      `Este es el TOQUE ${input.touch.number} de seguimiento: el negocio no ha respondido. Sigue la sección «Toque ${input.touch.number}» de la guía. No repitas el primer mensaje.`,
+      `Lo que ya le escribimos, en orden:\n${input.touch.previousMessages.map((message, index) => tagged('mensaje', `(${index === 0 ? 'primer mensaje' : `toque ${index}`})\n${message}`)).join('\n')}`,
+    )
+  }
   if (input.previous && input.feedback.length > 0) {
     parts.push(
       `Tu versión anterior:\n${tagged('mensaje', `${input.previous.subject ? `Asunto: ${input.previous.subject}\n` : ''}${input.previous.body}`)}`,

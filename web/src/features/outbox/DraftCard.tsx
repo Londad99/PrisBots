@@ -24,6 +24,11 @@ export function DraftCard({ draft, dryRun }: { draft: OutboxDraft; dryRun: boole
           <Badge color={CHANNEL_META[draft.channel].tone} variant="light">
             {CHANNEL_META[draft.channel].label}
           </Badge>
+          {draft.touch > 0 && (
+            <Badge color="blue" variant="filled">
+              {draft.touch === 3 ? 'Despedida (toque 3)' : `Seguimiento ${draft.touch}`}
+            </Badge>
+          )}
           {draft.reviews.map((review) => (
             <Badge key={review.supervisor} color="green" variant="dot">
               Supervisor {review.supervisor}: {average(review.scores)}/5

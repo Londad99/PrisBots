@@ -65,6 +65,16 @@ export async function retryCrmRegistration(draftId: number): Promise<DraftRecord
 async function registerInCrm(draft: DraftRecord): Promise<DraftRecord> {
   const label = CHANNEL_LABEL[draft.channel]
   try {
+    if (draft.touch > 0) {
+      await crm.post(`/api/leads/${draft.leadId}/interactions`, {
+        type: CRM_INTERACTION_TYPE[draft.channel],
+        subject: `Seguimiento ${draft.touch} por ${label} (PrisBots)`,
+        description: [draft.body, draft.signature].filter(Boolean).join('\n\n').slice(0, 5000),
+      })
+      const registered: DraftRecord = { ...draft, error: null }
+      updateDraft(registered)
+      return registered
+    }
     await crm.post(`/api/review/${draft.leadId}/claim`)
     await crm.patch(`/api/leads/${draft.leadId}/status`, { status: 'CONTACTADO' })
     await crm.post(`/api/leads/${draft.leadId}/interactions`, {

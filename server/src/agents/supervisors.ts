@@ -73,6 +73,8 @@ export interface ReviewInput {
   servicePackage: ServicePackage
   fact: MarketFact | null
   guide: string
+  /** 0 = primer mensaje; 1 a 3 = toque de seguimiento (más corto; el 3 es una despedida sin llamada a la acción). */
+  touch?: number
 }
 
 async function review(role: 'comercial' | 'marca', input: ReviewInput): Promise<Review> {
@@ -85,6 +87,9 @@ async function review(role: 'comercial' | 'marca', input: ReviewInput): Promise<
       ? `Dato de mercado aprobado (esta es la versión que se cita en este canal, completa tal cual): «${citedFact(input.fact, input.channel)}» — ${input.fact.fuente}`
       : 'No hay dato de mercado aprobado.',
     'El canal y el destinatario los eligió el sistema (correo del negocio o WhatsApp a su móvil): no los juzgues.',
+    input.touch
+      ? `Es el TOQUE ${input.touch} de seguimiento (no respondió antes). Juzga con la sección «Toque ${input.touch}» de la guía: es más corto que el primer mensaje${input.touch === 3 ? ', es una despedida y no necesita llamada a la acción (califica el punto 5 con 5 si no presiona)' : ''}.`
+      : '',
     tagged('ficha', input.dossierMarkdown),
     tagged('mensaje', `${input.draft.subject ? `Asunto: ${input.draft.subject}\n` : ''}${input.draft.body}`),
   ].join('\n\n')

@@ -47,7 +47,7 @@ export function emailQuotaForWeek(schedule: number[], weekIndex: number): number
 /** Etapas que el priorizador no toca: ya hay un mensaje en marcha, en la bandeja o enviado, o decidiste no contactar. */
 export const LOCKED_STAGES: ReadonlySet<LeadState['stage']> = new Set([
   'EN_REDACCION', 'LISTO_PARA_ENVIAR', 'CONTACTADO', 'DESCARTADO',
-  'RESPONDIO', 'MAS_ADELANTE', 'NO_INTERESADO', 'BAJA', 'REBOTADO',
+  'RESPONDIO', 'MAS_ADELANTE', 'NO_INTERESADO', 'BAJA', 'REBOTADO', 'SEGUIMIENTO_PENDIENTE', 'SIN_RESPUESTA',
 ])
 
 export interface DailyQuotas {

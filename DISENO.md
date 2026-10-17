@@ -259,7 +259,7 @@ No se usan píxeles de seguimiento de apertura: perjudican la entrega y no son f
 | 7 | Aporte de valor (una idea concreta para su negocio) |
 | 14 | Cierre amable: "no vuelvo a escribirte, la puerta queda abierta" |
 
-La secuencia se detiene en cuanto responde, pide la baja o el correo rebota. Cada toque pasa otra vez por los controles y los supervisores, y lo envías con un clic.
+La secuencia se detiene en cuanto responde, pide la baja o el correo rebota. Cada toque pasa otra vez por los controles y los supervisores (guía en `contenido/seguimiento.md`), y lo envías con un clic. Una semana después del último toque, el negocio queda «Sin respuesta».
 
 ## 10 bis. Canal asistido (WhatsApp e Instagram)
 
@@ -394,6 +394,15 @@ PrisBots/
 - **Un rebote excluye ese correo** y pide en el CRM conseguir otro contacto.
 - **WhatsApp e Instagram:** como Meta no deja leer esas conversaciones por API (todavía), las respuestas se registran a mano con un clic.
 - **La fase 4 se dividió:** 4a (respuestas) y 4b (secuencia de toques en el mismo hilo).
+
+## 17 quinquies. Decisiones de la fase 4b (2026-10-17)
+
+- **Toques los días 3, 7 y 14** en calendario de Colombia, contados desde el primer mensaje; cada uno se envía en horario hábil como cualquier correo.
+- **Los toques reutilizan la estrategia del primer mensaje** (sin estratega), sin dato de mercado y con límites de palabras más cortos.
+- **Despedida (toque 3) sin llamada a la acción**, solo la puerta abierta.
+- **Mismo hilo:** asunto «Re: …» y cabeceras `In-Reply-To`/`References`; así las respuestas a cualquier toque se emparejan solas.
+- **Sin respuesta no descarta en el CRM**: deja una nota y la decisión es tuya.
+- **Los toques tienen prioridad** sobre los negocios nuevos al redactar (ya hay una conversación en curso).
 
 ## 18. Decisiones pendientes
 
