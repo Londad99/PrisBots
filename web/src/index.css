@@ -1,0 +1,14 @@
+body {
+  background: var(--mantine-color-gray-0);
+}
+
+/* Las tablas se desplazan dentro de su tarjeta, nunca la página. */
+.table-scroll {
+  overflow-x: auto;
+}
+
+@media (max-width: 48em) {
+  .hide-mobile {
+    display: none;
+  }
+}

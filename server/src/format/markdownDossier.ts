@@ -1,0 +1,91 @@
+import type { Dossier, DossierResearch } from '../intake/dossier.js'
+import { ORDER_CHANNEL_LABEL, yesNo } from './labels.js'
+
+/**
+ * Ficha de un negocio en Markdown, para los agentes.
+ * Omite lo vacío y no incluye correo ni teléfonos (no hacen falta para
+ * elegir el paquete ni redactar, y así no salen hacia Groq).
+ */
+export function toMarkdownDossier(dossier: Dossier): string {
+  const sections = [
+    `## ${dossier.businessName} (#${dossier.id})`,
+    inline([
+      ['Rubro', dossier.category],
+      ['Ciudad', dossier.city],
+      ['Prioridad', dossier.priority?.toLowerCase() ?? null],
+    ]),
+    contactSection(dossier),
+    presenceSection(dossier),
+    block('Descripción', dossier.description),
+    dossier.research ? researchSection(dossier.research) : '### Investigación\nSin investigación.',
+    block('Notas internas', dossier.notes),
+  ]
+  return sections.filter(Boolean).join('\n\n')
+}
+
+function contactSection(dossier: Dossier): string {
+  const person = dossier.contactName
+    ? `${dossier.contactName}${dossier.contactPosition ? ` (${dossier.contactPosition})` : ''}`
+    : null
+  return list('Contacto', [
+    ['Persona', person ?? 'sin nombre'],
+    ['Correo', dossier.emailKind === 'GENERICO' ? 'buzón genérico' : dossier.emailKind === 'PERSONAL' ? 'personal' : 'no tiene'],
+    ['WhatsApp', dossier.whatsapp ? 'sí' : 'no'],
+  ])
+}
+
+function presenceSection(dossier: Dossier): string {
+  const { instagram, facebook, tiktok, linkedin } = dossier.socials
+  return list('Presencia digital', [
+    ['Web', dossier.website ?? 'no registrada'],
+    ['Instagram', instagram],
+    ['Facebook', facebook],
+    ['TikTok', tiktok],
+    ['LinkedIn', linkedin],
+  ])
+}
+
+function researchSection(research: DossierResearch): string {
+  const header = [
+    `### Investigación`,
+    inline([
+      ['Oportunidad', research.opportunityLevel.toLowerCase()],
+      ['Fecha', research.researchedAt],
+      ['Por', research.researcher],
+    ]),
+    list(null, [
+      ['¿Tiene web?', yesNo(research.hasWebsite)],
+      ['Web revisada', research.websiteUrl],
+      ['Recibe', research.orderChannels.map((channel) => ORDER_CHANNEL_LABEL[channel]).join(', ') || null],
+      ['Cómo los recibe', research.orderChannelNotes],
+    ]),
+  ]
+  const details = [
+    block('Puntos fuertes de la web', research.websiteStrengths, 4),
+    block('Puntos débiles de la web', research.websiteWeaknesses, 4),
+    block('Problemas', research.problems, 4),
+    block('Oportunidades', research.opportunities, 4),
+    block('Solución sugerida por el operador', research.suggestedSolution, 4),
+    block('Observaciones', research.observations, 4),
+  ]
+  return [...header, ...details].filter(Boolean).join('\n\n')
+}
+
+type Field = [label: string, value: string | null]
+
+function inline(fields: Field[]): string {
+  return fields
+    .filter(([, value]) => value)
+    .map(([label, value]) => `**${label}:** ${value}`)
+    .join(' · ')
+}
+
+function list(title: string | null, fields: Field[]): string {
+  const lines = fields.filter(([, value]) => value).map(([label, value]) => `- ${label}: ${value}`)
+  if (lines.length === 0) return ''
+  return title ? `### ${title}\n${lines.join('\n')}` : lines.join('\n')
+}
+
+function block(title: string, text: string | null, level = 3): string {
+  return text ? `${'#'.repeat(level)} ${title}\n${text}` : ''
+}

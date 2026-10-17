@@ -1,5 +1,6 @@
 import { Container, Group, Stack, Tabs, Text, Title } from '@mantine/core'
-import { Activity, Bot, Settings } from 'lucide-react'
+import { Activity, Bot, Inbox, Settings } from 'lucide-react'
+import { IntakePage } from '@/features/intake/IntakePage'
 import { SettingsPage } from '@/features/settings/SettingsForm'
 import { StatusPanel } from '@/features/status/StatusPanel'
 
@@ -19,8 +20,11 @@ export function App() {
           </div>
         </Group>
 
-        <Tabs defaultValue="status" keepMounted={false}>
+        <Tabs defaultValue="intake" keepMounted={false}>
           <Tabs.List mb="lg">
+            <Tabs.Tab value="intake" leftSection={<Inbox size={16} aria-hidden />}>
+              Negocios
+            </Tabs.Tab>
             <Tabs.Tab value="status" leftSection={<Activity size={16} aria-hidden />}>
               Estado
             </Tabs.Tab>
@@ -28,6 +32,9 @@ export function App() {
               Ajustes
             </Tabs.Tab>
           </Tabs.List>
+          <Tabs.Panel value="intake">
+            <IntakePage />
+          </Tabs.Panel>
           <Tabs.Panel value="status">
             <StatusPanel />
           </Tabs.Panel>

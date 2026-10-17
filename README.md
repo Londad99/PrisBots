@@ -4,13 +4,15 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
-**Fase 0 terminada:** esqueleto del proyecto, pantalla de **Ajustes** (CRM, keys de Groq, Ollama y modo simulación), inicio de sesión del bot en el CRM con lista blanca de endpoints, y pantalla de **Estado** que comprueba cada conexión.
+**Fase 1 terminada:** el **receptor** lee del CRM todos los negocios en «Listo para contactar», arma la ficha de cada uno y los separa en tres carriles: **Listo** (Colombia, con investigación y correo válido), **Sin correo** y **Excluido** (fuera de Colombia, sin investigación o ya contactado). La pestaña **Negocios** muestra los carriles, la ficha en Markdown de cada negocio y el lote en TOON que recibirán los analizadores, con su ahorro frente a JSON.
+
+Fase 0: pantalla de **Ajustes** (CRM, keys de Groq, Ollama y modo simulación), inicio de sesión del bot con lista blanca de endpoints y pantalla de **Estado**.
 
 | Fase | Estado |
 |---|---|
 | 0 · Esqueleto, ajustes y conexiones | ✅ |
-| 1 · Receptor y vista de solo lectura (TOON/MD) | ⏳ |
-| 2 · Paquetes, agentes y supervisión (simulación) | — |
+| 1 · Receptor y vista de solo lectura (TOON/MD) | ✅ |
+| 2 · Paquetes, agentes y supervisión (simulación) | ⏳ |
 | 3 · Dominio y envío real con tu clic | — |
 | 4 · Seguimiento (IMAP) | — |
 | 5 · Plantillas de correo y PDF | — |
@@ -62,10 +64,13 @@ PrisBots/
     settings/            almacén de ajustes
     crm/                 cliente del CRM: login, renovación del token y lista blanca de endpoints
     checks/              comprobación de CRM, Groq y Ollama
-    routes/              GET /api/status · GET y PUT /api/settings
+    intake/              receptor: lee la cola del CRM, arma la ficha (dossier) y clasifica en carriles
+    format/              lote en TOON y ficha en Markdown (sin correos ni teléfonos)
+    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake
     localOnly.ts         solo acepta peticiones de la propia interfaz local
     index.ts             servidor Hono, solo en 127.0.0.1
   web/src/
+    features/intake/     pestaña Negocios (carriles, fichas y lote TOON)
     features/status/     pantalla de Estado
     features/settings/   pantalla de Ajustes
     lib/api.ts           cliente HTTP del servidor local
@@ -76,4 +81,5 @@ PrisBots/
 
 - El servidor solo escucha en `127.0.0.1` y rechaza las peticiones que no vengan de la propia interfaz (`localOnly.ts`). Así, una web abierta en el navegador no puede leer ni cambiar los ajustes.
 - Los secretos se guardan en `data/settings.json`, en texto plano y solo en este equipo. La interfaz nunca los recibe completos: solo ve si están configurados y los 4 últimos caracteres de cada key.
+- Las fichas y el lote que verán los agentes (y que saldrán hacia Groq) no llevan correos ni teléfonos: solo si el correo es personal o genérico y si hay WhatsApp.
 - El bot es ADMIN en el CRM, pero `server/src/crm/allowlist.ts` limita qué puede llamar. Ningún `DELETE`.

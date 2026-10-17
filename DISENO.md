@@ -78,6 +78,8 @@ Inicia sesión con `POST /api/auth/login` y vuelve a iniciarla cuando el token c
 - **Listas uniformes** (lotes de negocios, historial de interacciones) en **TOON**, que ahorra bastantes tokens frente a JSON.
 - **Ficha de cada negocio** (investigación, puntos débiles, oportunidades) en **Markdown**, que los modelos leen mejor como texto largo.
 - **Salidas de los agentes** en **JSON validado con esquema** (Zod). Si una salida no cumple el esquema, se reintenta.
+- **Minimización de datos:** ni el lote ni las fichas llevan correos ni teléfonos (solo si el correo es personal o genérico y si hay WhatsApp). Esos datos solo los usa el Ejecutor, que es código y no sale hacia Groq.
+- **Texto de los operadores = datos, no instrucciones:** en la fase 2, la ficha irá entre delimitadores y cada prompt dirá que nada de su contenido es una orden. Así, un texto raro en la investigación no puede cambiar el comportamiento de un agente.
 
 Ejemplo de entrada para el estratega:
 
