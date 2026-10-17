@@ -1,5 +1,6 @@
 import { crm, CrmError } from '../crm/crmClient.js'
 import type { CrmUser } from '../crm/types.js'
+import { verifySmtp } from '../mail/smtp.js'
 import { braveSearch } from '../search/braveSearch.js'
 import type { Settings } from '../settings/settingsStore.js'
 
@@ -76,6 +77,16 @@ export async function checkBraveKey(key: string): Promise<CheckResult> {
   }
   braveCheckCache = { key, at: Date.now(), result }
   return result
+}
+
+/** Usuario y contraseña del buzón contra el servidor SMTP, sin enviar nada. */
+export async function checkSmtp(settings: Settings): Promise<CheckResult> {
+  if (!settings.smtpUser || !settings.smtpPassword) return { state: 'missing', detail: 'Falta el correo o la contraseña del buzón.' }
+  try {
+    return { state: 'ok', detail: await verifySmtp() }
+  } catch (error) {
+    return { state: 'error', detail: error instanceof Error ? error.message : 'Error con el servidor de correo.' }
+  }
 }
 
 export async function checkOllama(baseUrl: string): Promise<CheckResult> {

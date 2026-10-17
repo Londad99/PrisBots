@@ -1,7 +1,7 @@
 import { Alert, Button, Card, Group, Loader, NumberInput, PasswordInput, SimpleGrid, Stack, Switch, Text, TextInput, Title } from '@mantine/core'
 import { CircleAlert, CircleCheck } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { useSettings, useUpdateSettings } from './settingsApi'
+import { useSendTestEmail, useSettings, useUpdateSettings } from './settingsApi'
 import { SECRET_FIELDS, type SecretField, type SecretView, type SettingsUpdate, type SettingsView } from './types'
 
 export function SettingsPage() {
@@ -32,6 +32,10 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
   const [assistedDailyLimit, setAssistedDailyLimit] = useState(settings.assistedDailyLimit)
   const [responseWeight, setResponseWeight] = useState(settings.responseWeight)
   const [minResponseScore, setMinResponseScore] = useState(settings.minResponseScore)
+  const [smtpHost, setSmtpHost] = useState(settings.smtpHost)
+  const [smtpPort, setSmtpPort] = useState(settings.smtpPort)
+  const [smtpUser, setSmtpUser] = useState(settings.smtpUser)
+  const [senderName, setSenderName] = useState(settings.senderName)
   const [secrets, setSecrets] = useState(emptyDrafts)
   const update = useUpdateSettings()
   const fieldErrors = update.error?.fieldErrors ?? {}
@@ -41,7 +45,8 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
     const changes: SettingsUpdate = { crmApiUrl: crmApiUrl.trim(), crmBotEmail: crmBotEmail.trim(), ollamaUrl: ollamaUrl.trim(), dryRun,
-      emailWarmupSchedule: warmup, assistedDailyLimit, responseWeight, minResponseScore }
+      emailWarmupSchedule: warmup, assistedDailyLimit, responseWeight, minResponseScore,
+      smtpHost: smtpHost.trim(), smtpPort, smtpUser: smtpUser.trim(), senderName: senderName.trim() }
     for (const field of SECRET_FIELDS) {
       const draft = secrets[field]
       if (draft.remove) changes[field] = null
@@ -152,6 +157,42 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
           />
         </Section>
 
+        <Section
+          title="Correo de Prismond (Hostinger)"
+          description="Desde aquí salen los correos. La contraseña es la del buzón en Hostinger (Correos → Cuentas de correo)."
+        >
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+            <TextInput label="Servidor SMTP" value={smtpHost} onChange={(event) => setSmtpHost(event.currentTarget.value)} error={fieldErrors.smtpHost} />
+            <NumberInput
+              label="Puerto"
+              description="465 (SSL), el recomendado por Hostinger"
+              value={smtpPort}
+              onChange={(next) => setSmtpPort(Number(next) || 465)}
+              error={fieldErrors.smtpPort}
+            />
+          </SimpleGrid>
+          <TextInput
+            label="Correo remitente"
+            placeholder="contact@prismond.com"
+            value={smtpUser}
+            onChange={(event) => setSmtpUser(event.currentTarget.value)}
+            error={fieldErrors.smtpUser}
+          />
+          <SecretInput label="Contraseña del buzón" {...secretProps('smtpPassword')} />
+          <TextInput
+            label="Nombre del remitente"
+            value={senderName}
+            onChange={(event) => setSenderName(event.currentTarget.value)}
+            error={fieldErrors.senderName}
+          />
+          <TestEmail defaultTo={settings.smtpUser} canSend={settings.smtpPassword.configured && Boolean(settings.smtpUser)} />
+          {settings.warmupStartDate && (
+            <Text size="xs" c="dimmed">
+              Calentamiento iniciado el {settings.warmupStartDate}.
+            </Text>
+          )}
+        </Section>
+
         <Section title="Envío" description="En simulación todo el flujo funciona, pero no sale ningún correo.">
           <Switch
             label="Modo simulación"
@@ -231,5 +272,38 @@ function SecretInput({ label, view, draft, error, onChange }: SecretInputProps) 
         </Button>
       )}
     </Group>
+  )
+}
+
+/** Envía un correo de prueba a la dirección que escribas (por ejemplo, tu Gmail personal). */
+function TestEmail({ defaultTo, canSend }: { defaultTo: string; canSend: boolean }) {
+  const [to, setTo] = useState(defaultTo)
+  const send = useSendTestEmail()
+  return (
+    <Stack gap={6}>
+      <Group align="flex-end" gap="xs" wrap="nowrap">
+        <TextInput
+          style={{ flex: 1, minWidth: 0 }}
+          label="Enviar un correo de prueba a"
+          description={canSend ? 'Mejor a un Gmail u Outlook tuyo: así ves si llega a la bandeja de entrada o a spam.' : 'Guarda primero el correo y la contraseña del buzón.'}
+          value={to}
+          onChange={(event) => setTo(event.currentTarget.value)}
+          error={send.error?.fieldErrors.to}
+        />
+        <Button variant="default" disabled={!canSend || !to.trim()} loading={send.isPending} onClick={() => send.mutate(to.trim())}>
+          Enviar prueba
+        </Button>
+      </Group>
+      {send.isSuccess && (
+        <Alert color="green" icon={<CircleCheck size={16} />}>
+          {send.data.message}
+        </Alert>
+      )}
+      {send.error && !send.error.fieldErrors.to && (
+        <Alert color="red" icon={<CircleAlert size={16} />}>
+          {send.error.message}
+        </Alert>
+      )}
+    </Stack>
   )
 }

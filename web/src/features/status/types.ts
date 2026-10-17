@@ -18,6 +18,8 @@ export interface StatusResponse {
   groq: { A: CheckResult; B: CheckResult; C: CheckResult }
   brave: CheckResult
   ollama: CheckResult
+  smtp: CheckResult
+  dns: { domain: string; checks: Array<{ record: 'SPF' | 'DKIM' | 'DMARC'; state: 'ok' | 'warning' | 'missing'; detail: string }> } | null
 }
 
 export const CHECK_STATE_META: Record<CheckState, { label: string; tone: string }> = {

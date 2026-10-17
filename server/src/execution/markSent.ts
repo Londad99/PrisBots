@@ -28,11 +28,41 @@ export function colombiaDatePlusDays(days: number, from = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(shifted)
 }
 
+/** Prefijo del error de un mensaje enviado que aún no quedó registrado en el CRM. */
+export const CRM_PENDING_PREFIX = 'Falta registrar en el CRM: '
+
+/** «Ya lo envié» (WhatsApp, Instagram o un correo enviado a mano). */
 export async function markSent(draftId: number): Promise<DraftRecord> {
   const draft = getDraft(draftId)
   if (!draft) throw new SendError('El mensaje no existe.', 404)
   if (draft.status !== 'APROBADO') throw new SendError('Solo se puede marcar como enviado un mensaje aprobado.', 409)
+  return finishSent(draft, null)
+}
 
+/**
+ * Deja el mensaje como enviado y lo registra en el CRM. Primero se marca enviado: si el CRM
+ * falla, el mensaje NO vuelve a «Para enviar» (se reenviaría); queda pendiente de registro.
+ */
+export async function finishSent(draft: DraftRecord, messageId: string | null): Promise<DraftRecord> {
+  const sent: DraftRecord = { ...draft, status: 'ENVIADO', sentAt: new Date().toISOString(), sendAfter: null, messageId, error: null }
+  updateDraft(sent)
+  const state = getLeadState(draft.leadId)
+  if (state) saveLeadState({ ...state, stage: 'CONTACTADO', updatedAt: new Date().toISOString() })
+  logLeadEvent(draft.leadId, 'ejecutor', 'ENVIADO', { draftId: draft.id, channel: draft.channel, messageId })
+  return registerInCrm(sent)
+}
+
+/** Reintento del registro en el CRM de un mensaje ya enviado. */
+export async function retryCrmRegistration(draftId: number): Promise<DraftRecord> {
+  const draft = getDraft(draftId)
+  if (!draft) throw new SendError('El mensaje no existe.', 404)
+  if (draft.status !== 'ENVIADO' || !draft.error?.startsWith(CRM_PENDING_PREFIX)) {
+    throw new SendError('Ese mensaje no tiene registro pendiente en el CRM.', 409)
+  }
+  return registerInCrm(draft)
+}
+
+async function registerInCrm(draft: DraftRecord): Promise<DraftRecord> {
   const label = CHANNEL_LABEL[draft.channel]
   try {
     await crm.post(`/api/review/${draft.leadId}/claim`)
@@ -51,16 +81,13 @@ export async function markSent(draftId: number): Promise<DraftRecord> {
       priority: 'MEDIA',
     })
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'error'
-    throw new SendError(`No se pudo registrar en el CRM: ${message}. El mensaje sigue en «Para enviar».`, 502)
+    const pending: DraftRecord = { ...draft, error: `${CRM_PENDING_PREFIX}${error instanceof Error ? error.message : 'error'}` }
+    updateDraft(pending)
+    return pending
   }
-
-  const sent: DraftRecord = { ...draft, status: 'ENVIADO', sentAt: new Date().toISOString() }
-  updateDraft(sent)
-  const state = getLeadState(draft.leadId)
-  if (state) saveLeadState({ ...state, stage: 'CONTACTADO', updatedAt: new Date().toISOString() })
-  logLeadEvent(draft.leadId, 'ejecutor', 'ENVIADO', { draftId, channel: draft.channel })
-  return sent
+  const registered: DraftRecord = { ...draft, error: null }
+  updateDraft(registered)
+  return registered
 }
 
 /** No contactar este negocio (lo decides tú en la bandeja). Solo cambia PrisBots, no el CRM. */

@@ -70,6 +70,11 @@ const MIGRATIONS: string[] = [
    );
    CREATE INDEX idx_draft_status ON draft(status, updated_at);
    CREATE INDEX idx_draft_lead ON draft(lead_id);`,
+
+  // Fase 3: correos programados (hora de salida) y el Message-ID para enlazar la respuesta.
+  `ALTER TABLE draft ADD COLUMN send_after TEXT;
+   ALTER TABLE draft ADD COLUMN message_id TEXT;
+   CREATE INDEX idx_draft_send_after ON draft(status, send_after);`,
 ]
 
 let database: DatabaseSync | null = null

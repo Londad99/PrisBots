@@ -5,7 +5,7 @@ export interface SecretView {
   hint: string | null
 }
 
-export const SECRET_FIELDS = ['crmBotPassword', 'groqKeyA', 'groqKeyB', 'groqKeyC', 'braveApiKey'] as const
+export const SECRET_FIELDS = ['crmBotPassword', 'groqKeyA', 'groqKeyB', 'groqKeyC', 'braveApiKey', 'smtpPassword'] as const
 export type SecretField = (typeof SECRET_FIELDS)[number]
 
 export interface SettingsView {
@@ -17,11 +17,17 @@ export interface SettingsView {
   assistedDailyLimit: number
   responseWeight: number
   minResponseScore: number
+  smtpHost: string
+  smtpPort: number
+  smtpUser: string
+  senderName: string
+  warmupStartDate: string | null
   crmBotPassword: SecretView
   groqKeyA: SecretView
   groqKeyB: SecretView
   groqKeyC: SecretView
   braveApiKey: SecretView
+  smtpPassword: SecretView
 }
 
 /** Secreto: texto = reemplazar, null = quitar, ausente = no tocar. */
@@ -34,9 +40,14 @@ export interface SettingsUpdate {
   assistedDailyLimit?: number
   responseWeight?: number
   minResponseScore?: number
+  smtpHost?: string
+  smtpPort?: number
+  smtpUser?: string
+  senderName?: string
   crmBotPassword?: string | null
   groqKeyA?: string | null
   groqKeyB?: string | null
   groqKeyC?: string | null
   braveApiKey?: string | null
+  smtpPassword?: string | null
 }

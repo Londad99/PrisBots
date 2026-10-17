@@ -24,11 +24,17 @@ function toView(settings: Settings): SettingsView {
     assistedDailyLimit: settings.assistedDailyLimit,
     responseWeight: settings.responseWeight,
     minResponseScore: settings.minResponseScore,
+    smtpHost: settings.smtpHost,
+    smtpPort: settings.smtpPort,
+    smtpUser: settings.smtpUser,
+    senderName: settings.senderName,
+    warmupStartDate: settings.warmupStartDate,
     crmBotPassword: secret(settings.crmBotPassword, false),
     groqKeyA: secret(settings.groqKeyA, true),
     groqKeyB: secret(settings.groqKeyB, true),
     groqKeyC: secret(settings.groqKeyC, true),
     braveApiKey: secret(settings.braveApiKey, true),
+    smtpPassword: secret(settings.smtpPassword, false),
   }
 }
 
@@ -75,6 +81,15 @@ const updateSchema = z.object({
   groqKeyB: secretUpdate,
   groqKeyC: secretUpdate,
   braveApiKey: secretUpdate,
+  smtpPassword: secretUpdate,
+  smtpHost: z.string().trim().regex(/^[a-z0-9.-]+$/i, 'Escribe un servidor válido, por ejemplo smtp.hostinger.com').optional(),
+  smtpPort: z.number().int().refine((port) => port === 465 || port === 587, 'Usa 465 (SSL) o 587 (STARTTLS)').optional(),
+  smtpUser: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || EMAIL_PATTERN.test(value), { error: 'Escribe un correo válido' })
+    .optional(),
+  senderName: z.string().trim().min(1, 'Escribe el nombre del remitente').max(60, 'Máximo 60 caracteres').optional(),
 })
 
 export const settingsRoutes = new Hono()

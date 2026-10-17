@@ -8,7 +8,7 @@ import { z } from 'zod'
  * todo es local y el servidor solo escucha en 127.0.0.1.
  */
 
-export const SECRET_FIELDS = ['crmBotPassword', 'groqKeyA', 'groqKeyB', 'groqKeyC', 'braveApiKey'] as const
+export const SECRET_FIELDS = ['crmBotPassword', 'groqKeyA', 'groqKeyB', 'groqKeyC', 'braveApiKey', 'smtpPassword'] as const
 export type SecretField = (typeof SECRET_FIELDS)[number]
 
 export interface Settings {
@@ -30,6 +30,14 @@ export interface Settings {
   responseWeight: number
   /** Probabilidad de respuesta mínima para entrar hoy (0–100): por debajo, no se contacta (p. ej. franquicias). */
   minResponseScore: number
+  /** Correo saliente (Hostinger). */
+  smtpHost: string
+  smtpPort: number
+  smtpUser: string
+  smtpPassword: string
+  senderName: string
+  /** Día (YYYY-MM-DD, Colombia) del primer correo real: desde ahí cuentan las semanas de calentamiento. */
+  warmupStartDate: string | null
 }
 
 const DEFAULTS: Settings = {
@@ -46,6 +54,12 @@ const DEFAULTS: Settings = {
   assistedDailyLimit: 20,
   responseWeight: 60,
   minResponseScore: 40,
+  smtpHost: 'smtp.hostinger.com',
+  smtpPort: 465,
+  smtpUser: '',
+  smtpPassword: '',
+  senderName: 'Equipo Prismond',
+  warmupStartDate: null,
 }
 
 const storedSchema = z.object({
@@ -62,6 +76,12 @@ const storedSchema = z.object({
   assistedDailyLimit: z.number().int().min(0),
   responseWeight: z.number().int().min(0).max(100),
   minResponseScore: z.number().int().min(0).max(100),
+  smtpHost: z.string(),
+  smtpPort: z.number().int(),
+  smtpUser: z.string(),
+  smtpPassword: z.string(),
+  senderName: z.string(),
+  warmupStartDate: z.string().nullable(),
 }).partial()
 
 export const DATA_DIR = fileURLToPath(new URL('../../../data/', import.meta.url))

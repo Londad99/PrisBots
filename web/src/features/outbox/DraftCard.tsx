@@ -1,14 +1,15 @@
 import { Alert, Badge, Button, Card, CopyButton, Group, Stack, Text } from '@mantine/core'
 import { Check, CircleAlert, Copy, ExternalLink, Send, X } from 'lucide-react'
-import { useDiscardDraft, useMarkSent } from './outboxApi'
+import { useDiscardDraft, useMarkSent, useScheduleEmail } from './outboxApi'
 import { CHANNEL_META, type OutboxDraft } from './types'
 
 /** Un mensaje aprobado por los dos supervisores: tú lo envías y marcas «Ya lo envié». */
-export function DraftCard({ draft }: { draft: OutboxDraft }) {
+export function DraftCard({ draft, dryRun }: { draft: OutboxDraft; dryRun: boolean }) {
   const markSent = useMarkSent()
   const discard = useDiscardDraft()
+  const schedule = useScheduleEmail()
   const fullText = [draft.body, draft.signature].filter(Boolean).join('\n\n')
-  const error = markSent.error ?? discard.error
+  const error = markSent.error ?? discard.error ?? schedule.error
 
   return (
     <Card withBorder padding="lg">
@@ -50,9 +51,16 @@ export function DraftCard({ draft }: { draft: OutboxDraft }) {
 
       {draft.channel === 'EMAIL' && (
         <Text size="xs" c="dimmed" mb="sm">
-          Para: {draft.recipient}. El envío automático de correos llega en la fase 3; mientras tanto puedes enviarlo tú desde el
-          correo de Prismond.
+          Para: {draft.recipient}.{' '}
+          {dryRun
+            ? 'Modo simulación activado: para enviarlo de verdad, desactívalo en Ajustes.'
+            : 'Al programarlo, sale solo en horario hábil, respetando el cupo del día y la separación entre correos.'}
         </Text>
+      )}
+      {draft.error && (
+        <Alert color="orange" icon={<CircleAlert size={16} />} mb="sm">
+          {draft.error}
+        </Alert>
       )}
       {error && (
         <Alert color="red" icon={<CircleAlert size={16} />} mb="sm">
@@ -61,14 +69,24 @@ export function DraftCard({ draft }: { draft: OutboxDraft }) {
       )}
 
       <Group gap="xs" wrap="wrap">
+        {draft.channel === 'EMAIL' && (
+          <Button
+            leftSection={<Send size={16} aria-hidden />}
+            loading={schedule.isPending}
+            disabled={dryRun}
+            onClick={() => schedule.mutate(draft.id)}
+          >
+            Programar envío
+          </Button>
+        )}
         <SendActions draft={draft} fullText={fullText} />
         <Button
-          variant="filled"
+          variant={draft.channel === 'EMAIL' ? 'default' : 'filled'}
           leftSection={<Check size={16} aria-hidden />}
           loading={markSent.isPending}
           onClick={() => markSent.mutate(draft.id)}
         >
-          Ya lo envié
+          {draft.channel === 'EMAIL' ? 'Ya lo envié a mano' : 'Ya lo envié'}
         </Button>
         <Button
           variant="subtle"

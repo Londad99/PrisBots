@@ -53,6 +53,14 @@ export function StatusPanel() {
             <CheckRow label="Groq · key C" check={data.groq.C} />
             <CheckRow label="Brave Search" check={data.brave} />
             <CheckRow label="Ollama (modelos locales)" check={data.ollama} />
+            <CheckRow label="Correo saliente (SMTP)" check={data.smtp} />
+            {data.dns?.checks.map((check) => (
+              <CheckRow
+                key={check.record}
+                label={`${check.record} de ${data.dns?.domain}`}
+                check={{ state: check.state === 'ok' ? 'ok' : check.state === 'missing' ? 'missing' : 'error', detail: check.detail }}
+              />
+            ))}
           </Stack>
 
           {data.crm.state === 'ok' && !data.crm.roleOk && (

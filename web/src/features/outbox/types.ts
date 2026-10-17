@@ -23,7 +23,7 @@ export interface OutboxDraft {
   business: string
   channel: DraftChannel
   recipient: string
-  status: 'EN_CURSO' | 'APROBADO' | 'APLAZADO' | 'ENVIADO' | 'DESCARTADO'
+  status: 'EN_CURSO' | 'APROBADO' | 'PROGRAMADO' | 'APLAZADO' | 'ENVIADO' | 'DESCARTADO'
   attempts: number
   packageId: string | null
   strategy: { angle: string; observations: string[]; benefit: string } | null
@@ -34,6 +34,8 @@ export interface OutboxDraft {
   history: AttemptLog[]
   updatedAt: string
   sentAt: string | null
+  sendAfter: string | null
+  error: string | null
   link: string | null
 }
 
@@ -41,9 +43,21 @@ export interface OutboxResponse {
   job: JobState
   pendingToCompose: number
   ready: OutboxDraft[]
+  scheduled: OutboxDraft[]
   inProgress: OutboxDraft[]
   postponed: OutboxDraft[]
   sentRecently: OutboxDraft[]
+  dryRun: boolean
+}
+
+/** Mismo prefijo que server/src/execution/markSent.ts. */
+export const CRM_PENDING_PREFIX = 'Falta registrar en el CRM: '
+
+/** Fecha y hora en Colombia, para mostrar cuándo sale un correo programado. */
+export function formatColombia(iso: string): string {
+  return new Date(iso).toLocaleString('es-CO', {
+    timeZone: 'America/Bogota', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+  })
 }
 
 export const CHANNEL_META: Record<DraftChannel, { label: string; tone: string }> = {

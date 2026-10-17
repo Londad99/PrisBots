@@ -9,7 +9,8 @@ export function useOutbox() {
   return useQuery({
     queryKey: ['outbox'],
     queryFn: () => api.get<OutboxResponse>('/outbox'),
-    refetchInterval: (current) => (current.state.data?.job.running ? POLL_MS : false),
+    refetchInterval: (current) =>
+      current.state.data?.job.running || (current.state.data?.scheduled.length ?? 0) > 0 ? POLL_MS : false,
   })
 }
 
@@ -26,4 +27,7 @@ function useOutboxMutation<TInput, TResult>(mutationFn: (input: TInput) => Promi
 
 export const useStartComposition = () => useOutboxMutation<void, JobState>(() => api.post<JobState>('/outbox/compose'))
 export const useMarkSent = () => useOutboxMutation<number, OutboxDraft>((id) => api.post<OutboxDraft>(`/outbox/${id}/sent`))
+export const useScheduleEmail = () => useOutboxMutation<number, OutboxDraft>((id) => api.post<OutboxDraft>(`/outbox/${id}/send`))
+export const useCancelScheduled = () => useOutboxMutation<number, OutboxDraft>((id) => api.post<OutboxDraft>(`/outbox/${id}/cancel`))
+export const useRetryCrm = () => useOutboxMutation<number, OutboxDraft>((id) => api.post<OutboxDraft>(`/outbox/${id}/crm-retry`))
 export const useDiscardDraft = () => useOutboxMutation<number, OutboxDraft>((id) => api.post<OutboxDraft>(`/outbox/${id}/discard`))

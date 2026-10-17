@@ -2,8 +2,8 @@ import { Alert, Badge, Button, Card, Group, Loader, Stack, Text, Title } from '@
 import { CircleAlert, PenLine } from 'lucide-react'
 import { JobProgress } from '@/components/JobProgress'
 import { DraftCard, PostponedItem } from './DraftCard'
-import { useOutbox, useStartComposition } from './outboxApi'
-import { CHANNEL_META } from './types'
+import { useCancelScheduled, useOutbox, useRetryCrm, useStartComposition } from './outboxApi'
+import { CHANNEL_META, CRM_PENDING_PREFIX, formatColombia, type OutboxDraft } from './types'
 
 export function OutboxPage() {
   const { data, error, isPending } = useOutbox()
@@ -40,6 +40,11 @@ export function OutboxPage() {
             Redactar mensajes ({data.pendingToCompose})
           </Button>
         </Group>
+        {data.dryRun && (
+          <Alert color="brand" variant="light" mb="md">
+            Modo simulación: los correos programados no salen hasta que lo desactives en Ajustes.
+          </Alert>
+        )}
         {compose.error && (
           <Alert color="red" icon={<CircleAlert size={16} />} mb="md">
             {compose.error.message}
@@ -58,8 +63,10 @@ export function OutboxPage() {
         )}
       </Card>
 
+      {data.scheduled.length > 0 && <ScheduledCard drafts={data.scheduled} dryRun={data.dryRun} />}
+
       {data.ready.map((draft) => (
-        <DraftCard key={draft.id} draft={draft} />
+        <DraftCard key={draft.id} draft={draft} dryRun={data.dryRun} />
       ))}
 
       {data.postponed.length > 0 && (
@@ -82,8 +89,11 @@ export function OutboxPage() {
             Enviados recientemente
           </Title>
           {data.sentRecently.map((draft) => (
-            <Group key={draft.id} justify="space-between" py={6} wrap="nowrap" style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}>
-              <Text size="sm">{draft.business}</Text>
+            <Group key={draft.id} justify="space-between" py={6} wrap="wrap" style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}>
+              <div>
+                <Text size="sm">{draft.business}</Text>
+                {draft.error?.startsWith(CRM_PENDING_PREFIX) && <CrmPending draftId={draft.id} message={draft.error} />}
+              </div>
               <Group gap={6} wrap="nowrap">
                 <Badge color={CHANNEL_META[draft.channel].tone} variant="light">
                   {CHANNEL_META[draft.channel].label}
@@ -97,5 +107,53 @@ export function OutboxPage() {
         </Card>
       )}
     </Stack>
+  )
+}
+
+function ScheduledCard({ drafts, dryRun }: { drafts: OutboxDraft[]; dryRun: boolean }) {
+  const cancel = useCancelScheduled()
+  return (
+    <Card withBorder padding="lg">
+      <Title order={3} size="h5">
+        Correos programados ({drafts.length})
+      </Title>
+      <Text size="sm" c="dimmed" mb="xs">
+        {dryRun ? 'En pausa: el modo simulación está activado.' : 'Salen solos a la hora indicada (hora de Colombia).'}
+      </Text>
+      {cancel.error && (
+        <Alert color="red" icon={<CircleAlert size={16} />} mb="xs">
+          {cancel.error.message}
+        </Alert>
+      )}
+      {drafts.map((draft) => (
+        <Group key={draft.id} justify="space-between" py={6} wrap="wrap" style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}>
+          <div>
+            <Text size="sm" fw={500}>
+              {draft.business}
+            </Text>
+            <Text size="xs" c="dimmed">
+              {draft.subject} · {draft.sendAfter && formatColombia(draft.sendAfter)}
+            </Text>
+          </div>
+          <Button size="compact-sm" variant="subtle" color="gray" loading={cancel.isPending} onClick={() => cancel.mutate(draft.id)}>
+            Cancelar envío
+          </Button>
+        </Group>
+      ))}
+    </Card>
+  )
+}
+
+function CrmPending({ draftId, message }: { draftId: number; message: string }) {
+  const retry = useRetryCrm()
+  return (
+    <Group gap={6} mt={2}>
+      <Text size="xs" c="orange.8">
+        {message}
+      </Text>
+      <Button size="compact-xs" variant="light" color="orange" loading={retry.isPending} onClick={() => retry.mutate(draftId)}>
+        Reintentar
+      </Button>
+    </Group>
   )
 }

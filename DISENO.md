@@ -377,6 +377,14 @@ PrisBots/
 - **Umbral de respuesta:** por debajo de 40 no se gasta cupo (por ejemplo, franquicias).
 - **El corrector se queda en local** (`qwen3:14b`) aunque sea lento.
 
+## 17 ter. Decisiones de la fase 3 (2026-10-17)
+
+- **Correo programado, no inmediato:** tu clic pone el correo en cola; sale en horario hábil de Colombia, con 4–15 minutos al azar entre correos y dentro del cupo del día. Un programador revisa la cola cada 30 segundos y envía uno por vuelta.
+- **El calentamiento empieza con el primer correo real** (`warmupStartDate`), no con la instalación.
+- **Primero se marca enviado y después se registra en el CRM:** si el CRM falla, el mensaje no vuelve a la bandeja (se reenviaría); queda pendiente con «Reintentar».
+- **El dominio ya estaba configurado** (SPF con Hostinger, DKIM `hostingermail-a`, DMARC `p=none`); PrisBots solo lo comprueba.
+- **Sin imágenes ni píxeles de seguimiento**; con `List-Unsubscribe` para darse de baja con un clic.
+
 ## 18. Decisiones pendientes
 
 1. **Precios** de cada paquete en COP, para la ficha del paquete y para la propuesta.

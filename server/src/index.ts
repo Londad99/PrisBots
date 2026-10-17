@@ -5,10 +5,12 @@ import { env } from './config/env.js'
 import { localOnly } from './localOnly.js'
 import { emailFinderRoutes } from './routes/emailFinder.js'
 import { intakeRoutes } from './routes/intake.js'
+import { mailRoutes } from './routes/mail.js'
 import { outboxRoutes } from './routes/outbox.js'
 import { prioritizationRoutes } from './routes/prioritization.js'
 import { settingsRoutes } from './routes/settings.js'
 import { statusRoutes } from './routes/status.js'
+import { startEmailScheduler } from './sending/emailScheduler.js'
 
 const app = new Hono()
   .basePath('/api')
@@ -19,7 +21,9 @@ const app = new Hono()
   .route('/email-finder', emailFinderRoutes)
   .route('/prioritization', prioritizationRoutes)
   .route('/outbox', outboxRoutes)
+  .route('/mail', mailRoutes)
 
+startEmailScheduler()
 const recovered = recoverInterruptedComposition()
 if (recovered > 0) console.info(`Se liberaron ${recovered} redacciones interrumpidas.`)
 

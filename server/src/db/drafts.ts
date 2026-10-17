@@ -7,7 +7,7 @@ import type { Channel } from './leadState.js'
  * Borradores de mensajes. EN_CURSO mientras los agentes trabajan; APROBADO cuando los dos
  * supervisores lo aprueban (queda en «Para enviar»); APLAZADO tras 4 intentos fallidos.
  */
-export type DraftStatus = 'EN_CURSO' | 'APROBADO' | 'APLAZADO' | 'ENVIADO' | 'DESCARTADO'
+export type DraftStatus = 'EN_CURSO' | 'APROBADO' | 'PROGRAMADO' | 'APLAZADO' | 'ENVIADO' | 'DESCARTADO'
 
 export interface AttemptLog {
   attempt: number
@@ -37,6 +37,9 @@ export interface DraftRecord {
   createdAt: string
   updatedAt: string
   sentAt: string | null
+  /** Correo programado: cuándo sale (UTC). */
+  sendAfter: string | null
+  messageId: string | null
 }
 
 interface Row {
@@ -58,6 +61,8 @@ interface Row {
   created_at: string
   updated_at: string
   sent_at: string | null
+  send_after: string | null
+  message_id: string | null
 }
 
 function fromRow(row: Row): DraftRecord {
@@ -80,6 +85,8 @@ function fromRow(row: Row): DraftRecord {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     sentAt: row.sent_at,
+    sendAfter: row.send_after,
+    messageId: row.message_id,
   }
 }
 
@@ -102,7 +109,7 @@ export function getDraft(id: number): DraftRecord | null {
 /** El borrador vigente de un negocio (en curso o aprobado), si lo hay. */
 export function activeDraftFor(leadId: number): DraftRecord | null {
   const row = db()
-    .prepare("SELECT * FROM draft WHERE lead_id = ? AND status IN ('EN_CURSO', 'APROBADO') ORDER BY id DESC LIMIT 1")
+    .prepare("SELECT * FROM draft WHERE lead_id = ? AND status IN ('EN_CURSO', 'APROBADO', 'PROGRAMADO') ORDER BY id DESC LIMIT 1")
     .get(leadId) as Row | undefined
   return row ? fromRow(row) : null
 }
@@ -119,20 +126,42 @@ export function updateDraft(draft: DraftRecord): void {
   db()
     .prepare(
       `UPDATE draft SET status = ?, attempts = ?, package_id = ?, strategy = ?, subject = ?, body = ?, signature = ?,
-         review = ?, history = ?, error = ?, updated_at = ?, sent_at = ? WHERE id = ?`,
+         review = ?, history = ?, error = ?, updated_at = ?, sent_at = ?, send_after = ?, message_id = ? WHERE id = ?`,
     )
     .run(
       draft.status, draft.attempts, draft.packageId, draft.strategy ? JSON.stringify(draft.strategy) : null,
       draft.subject, draft.body, draft.signature, JSON.stringify(draft.reviews), JSON.stringify(draft.history),
-      draft.error, new Date().toISOString(), draft.sentAt, draft.id,
+      draft.error, new Date().toISOString(), draft.sentAt, draft.sendAfter, draft.messageId, draft.id,
     )
 }
 
-/** Mensajes ya enviados hoy (fecha de Colombia), para no pasarse del cupo. */
-export function sentTodayCount(channels: Array<DraftRecord['channel']>, todayStartIso: string): number {
-  const placeholders = channels.map(() => '?').join(', ')
+/** Correos enviados o programados entre dos instantes (un día de Colombia), para el cupo. */
+export function emailsUsedBetween(startIso: string, endIso: string): number {
   const row = db()
-    .prepare(`SELECT COUNT(*) AS total FROM draft WHERE status = 'ENVIADO' AND sent_at >= ? AND channel IN (${placeholders})`)
-    .get(todayStartIso, ...channels) as { total: number }
+    .prepare(
+      `SELECT COUNT(*) AS total FROM draft WHERE channel = 'EMAIL' AND (
+         (status = 'ENVIADO' AND sent_at >= ? AND sent_at < ?) OR (status = 'PROGRAMADO' AND send_after >= ? AND send_after < ?))`,
+    )
+    .get(startIso, endIso, startIso, endIso) as { total: number }
   return row.total
+}
+
+/** El último correo enviado o programado: el siguiente debe dejar una separación. */
+export function lastEmailSendAt(): Date | null {
+  const row = db()
+    .prepare(
+      `SELECT MAX(at) AS last FROM (
+         SELECT sent_at AS at FROM draft WHERE channel = 'EMAIL' AND status = 'ENVIADO'
+         UNION ALL SELECT send_after AS at FROM draft WHERE channel = 'EMAIL' AND status = 'PROGRAMADO')`,
+    )
+    .get() as { last: string | null }
+  return row.last ? new Date(row.last) : null
+}
+
+/** Correos programados cuya hora ya llegó. */
+export function dueEmails(nowIso: string): DraftRecord[] {
+  const rows = db()
+    .prepare("SELECT * FROM draft WHERE status = 'PROGRAMADO' AND send_after <= ? ORDER BY send_after")
+    .all(nowIso) as unknown as Row[]
+  return rows.map(fromRow)
 }

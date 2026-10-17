@@ -9,6 +9,12 @@ export function useSettings() {
   })
 }
 
+export function useSendTestEmail() {
+  return useMutation<{ message: string }, ApiError, string>({
+    mutationFn: (to) => api.post<{ message: string }>('/mail/test', { to }),
+  })
+}
+
 export function useUpdateSettings() {
   const queryClient = useQueryClient()
   return useMutation<SettingsView, ApiError, SettingsUpdate>({

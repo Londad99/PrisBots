@@ -41,7 +41,7 @@ export async function availableQuotas(): Promise<DailyQuotas> {
   const todayStart = colombiaDayStartIso()
   const used = [
     ...listDrafts(['ENVIADO']).filter((draft) => (draft.sentAt ?? '') >= todayStart),
-    ...listDrafts(['EN_CURSO', 'APROBADO']),
+    ...listDrafts(['EN_CURSO', 'APROBADO', 'PROGRAMADO']),
   ]
   return remainingQuotas(await currentQuotas(), used)
 }
