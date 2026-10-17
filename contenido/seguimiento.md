@@ -14,11 +14,13 @@ Reglas para todos los toques:
 - Repite la consulta inicial gratis con uno de nuestros ingenieros.
 - Correo: 40 a 90 palabras. Chat: 30 a 70.
 
-## Toque 2 (día 7): una idea concreta
-- Aporta UNA idea útil y concreta para su negocio, sacada de la ficha (algo que podría hacer hoy, aunque no nos contrate). Es lo que hace que el mensaje valga la pena leerlo.
-- Conecta la idea con el paquete en una frase.
+## Toque 2 (día 7): propuesta a su medida (refresco)
+- Le damos una razón concreta para responder: una propuesta pensada para SU negocio, no un folleto.
+- Parte de lo que vimos en su negocio (1 o 2 cosas de la ficha) y dice qué le proponemos y qué ganaría (los beneficios del paquete).
+- Sin precio: el precio va cuando responda.
 - Consulta inicial gratis con uno de nuestros ingenieros.
-- Correo: 60 a 120 palabras. Chat: 40 a 90.
+- Correo: la propuesta va ESCRITA en el cuerpo del correo, sin adjuntos. 60 a 120 palabras.
+- WhatsApp e Instagram: un texto corto que presenta la imagen de la propuesta que se envía junto al mensaje ("te comparto una propuesta pensada para tu negocio"). 40 a 90 palabras. La imagen la arma PrisBots; el texto no la describe entera.
 
 ## Toque 3 (día 14): despedida amable
 - Dice que no le volveremos a escribir y que la puerta queda abierta.

@@ -28,6 +28,9 @@ export interface ServicePackage {
   notRecommendedIf: string[]
   /** Markdown con lo que incluye y el beneficio en una frase. */
   body: string
+  /** «Qué recibes» y «Beneficios»: en palabras sencillas, para la imagen y el PDF de la propuesta. */
+  clientItems: string[]
+  benefits: string[]
 }
 
 export class PackageError extends Error {
@@ -54,7 +57,23 @@ export function parsePackage(fileName: string, content: string): ServicePackage 
     idealFor: data.idealPara,
     notRecommendedIf: data.noRecomendadoSi,
     body: (match[2] ?? '').trim(),
+    clientItems: bulletsUnder(match[2] ?? '', 'Qué recibes'),
+    benefits: bulletsUnder(match[2] ?? '', 'Beneficios'),
   }
+}
+
+/** Viñetas de una sección «## Título» del Markdown (hasta la siguiente sección). */
+export function bulletsUnder(markdown: string, heading: string): string[] {
+  const lines = markdown.replace(/\r\n/g, '\n').split('\n')
+  const start = lines.findIndex((line) => line.trim().toLowerCase() === `## ${heading}`.toLowerCase())
+  if (start === -1) return []
+  const bullets: string[] = []
+  for (const line of lines.slice(start + 1)) {
+    if (line.startsWith('## ')) break
+    const bullet = line.match(/^\s*[-*]\s+(.+)$/)?.[1]?.trim()
+    if (bullet) bullets.push(bullet)
+  }
+  return bullets
 }
 
 export async function loadPackages(): Promise<ServicePackage[]> {

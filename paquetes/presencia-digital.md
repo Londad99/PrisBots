@@ -20,3 +20,14 @@ noRecomendadoSi:
 
 ## Beneficio en una frase
 Que te encuentren en internet y te elijan frente a la competencia: más público, más ventas en línea y más clientes que llegan a tu local.
+
+## Qué recibes
+- Tu propia página web, con el nombre de tu negocio
+- Tu perfil completo en Google y Google Maps
+- Tus redes sociales al día, con publicaciones cada mes
+- Un informe mensual de cuánta gente te encuentra
+
+## Beneficios
+- Que te encuentren cuando buscan lo que vendes en Google
+- Más clientes que llegan a tu local
+- Una imagen profesional que da confianza

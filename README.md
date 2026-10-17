@@ -4,6 +4,12 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
+**Fase 5a terminada:** el **toque del día 7** pasa a ser una **propuesta a su medida, sin precio**:
+- por correo, la propuesta va escrita en el cuerpo, sin adjuntos;
+- por WhatsApp e Instagram, el mensaje va con una **imagen de la propuesta** (1080×1350) que se ve y se descarga en «Para enviar». La imagen lleva el logo de Prismond, lo que vimos en su negocio, el paquete con sus beneficios, el dato de mercado con su fuente y la consulta inicial gratis. Lleva también el **logo del negocio**: se busca en su web («Buscar logo en su web») o lo subes tú (PNG o JPG); si no hay, quedan sus iniciales.
+
+La imagen y el **PDF** de la propuesta (A4, con «Qué recibes» y la inversión) se arman en código con la estrategia del primer mensaje y el paquete, sin gastar keys. El precio sale de la ficha del paquete; mientras no esté definido, dice «La inversión se define contigo en la consulta inicial gratis». El PDF con precio se usará en la fase 5b, al responder a quien muestre interés. Los logos se guardan en `data/logos/`.
+
 **Fase 4b terminada:** si un negocio no responde, PrisBots le escribe **3 toques más**: el **día 3** (recordatorio breve), el **día 7** (una idea concreta para su negocio) y el **día 14** (despedida amable). Los días cuentan en calendario de Colombia desde el primer mensaje. Cada 30 minutos se mira a quién le toca, y «Redactar mensajes» escribe primero esos toques, con la guía `contenido/seguimiento.md`:
 - reutilizan la estrategia y el paquete del primer mensaje, así que no se gasta el estratega;
 - pasan por los mismos controles y supervisores, con límites de palabras más cortos; la despedida no lleva llamada a la acción;
@@ -50,7 +56,8 @@ Fase 0: pantalla de **Ajustes** (CRM, keys de Groq, Ollama y modo simulación), 
 | 3 · Dominio y envío real con tu clic | ✅ |
 | 4a · Respuestas: IMAP, rebotes, clasificación local y exclusión | ✅ |
 | 4b · Secuencia de toques (días 3, 7 y 14) en el mismo hilo | ✅ |
-| 5 · Plantillas de correo y PDF | — |
+| 5a · Propuesta: imagen, PDF, logos y refresco del día 7 | ✅ |
+| 5b · Respuesta con propuesta y precio (PDF o imagen) | — |
 | 6 · WhatsApp | — |
 
 ## Puesta en marcha
@@ -129,6 +136,7 @@ El puerto del servidor se puede cambiar con la variable `PRISBOTS_PORT` (y el pr
 PrisBots/
   DISENO.md              diseño completo (agentes, flujo, límites, fases)
   paquetes/              un archivo por paquete (cabecera YAML + qué incluye); edítalos sin reiniciar
+  contenido/marca/       logo de Prismond para la imagen y el PDF
   contenido/             mensaje.md (primer mensaje), seguimiento.md (toques) y datos-de-mercado.md (cifras con fuente)
   data/settings.json     ajustes y secretos (se crea al guardar; fuera de git)
   server/src/
@@ -154,7 +162,8 @@ PrisBots/
     sending/             reglas de envío (horario, separación, cupo, calentamiento) y programador de correos
     replies/             lector IMAP, rebotes, respuestas automáticas, clasificador local y acciones en el CRM
     sequence/            secuencia de toques (días 3, 7 y 14) y cierre sin respuesta
-    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run · GET /api/outbox · POST /api/outbox/compose · POST /api/outbox/{id}/sent · POST /api/outbox/{id}/send · POST /api/outbox/{id}/cancel · POST /api/outbox/{id}/crm-retry · POST /api/outbox/{id}/discard · POST /api/mail/test · GET /api/replies · POST /api/replies/check · POST /api/replies/manual · POST /api/replies/{id}/classify
+    proposal/            propuesta: contenido, imagen (Satori + resvg), PDF (PDFKit) y logos de los negocios
+    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run · GET /api/outbox · POST /api/outbox/compose · POST /api/outbox/{id}/sent · POST /api/outbox/{id}/send · POST /api/outbox/{id}/cancel · POST /api/outbox/{id}/crm-retry · POST /api/outbox/{id}/discard · POST /api/mail/test · GET /api/replies · POST /api/replies/check · POST /api/replies/manual · POST /api/replies/{id}/classify · GET /api/proposal/drafts/{id}/image · GET /api/proposal/drafts/{id}/pdf · GET y POST /api/proposal/logos/{leadId} · POST /api/proposal/logos/{leadId}/auto · POST /api/proposal/logos/{leadId}/remove
     localOnly.ts         solo acepta peticiones de la propia interfaz local
     index.ts             servidor Hono, solo en 127.0.0.1
   web/src/

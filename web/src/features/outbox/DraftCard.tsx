@@ -1,7 +1,11 @@
 import { Alert, Badge, Button, Card, CopyButton, Group, Stack, Text } from '@mantine/core'
 import { Check, CircleAlert, Copy, ExternalLink, Send, X } from 'lucide-react'
 import { useDiscardDraft, useMarkSent, useScheduleEmail } from './outboxApi'
+import { ProposalImage } from './ProposalImage'
 import { CHANNEL_META, type OutboxDraft } from './types'
+
+/** El refresco (toque 2) por WhatsApp o Instagram va con la imagen de la propuesta. */
+const PROPOSAL_TOUCH = 2
 
 /** Un mensaje aprobado por los dos supervisores: tú lo envías y marcas «Ya lo envié». */
 export function DraftCard({ draft, dryRun }: { draft: OutboxDraft; dryRun: boolean }) {
@@ -54,6 +58,7 @@ export function DraftCard({ draft, dryRun }: { draft: OutboxDraft; dryRun: boole
         </Text>
       )}
 
+      {draft.channel !== 'EMAIL' && draft.touch === PROPOSAL_TOUCH && <ProposalImage draft={draft} />}
       {draft.channel === 'EMAIL' && (
         <Text size="xs" c="dimmed" mb="sm">
           Para: {draft.recipient}.{' '}

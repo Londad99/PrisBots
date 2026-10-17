@@ -22,3 +22,14 @@ noRecomendadoSi:
 
 ## Beneficio en una frase
 Vende las 24 horas sin depender de responder cada mensaje: más ventas en línea, menos pedidos perdidos y menos comisiones de apps.
+
+## Qué recibes
+- Tu propia tienda en internet, con el nombre de tu negocio
+- Pagos con tarjeta o PSE desde tu tienda
+- Un panel fácil para ver y manejar tus pedidos
+- Envíos y guías organizados según cómo trabajas
+
+## Beneficios
+- Vendes a cualquier hora, todos los días
+- Menos pedidos perdidos entre tantos mensajes
+- Menos comisiones de apps de domicilio

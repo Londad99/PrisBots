@@ -86,3 +86,34 @@ async function readLimited(response: Response): Promise<string> {
   await reader.cancel().catch(() => undefined)
   return html
 }
+
+/** Imágenes que aceptan la imagen y el PDF de la propuesta. */
+export const IMAGE_TYPES = ['image/png', 'image/jpeg'] as const
+const MAX_IMAGE_BYTES = 2_000_000
+
+export interface FetchedImage {
+  contentType: (typeof IMAGE_TYPES)[number]
+  data: Buffer
+}
+
+/** Descarga una imagen pública (logo de un negocio) con las mismas protecciones que las páginas. */
+export async function fetchImage(rawUrl: string): Promise<FetchedImage | null> {
+  const url = normalizeWebsite(rawUrl)
+  if (!url) return null
+  try {
+    const response = await fetch(url, {
+      headers: { 'User-Agent': USER_AGENT, Accept: 'image/png,image/jpeg' },
+      redirect: 'follow',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    const finalHost = hostOf(response.url)
+    const contentType = (response.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase()
+    if (!response.ok || !finalHost || isPrivateHost(finalHost)) return null
+    if (!IMAGE_TYPES.includes(contentType as FetchedImage['contentType'])) return null
+    const data = Buffer.from(await response.arrayBuffer())
+    if (data.byteLength === 0 || data.byteLength > MAX_IMAGE_BYTES) return null
+    return { contentType: contentType as FetchedImage['contentType'], data }
+  } catch {
+    return null
+  }
+}

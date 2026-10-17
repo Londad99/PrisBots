@@ -8,6 +8,7 @@ import { intakeRoutes } from './routes/intake.js'
 import { mailRoutes } from './routes/mail.js'
 import { outboxRoutes } from './routes/outbox.js'
 import { prioritizationRoutes } from './routes/prioritization.js'
+import { proposalRoutes } from './routes/proposal.js'
 import { repliesRoutes } from './routes/replies.js'
 import { settingsRoutes } from './routes/settings.js'
 import { statusRoutes } from './routes/status.js'
@@ -26,6 +27,7 @@ const app = new Hono()
   .route('/outbox', outboxRoutes)
   .route('/mail', mailRoutes)
   .route('/replies', repliesRoutes)
+  .route('/proposal', proposalRoutes)
 
 startEmailScheduler()
 startInboxPolling()

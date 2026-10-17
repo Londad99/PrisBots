@@ -297,8 +297,8 @@ Para los negocios sin correo. Los bots hacen todo el trabajo y **tú solo envía
 
 - Plantillas con **React Email**: HTML compatible con Gmail y Outlook, con la versión en texto plano generada automáticamente.
 - **Primer correo:** diseño ligero (texto limpio, logo pequeño y firma corporativa).
-- **Correo de propuesta**, cuando ya respondieron: diseño completo y PDF.
-- El logo va **alojado en una URL** (por ejemplo, en el sitio de Prismond), no adjunto.
+- **Refresco (toque del día 7):** propuesta a su medida escrita en el cuerpo, sin precio y sin adjuntos.
+- **Correo de propuesta**, cuando ya respondieron: PDF con precio (fase 5b).
 - Sin adjuntos en el primer correo. Siempre con el enlace de baja.
 - La configuración del dominio (SPF, DKIM, DMARC y calentamiento) se documentará paso a paso en la fase 3.
 
@@ -356,7 +356,8 @@ PrisBots/
 | **3** | Configuración del dominio, envío por SMTP con tu aprobación y registro en el CRM | **Sí**, de 10 a 15 al día |
 | **4a** | Respuestas: lectura por IMAP, rebotes, clasificación local y exclusión | Sí |
 | **4b** | Secuencia de toques (días 3, 7 y 14) en el mismo hilo | Sí |
-| **5** | Plantillas de correo y PDF de propuesta | Sí |
+| **5a** | Propuesta en imagen y PDF, logos de los negocios y refresco del día 7 con propuesta | Sí |
+| **5b** | Respuesta a quien muestra interés, con la propuesta y el precio (PDF por correo, imagen por chat) | Sí |
 | **6** | Instagram Messaging API para leer respuestas y contestar (con tu aprobación); WhatsApp Business API solo con contactos que aceptaron. Con guía paso a paso | Sí |
 
 ## 17. Decisiones tomadas (2026-10-16)
@@ -403,6 +404,14 @@ PrisBots/
 - **Mismo hilo:** asunto «Re: …» y cabeceras `In-Reply-To`/`References`; así las respuestas a cualquier toque se emparejan solas.
 - **Sin respuesta no descarta en el CRM**: deja una nota y la decisión es tuya.
 - **Los toques tienen prioridad** sobre los negocios nuevos al redactar (ya hay una conversación en curso).
+
+## 17 sexies. Decisiones de la fase 5a (2026-10-17)
+
+- **Primer contacto, solo texto.** El refresco (día 7) lleva la propuesta **sin precio**: escrita en el correo o en imagen por chat. El precio va en la respuesta a quien muestre interés.
+- **Imagen para el chat, PDF para el correo.** En WhatsApp e Instagram un PDF casi no se abre; la imagen se ve en el chat.
+- **Logo del negocio:** primero el de su web (apple-touch-icon, icono grande o imagen de portada); si no hay, lo subes tú. Mientras tanto, sus iniciales.
+- **No se muestra una vista previa del diseño de su web:** podrían copiarlo o recrearlo con una IA. La propuesta habla de lo que gana, no del diseño.
+- **Sin LLM:** el contenido de la propuesta sale de la estrategia del primer mensaje y de «Qué recibes» y «Beneficios» de la ficha del paquete.
 
 ## 18. Decisiones pendientes
 

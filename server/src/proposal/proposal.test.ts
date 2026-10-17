@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { Strategy } from '../agents/strategist.js'
+import type { MarketFact } from '../content/content.js'
+import { bulletsUnder, type ServicePackage } from '../packages/packages.js'
+import { buildProposal, initials, priceText } from './content.js'
+import { renderProposalImage } from './image.js'
+import { logoCandidates, parseDataUrl } from './logos.js'
+import { renderProposalPdf } from './pdf.js'
+
+const servicePackage: ServicePackage = {
+  id: 'presencia-digital',
+  name: 'Presencia Digital',
+  setupPriceCop: null,
+  monthlyPriceCop: null,
+  idealFor: [],
+  notRecommendedIf: [],
+  body: '',
+  clientItems: ['Tu propia página web', 'Tu perfil en Google Maps', 'Tus redes al día', 'Un informe mensual', 'Sobra'],
+  benefits: ['Que te encuentren en Google', 'Más clientes en tu local', 'Imagen profesional', 'Sobra'],
+}
+const strategy: Strategy = {
+  packageId: 'presencia-digital',
+  angle: 'Sin web',
+  observations: ['No tiene página web', 'Tiene 120 reseñas en Google', 'Publica poco en Instagram'],
+  benefit: 'Que lo encuentren',
+  marketFactId: null,
+  reasoning: '',
+}
+const fact: MarketFact = {
+  id: 'busquedas-locales',
+  dato: 'Un dato largo de mercado con su cifra completa.',
+  corto: 'El dato corto con su cifra.',
+  fuente: 'Google',
+  url: 'https://example.com',
+  paquetes: ['presencia-digital'],
+}
+const input = { business: 'Panadería La Espiga', strategy, servicePackage, fact, website: 'prismond.com', whatsapp: '+57 300 000 0000' }
+
+test('el refresco no lleva precio y la respuesta sí', () => {
+  assert.equal(buildProposal({ ...input, variant: 'REFRESCO' }).price, null)
+  assert.equal(buildProposal({ ...input, variant: 'RESPUESTA' }).price, 'La inversión se define contigo en la consulta inicial gratis.')
+})
+
+test('recorta las listas y cita la versión corta del dato', () => {
+  const content = buildProposal({ ...input, variant: 'REFRESCO' })
+  assert.equal(content.observations.length, 2)
+  assert.equal(content.clientItems.length, 4)
+  assert.equal(content.benefits.length, 3)
+  assert.deepEqual(content.fact, { text: 'El dato corto con su cifra.', source: 'Google' })
+  assert.deepEqual(content.contact, ['prismond.com', 'WhatsApp +57 300 000 0000'])
+})
+
+test('sin beneficios en el paquete usa el del estratega; sin WhatsApp solo la web', () => {
+  const content = buildProposal({ ...input, servicePackage: { ...servicePackage, benefits: [] }, whatsapp: null, variant: 'REFRESCO' })
+  assert.deepEqual(content.benefits, ['Que lo encuentren'])
+  assert.deepEqual(content.contact, ['prismond.com'])
+})
+
+test('el precio se formatea en pesos colombianos', () => {
+  const text = priceText({ ...servicePackage, setupPriceCop: 1_500_000, monthlyPriceCop: 300_000 })
+  assert.match(text, /^Implementación: .*1\.500\.000 · Mensualidad: .*300\.000$/)
+  assert.doesNotMatch(priceText({ ...servicePackage, monthlyPriceCop: 300_000 }), /Implementación/)
+})
+
+test('iniciales del negocio para el espacio del logo', () => {
+  assert.equal(initials('Panadería La Espiga'), 'PL')
+  assert.equal(initials('  ¡ - ! '), '?')
+  assert.equal(initials('Ñapa'), 'Ñ')
+})
+
+test('lee las viñetas bajo un título del paquete', () => {
+  const markdown = '## Qué recibes\r\n- Uno\r\n- Dos\r\n\r\n## Beneficios\n- Tres\n'
+  assert.deepEqual(bulletsUnder(markdown, 'Qué recibes'), ['Uno', 'Dos'])
+  assert.deepEqual(bulletsUnder(markdown, 'beneficios'), ['Tres'])
+  assert.deepEqual(bulletsUnder(markdown, 'No existe'), [])
+})
+
+test('candidatos a logo en orden: icono grande, icono PNG, imagen de portada', () => {
+  const html = `
+    <meta property="og:image" content="https://cdn.example.com/portada.jpg">
+    <link rel="icon" href="/favicon.ico">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icono-192.png">
+    <link rel="apple-touch-icon" href="/apple.png">
+    <link rel="stylesheet" href="/estilos.css">`
+  assert.deepEqual(logoCandidates(html, 'https://negocio.com/inicio'), [
+    'https://negocio.com/apple.png',
+    'https://negocio.com/icono-192.png',
+    'https://cdn.example.com/portada.jpg',
+  ])
+  assert.deepEqual(logoCandidates('<p>Sin iconos</p>', 'https://negocio.com'), [])
+})
+
+test('solo acepta logos PNG o JPG en data URL', () => {
+  const png = parseDataUrl(`data:image/png;base64,${Buffer.from('logo').toString('base64')}`)
+  assert.equal(png?.contentType, 'image/png')
+  assert.equal(png?.data.toString(), 'logo')
+  assert.equal(parseDataUrl('data:image/svg+xml;base64,PHN2Zz4='), null)
+  assert.equal(parseDataUrl('data:image/png;base64,'), null)
+  assert.equal(parseDataUrl(`data:image/png;base64,${Buffer.alloc(2 * 1024 * 1024 + 1).toString('base64')}`), null)
+})
+
+test('genera la imagen PNG y un PDF de una sola página', async () => {
+  const content = buildProposal({ ...input, variant: 'RESPUESTA' })
+  const png = await renderProposalImage(content, null)
+  assert.equal(png.subarray(1, 4).toString(), 'PNG')
+  const pdf = await renderProposalPdf(content, null, '17 de octubre de 2026')
+  assert.equal(pdf.subarray(0, 4).toString(), '%PDF')
+  assert.equal(pdf.toString('latin1').match(/\/Type \/Page\b(?!s)/g)?.length, 1)
+})

@@ -75,9 +75,15 @@ interface CrmCompany {
   website: string | null
 }
 
-/** Firma del correo con los datos de la empresa del CRM. */
-export async function emailSignature(): Promise<string> {
+/** Web y WhatsApp de Prismond, de los datos de la empresa en el CRM. */
+export async function companyContact(): Promise<{ website: string; phone: string | null }> {
   const company = await crm.get<CrmCompany>('/api/company').catch(() => null)
   const website = (company?.website ?? 'www.prismond.com').replace(/^https?:\/\//, '').replace(/\/$/, '')
-  return ['Equipo Prismond', website, company?.phone ? `WhatsApp: ${company.phone}` : null].filter(Boolean).join('\n')
+  return { website, phone: company?.phone ?? null }
+}
+
+/** Firma del correo con los datos de la empresa del CRM. */
+export async function emailSignature(): Promise<string> {
+  const { website, phone } = await companyContact()
+  return ['Equipo Prismond', website, phone ? `WhatsApp: ${phone}` : null].filter(Boolean).join('\n')
 }
