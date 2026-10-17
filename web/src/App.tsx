@@ -1,0 +1,41 @@
+import { Container, Group, Stack, Tabs, Text, Title } from '@mantine/core'
+import { Activity, Bot, Settings } from 'lucide-react'
+import { SettingsPage } from '@/features/settings/SettingsForm'
+import { StatusPanel } from '@/features/status/StatusPanel'
+
+export function App() {
+  return (
+    <Container size="md" py="xl" px="md">
+      <Stack gap="lg">
+        <Group gap="sm">
+          <Bot size={28} color="var(--mantine-color-brand-6)" aria-hidden />
+          <div>
+            <Title order={1} size="h3">
+              PrisBots
+            </Title>
+            <Text size="sm" c="dimmed">
+              Equipo de agentes de Prismond
+            </Text>
+          </div>
+        </Group>
+
+        <Tabs defaultValue="status" keepMounted={false}>
+          <Tabs.List mb="lg">
+            <Tabs.Tab value="status" leftSection={<Activity size={16} aria-hidden />}>
+              Estado
+            </Tabs.Tab>
+            <Tabs.Tab value="settings" leftSection={<Settings size={16} aria-hidden />}>
+              Ajustes
+            </Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="status">
+            <StatusPanel />
+          </Tabs.Panel>
+          <Tabs.Panel value="settings">
+            <SettingsPage />
+          </Tabs.Panel>
+        </Tabs>
+      </Stack>
+    </Container>
+  )
+}

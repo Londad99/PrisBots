@@ -1,0 +1,96 @@
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { z } from 'zod'
+
+/**
+ * Ajustes de PrisBots, editables desde la interfaz.
+ * Se guardan en PrisBots/data/settings.json, que está en .gitignore:
+ * todo es local y el servidor solo escucha en 127.0.0.1.
+ */
+
+export const SECRET_FIELDS = ['crmBotPassword', 'groqKeyA', 'groqKeyB', 'groqKeyC'] as const
+export type SecretField = (typeof SECRET_FIELDS)[number]
+
+export interface Settings {
+  crmApiUrl: string
+  crmBotEmail: string
+  crmBotPassword: string
+  groqKeyA: string
+  groqKeyB: string
+  groqKeyC: string
+  ollamaUrl: string
+  /** true = no se envía nada real. */
+  dryRun: boolean
+}
+
+const DEFAULTS: Settings = {
+  crmApiUrl: '',
+  crmBotEmail: '',
+  crmBotPassword: '',
+  groqKeyA: '',
+  groqKeyB: '',
+  groqKeyC: '',
+  ollamaUrl: 'http://127.0.0.1:11434',
+  dryRun: true,
+}
+
+const storedSchema = z.object({
+  crmApiUrl: z.string(),
+  crmBotEmail: z.string(),
+  crmBotPassword: z.string(),
+  groqKeyA: z.string(),
+  groqKeyB: z.string(),
+  groqKeyC: z.string(),
+  ollamaUrl: z.string(),
+  dryRun: z.boolean(),
+}).partial()
+
+const DATA_DIR = fileURLToPath(new URL('../../../data/', import.meta.url))
+const SETTINGS_FILE = `${DATA_DIR}settings.json`
+
+let cache: Settings | null = null
+const listeners = new Set<(previous: Settings, next: Settings) => void>()
+
+export async function getSettings(): Promise<Settings> {
+  if (cache) return cache
+  cache = { ...DEFAULTS, ...(await readStored()) }
+  return cache
+}
+
+async function readStored(): Promise<Partial<Settings>> {
+  let text: string
+  try {
+    text = await readFile(SETTINGS_FILE, 'utf8')
+  } catch {
+    return {}
+  }
+  let json: unknown
+  try {
+    json = JSON.parse(text)
+  } catch {
+    json = null
+  }
+  const parsed = storedSchema.safeParse(json)
+  if (!parsed.success) {
+    console.warn('data/settings.json tiene un formato inválido; se usan los valores por defecto.')
+    return {}
+  }
+  return parsed.data
+}
+
+export async function updateSettings(changes: Partial<Settings>): Promise<Settings> {
+  const previous = await getSettings()
+  const next: Settings = { ...previous, ...changes }
+  await mkdir(DATA_DIR, { recursive: true })
+  // Escribir a un temporal y renombrar evita dejar el archivo a medias si algo falla.
+  const temporary = `${SETTINGS_FILE}.tmp`
+  await writeFile(temporary, JSON.stringify(next, null, 2), 'utf8')
+  await rename(temporary, SETTINGS_FILE)
+  cache = next
+  for (const listener of listeners) listener(previous, next)
+  return next
+}
+
+export function onSettingsChange(listener: (previous: Settings, next: Settings) => void): void {
+  listeners.add(listener)
+}

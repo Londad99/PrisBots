@@ -1,0 +1,82 @@
+import { Hono } from 'hono'
+import { z } from 'zod'
+import { getSettings, SECRET_FIELDS, updateSettings, type SecretField, type Settings } from '../settings/settingsStore.js'
+
+/** Los secretos nunca vuelven completos a la interfaz: solo si están puestos y, en las keys, sus 4 últimos caracteres. */
+export interface SecretView {
+  configured: boolean
+  hint: string | null
+}
+
+export type SettingsView = Omit<Settings, SecretField> & Record<SecretField, SecretView>
+
+function toView(settings: Settings): SettingsView {
+  const secret = (value: string, showHint: boolean): SecretView => ({
+    configured: value.length > 0,
+    hint: value && showHint ? value.slice(-4) : null,
+  })
+  return {
+    crmApiUrl: settings.crmApiUrl,
+    crmBotEmail: settings.crmBotEmail,
+    ollamaUrl: settings.ollamaUrl,
+    dryRun: settings.dryRun,
+    crmBotPassword: secret(settings.crmBotPassword, false),
+    groqKeyA: secret(settings.groqKeyA, true),
+    groqKeyB: secret(settings.groqKeyB, true),
+    groqKeyC: secret(settings.groqKeyC, true),
+  }
+}
+
+function isHttpUrl(value: string): boolean {
+  if (!URL.canParse(value)) return false
+  const { protocol } = new URL(value)
+  return protocol === 'http:' || protocol === 'https:'
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** URL http(s) sin barra final; con allowEmpty, '' deja el campo sin configurar. */
+const httpUrl = (allowEmpty: boolean) =>
+  z
+    .string()
+    .trim()
+    .refine((value) => (allowEmpty && value === '') || isHttpUrl(value), {
+      error: 'Escribe una URL válida que empiece por http:// o https://',
+    })
+    .transform((url) => url.replace(/\/+$/, ''))
+
+/** Secreto: texto = reemplazar, null = quitar, ausente = no tocar. */
+const secretUpdate = z.string().trim().min(1, 'No puede estar vacío').nullable().optional()
+
+const updateSchema = z.object({
+  crmApiUrl: httpUrl(true).optional(),
+  crmBotEmail: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || EMAIL_PATTERN.test(value), { error: 'Escribe un correo válido' })
+    .optional(),
+  ollamaUrl: httpUrl(false).optional(),
+  dryRun: z.boolean().optional(),
+  crmBotPassword: secretUpdate,
+  groqKeyA: secretUpdate,
+  groqKeyB: secretUpdate,
+  groqKeyC: secretUpdate,
+})
+
+export const settingsRoutes = new Hono()
+  .get('/', async (c) => c.json(toView(await getSettings())))
+  .put('/', async (c) => {
+    const parsed = updateSchema.safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success) {
+      const fieldErrors: Record<string, string> = {}
+      for (const issue of parsed.error.issues) fieldErrors[issue.path.join('.')] ??= issue.message
+      return c.json({ message: 'Hay datos inválidos', fieldErrors }, 400)
+    }
+    const changes: Partial<Settings> = {}
+    for (const [key, value] of Object.entries(parsed.data)) {
+      if (value === undefined) continue
+      const isSecret = (SECRET_FIELDS as readonly string[]).includes(key)
+      Object.assign(changes, { [key]: isSecret && value === null ? '' : value })
+    }
+    return c.json(toView(await updateSettings(changes)))
+  })
