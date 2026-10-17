@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { MODELS } from '../config/models.js'
-import { getSettings } from '../settings/settingsStore.js'
+import { ollamaChatJson } from '../llm/ollama.js'
 import type { Draft } from './writer.js'
 
 /**
@@ -31,51 +31,22 @@ export interface CorrectionResult {
 }
 
 export async function correctDraft(draft: Draft): Promise<CorrectionResult> {
-  const { ollamaUrl } = await getSettings()
-  const model = await availableModel(ollamaUrl)
-  if (!model) return { draft, changes: [], skipped: 'Ollama no está disponible o no tiene el modelo del corrector.' }
+  const result = await ollamaChatJson({
+    models: [MODELS.localCorrector, MODELS.localCorrectorFallback],
+    system: SYSTEM,
+    user: JSON.stringify({ asunto: draft.subject, cuerpo: draft.body }),
+    schema: correctionSchema,
+    timeoutMs: TIMEOUT_MS,
+  })
+  if (!result.ok) return { draft, changes: [], skipped: result.reason }
 
-  try {
-    const response = await fetch(`${ollamaUrl}/api/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model,
-        stream: false,
-        think: false,
-        format: 'json',
-        options: { temperature: 0.1 },
-        messages: [
-          { role: 'system', content: SYSTEM },
-          { role: 'user', content: JSON.stringify({ asunto: draft.subject, cuerpo: draft.body }) },
-        ],
-      }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
-    const body = (await response.json()) as { message?: { content?: string } }
-    const parsed = correctionSchema.safeParse(JSON.parse(body.message?.content ?? 'null'))
-    if (!parsed.success) return { draft, changes: [], skipped: 'El corrector devolvió un formato inesperado.' }
-
-    const corrected: Draft = { subject: draft.subject === null ? null : (parsed.data.asunto ?? draft.subject), body: parsed.data.cuerpo.trim() }
-    const lengthChange = Math.abs(corrected.body.length - draft.body.length) / draft.body.length
-    if (lengthChange > MAX_LENGTH_CHANGE) {
-      return { draft, changes: [], skipped: 'El corrector cambió demasiado el texto; se conservó el original.' }
-    }
-    return { draft: corrected, changes: parsed.data.cambios, skipped: null }
-  } catch {
-    return { draft, changes: [], skipped: 'El corrector no respondió a tiempo.' }
+  const corrected: Draft = {
+    subject: draft.subject === null ? null : (result.data.asunto ?? draft.subject),
+    body: result.data.cuerpo.trim(),
   }
-}
-
-async function availableModel(ollamaUrl: string): Promise<string | null> {
-  try {
-    const response = await fetch(`${ollamaUrl}/api/tags`, { signal: AbortSignal.timeout(5_000) })
-    const body = (await response.json()) as { models?: Array<{ name: string }> }
-    const names = new Set((body.models ?? []).map((item) => item.name.replace(/:latest$/, '')))
-    if (names.has(MODELS.localCorrector)) return MODELS.localCorrector
-    if (names.has(MODELS.localCorrectorFallback)) return MODELS.localCorrectorFallback
-    return null
-  } catch {
-    return null
+  const lengthChange = Math.abs(corrected.body.length - draft.body.length) / draft.body.length
+  if (lengthChange > MAX_LENGTH_CHANGE) {
+    return { draft, changes: [], skipped: 'El corrector cambió demasiado el texto; se conservó el original.' }
   }
+  return { draft: corrected, changes: result.data.cambios, skipped: null }
 }

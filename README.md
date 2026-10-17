@@ -4,7 +4,17 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
-**Fase 3 terminada:** envío real de correos por el SMTP de Hostinger. En «Para enviar», **«Programar envío»** pone el correo en cola y sale solo en el próximo hueco válido: **lunes a viernes de 8:00 a 17:00 (Colombia)**, con **4–15 minutos al azar** entre correos y sin pasar el **cupo del día**, que sigue el calendario de calentamiento desde el primer correo real. Se puede cancelar mientras está programado. El correo es HTML ligero con versión de texto, sin imágenes ni píxeles de seguimiento, con la cabecera `List-Unsubscribe`. Al salir, el bot lo registra en el CRM como en el canal asistido; si el CRM falla, el mensaje queda enviado y pendiente de registro (con «Reintentar»), nunca vuelve a la bandeja. **Estado** comprueba el buzón (sin enviar nada) y el SPF, DKIM y DMARC del dominio, y **Ajustes** permite enviarte un correo de prueba. En **modo simulación** no sale ningún correo.
+**Fase 4a terminada:** cada 5 minutos (y con «Revisar ahora») se lee el buzón de Prismond por **IMAP**, solo en lectura y solo desde el primer correo enviado. Cada correo nuevo se empareja con el envío al que responde (por el hilo o por el remitente):
+- **Rebotes:** el correo no existe. Se excluye, el negocio queda «Correo rebotó» y en el CRM se deja una nota y un seguimiento para conseguir otro contacto.
+- **Respuestas automáticas** (fuera de oficina): se ignoran y la secuencia sigue.
+- **Respuestas reales:** se quita el texto citado y las clasifica un **modelo local** (Ollama `qwen3:8b`; no gasta keys de Groq) como le interesa, pregunta, más adelante, no le interesa, pidió la baja u otra cosa:
+  - *le interesa* o *pregunta*: el CRM pasa a **Respondió** con un seguimiento para **hoy**;
+  - *más adelante*: un seguimiento en la fecha que dijo (o en 30 días);
+  - *no le interesa*: se descarta en el CRM con la nota;
+  - *pidió la baja*: además entra en la **lista de exclusión** y nunca se le vuelve a escribir.
+Lo que el modelo no pueda clasificar queda en «Para revisar». Las respuestas de WhatsApp e Instagram las registras tú con **«Registrar respuesta»** en «Para enviar». El receptor excluye siempre a quien está en la lista de exclusión.
+
+**Fase 3:** envío real de correos por el SMTP de Hostinger. En «Para enviar», **«Programar envío»** pone el correo en cola y sale solo en el próximo hueco válido: **lunes a viernes de 8:00 a 17:00 (Colombia)**, con **4–15 minutos al azar** entre correos y sin pasar el **cupo del día**, que sigue el calendario de calentamiento desde el primer correo real. Se puede cancelar mientras está programado. El correo es HTML ligero con versión de texto, sin imágenes ni píxeles de seguimiento, con la cabecera `List-Unsubscribe`. Al salir, el bot lo registra en el CRM como en el canal asistido; si el CRM falla, el mensaje queda enviado y pendiente de registro (con «Reintentar»), nunca vuelve a la bandeja. **Estado** comprueba el buzón (sin enviar nada) y el SPF, DKIM y DMARC del dominio, y **Ajustes** permite enviarte un correo de prueba. En **modo simulación** no sale ningún correo.
 
 **Fase 2b:** la pestaña **Para enviar** redacta un mensaje para cada negocio seleccionado hoy y solo muestra los que aprueban los dos supervisores. Cada mensaje pasa por:
 - **estratega** (paquete, ángulo, observaciones y dato de mercado) y **redactor** (correo o chat), ambos `openai/gpt-oss-120b` con la key A;
@@ -31,7 +41,8 @@ Fase 0: pantalla de **Ajustes** (CRM, keys de Groq, Ollama y modo simulación), 
 | 2a · Paquetes, analistas, priorizador y canal | ✅ |
 | 2b · Estratega, redactor, controles, supervisores y bandeja (correo + asistido) | ✅ |
 | 3 · Dominio y envío real con tu clic | ✅ |
-| 4 · Seguimiento (IMAP) | — |
+| 4a · Respuestas: IMAP, rebotes, clasificación local y exclusión | ✅ |
+| 4b · Secuencia de toques (días 3, 7 y 14) en el mismo hilo | ⏳ |
 | 5 · Plantillas de correo y PDF | — |
 | 6 · WhatsApp | — |
 
@@ -71,6 +82,7 @@ El dominio **prismond.com ya está bien configurado** (comprobado el 2026-10-17)
    - Correo remitente: `contact@prismond.com`
    - Contraseña del buzón: la del paso 1
    - Nombre del remitente: `Equipo Prismond`
+   - Servidor IMAP: `imap.hostinger.com` (puerto 993; mismo buzón y contraseña), para leer las respuestas
    Pulsa **Guardar ajustes**.
 3. En **Estado**, «Correo saliente (SMTP)» debe salir «Conectado», y SPF, DKIM y DMARC también.
 4. En **Ajustes**, usa **«Enviar prueba»** con un Gmail u Outlook tuyo. Comprueba que llega a la **bandeja de entrada** y no a spam ni a Promociones. Para una nota de 0 a 10 de la entrega, envía la prueba a la dirección que te da https://www.mail-tester.com.
@@ -133,7 +145,8 @@ PrisBots/
     execution/           «Ya lo envié»: registro en el CRM y seguimiento del día 3 (con reintento si el CRM falla)
     mail/                SMTP (Nodemailer), correo en texto + HTML ligero y comprobación de SPF/DKIM/DMARC
     sending/             reglas de envío (horario, separación, cupo, calentamiento) y programador de correos
-    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run · GET /api/outbox · POST /api/outbox/compose · POST /api/outbox/{id}/sent · POST /api/outbox/{id}/send · POST /api/outbox/{id}/cancel · POST /api/outbox/{id}/crm-retry · POST /api/outbox/{id}/discard · POST /api/mail/test
+    replies/             lector IMAP, rebotes, respuestas automáticas, clasificador local y acciones en el CRM
+    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run · GET /api/outbox · POST /api/outbox/compose · POST /api/outbox/{id}/sent · POST /api/outbox/{id}/send · POST /api/outbox/{id}/cancel · POST /api/outbox/{id}/crm-retry · POST /api/outbox/{id}/discard · POST /api/mail/test · GET /api/replies · POST /api/replies/check · POST /api/replies/manual · POST /api/replies/{id}/classify
     localOnly.ts         solo acepta peticiones de la propia interfaz local
     index.ts             servidor Hono, solo en 127.0.0.1
   web/src/
@@ -141,6 +154,7 @@ PrisBots/
     features/emailFinder/ tarjeta del buscador de correo
     features/prioritization/ pestaña Priorización
     features/outbox/     pestaña Para enviar
+    features/replies/    pestaña Respuestas y formulario para registrar respuestas a mano
     components/JobProgress.tsx progreso de los trabajos en segundo plano
     features/status/     pantalla de Estado
     features/settings/   pantalla de Ajustes

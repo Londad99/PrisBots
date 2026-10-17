@@ -75,6 +75,45 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE draft ADD COLUMN send_after TEXT;
    ALTER TABLE draft ADD COLUMN message_id TEXT;
    CREATE INDEX idx_draft_send_after ON draft(status, send_after);`,
+
+  // Fase 4: respuestas recibidas, lista de exclusión y por dónde va la lectura del buzón.
+  `CREATE TABLE inbox_message (
+     id              INTEGER PRIMARY KEY AUTOINCREMENT,
+     message_id      TEXT    UNIQUE,
+     in_reply_to     TEXT,
+     from_address    TEXT    NOT NULL,
+     from_name       TEXT,
+     subject         TEXT,
+     received_at     TEXT    NOT NULL,
+     body            TEXT,
+     kind            TEXT    NOT NULL,
+     channel         TEXT    NOT NULL DEFAULT 'EMAIL',
+     draft_id        INTEGER,
+     lead_id         INTEGER,
+     business        TEXT,
+     classification  TEXT,
+     summary         TEXT,
+     suggested_date  TEXT,
+     status          TEXT    NOT NULL,
+     error           TEXT,
+     created_at      TEXT    NOT NULL,
+     updated_at      TEXT    NOT NULL
+   );
+   CREATE INDEX idx_inbox_status ON inbox_message(status, received_at);
+   CREATE INDEX idx_inbox_lead ON inbox_message(lead_id);
+
+   CREATE TABLE exclusion (
+     id          INTEGER PRIMARY KEY AUTOINCREMENT,
+     value       TEXT    NOT NULL UNIQUE,
+     lead_id     INTEGER,
+     reason      TEXT    NOT NULL,
+     created_at  TEXT    NOT NULL
+   );
+
+   CREATE TABLE kv (
+     key    TEXT PRIMARY KEY,
+     value  TEXT NOT NULL
+   );`,
 ]
 
 let database: DatabaseSync | null = null

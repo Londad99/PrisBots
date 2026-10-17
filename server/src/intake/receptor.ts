@@ -1,5 +1,6 @@
 import { crm } from '../crm/crmClient.js'
 import type { CrmInteraction, CrmLead, CrmPage, CrmReviewItem } from '../crm/types.js'
+import { isExcluded } from '../db/inbox.js'
 import { classify, type Classification } from './classify.js'
 import { buildDossier, type Dossier } from './dossier.js'
 
@@ -22,6 +23,11 @@ export async function runReceptor(): Promise<IntakeEntry[]> {
       crm.get<CrmInteraction[]>(`/api/leads/${lead.id}/interactions`),
     ])
     const dossier = buildDossier(fullLead, latestResearch)
+    // Quien pidió la baja o cuyo correo rebotó no vuelve a la cola, aunque su ficha siga igual en el CRM.
+    const contacts = [dossier.email, dossier.phone, dossier.whatsapp, dossier.socials.instagramHandle]
+    if (contacts.some((value) => value && isExcluded(value))) {
+      return { dossier, classification: { lane: 'EXCLUIDO' as const, reasons: ['Pidió no recibir mensajes o su correo rebotó'] } }
+    }
     return { dossier, classification: classify(dossier, fullLead.email, interactions) }
   })
 }

@@ -19,4 +19,7 @@ export const MODELS = {
   /** Corrector local (Ollama). Si no está descargado, se usa el de respaldo. */
   localCorrector: 'qwen3:14b',
   localCorrectorFallback: 'qwen3:8b',
+  /** Clasificador de respuestas (fase 4): tarea sencilla, el 8b basta y es rápido. */
+  replyClassifier: 'qwen3:8b',
+  replyClassifierFallback: 'qwen3:14b',
 } as const

@@ -7,6 +7,8 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  // App local: el paquete se sirve desde el propio equipo, así que su tamaño no afecta.
+  build: { chunkSizeWarningLimit: 1500 },
   server: {
     host: '127.0.0.1',
     port: 5180,

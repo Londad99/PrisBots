@@ -21,6 +21,8 @@ export interface SettingsView {
   smtpPort: number
   smtpUser: string
   senderName: string
+  imapHost: string
+  imapPort: number
   warmupStartDate: string | null
   crmBotPassword: SecretView
   groqKeyA: SecretView
@@ -44,6 +46,8 @@ export interface SettingsUpdate {
   smtpPort?: number
   smtpUser?: string
   senderName?: string
+  imapHost?: string
+  imapPort?: number
   crmBotPassword?: string | null
   groqKeyA?: string | null
   groqKeyB?: string | null

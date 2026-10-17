@@ -36,6 +36,9 @@ export interface Settings {
   smtpUser: string
   smtpPassword: string
   senderName: string
+  /** Correo entrante (mismo buzón y contraseña que el SMTP). */
+  imapHost: string
+  imapPort: number
   /** Día (YYYY-MM-DD, Colombia) del primer correo real: desde ahí cuentan las semanas de calentamiento. */
   warmupStartDate: string | null
 }
@@ -59,6 +62,8 @@ const DEFAULTS: Settings = {
   smtpUser: '',
   smtpPassword: '',
   senderName: 'Equipo Prismond',
+  imapHost: 'imap.hostinger.com',
+  imapPort: 993,
   warmupStartDate: null,
 }
 
@@ -81,6 +86,8 @@ const storedSchema = z.object({
   smtpUser: z.string(),
   smtpPassword: z.string(),
   senderName: z.string(),
+  imapHost: z.string(),
+  imapPort: z.number().int(),
   warmupStartDate: z.string().nullable(),
 }).partial()
 

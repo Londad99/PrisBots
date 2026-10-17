@@ -36,6 +36,7 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
   const [smtpPort, setSmtpPort] = useState(settings.smtpPort)
   const [smtpUser, setSmtpUser] = useState(settings.smtpUser)
   const [senderName, setSenderName] = useState(settings.senderName)
+  const [imapHost, setImapHost] = useState(settings.imapHost)
   const [secrets, setSecrets] = useState(emptyDrafts)
   const update = useUpdateSettings()
   const fieldErrors = update.error?.fieldErrors ?? {}
@@ -46,7 +47,7 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
     event.preventDefault()
     const changes: SettingsUpdate = { crmApiUrl: crmApiUrl.trim(), crmBotEmail: crmBotEmail.trim(), ollamaUrl: ollamaUrl.trim(), dryRun,
       emailWarmupSchedule: warmup, assistedDailyLimit, responseWeight, minResponseScore,
-      smtpHost: smtpHost.trim(), smtpPort, smtpUser: smtpUser.trim(), senderName: senderName.trim() }
+      smtpHost: smtpHost.trim(), smtpPort, smtpUser: smtpUser.trim(), senderName: senderName.trim(), imapHost: imapHost.trim() }
     for (const field of SECRET_FIELDS) {
       const draft = secrets[field]
       if (draft.remove) changes[field] = null
@@ -179,6 +180,13 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
             error={fieldErrors.smtpUser}
           />
           <SecretInput label="Contraseña del buzón" {...secretProps('smtpPassword')} />
+          <TextInput
+            label="Servidor IMAP (para leer las respuestas)"
+            description="Puerto 993 (SSL). Usa el mismo buzón y la misma contraseña."
+            value={imapHost}
+            onChange={(event) => setImapHost(event.currentTarget.value)}
+            error={fieldErrors.imapHost}
+          />
           <TextInput
             label="Nombre del remitente"
             value={senderName}

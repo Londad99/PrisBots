@@ -354,7 +354,8 @@ PrisBots/
 | **2a** | Paquetes, estado en SQLite, analistas de valor y de respuesta, priorizador y elección de canal | No |
 | **2b** | Estratega, redactor (correo y chat), controles, supervisores y bandeja «Listo para enviar». En el canal asistido ya se puede enviar a mano y marcar «Enviado» | Solo los mensajes asistidos, que envías tú |
 | **3** | Configuración del dominio, envío por SMTP con tu aprobación y registro en el CRM | **Sí**, de 10 a 15 al día |
-| **4** | Seguimiento: lectura por IMAP, clasificación y secuencia de 4 toques | Sí |
+| **4a** | Respuestas: lectura por IMAP, rebotes, clasificación local y exclusión | Sí |
+| **4b** | Secuencia de toques (días 3, 7 y 14) en el mismo hilo | Sí |
 | **5** | Plantillas de correo y PDF de propuesta | Sí |
 | **6** | Instagram Messaging API para leer respuestas y contestar (con tu aprobación); WhatsApp Business API solo con contactos que aceptaron. Con guía paso a paso | Sí |
 
@@ -384,6 +385,15 @@ PrisBots/
 - **Primero se marca enviado y después se registra en el CRM:** si el CRM falla, el mensaje no vuelve a la bandeja (se reenviaría); queda pendiente con «Reintentar».
 - **El dominio ya estaba configurado** (SPF con Hostinger, DKIM `hostingermail-a`, DMARC `p=none`); PrisBots solo lo comprueba.
 - **Sin imágenes ni píxeles de seguimiento**; con `List-Unsubscribe` para darse de baja con un clic.
+
+## 17 quater. Decisiones de la fase 4a (2026-10-17)
+
+- **El clasificador de respuestas es local** (Ollama `qwen3:8b`): no gasta keys de Groq. Sin Ollama, la respuesta queda para que la clasifiques tú.
+- **Ante la duda entre «no le interesa» y «pidió la baja», baja:** es más respetuoso no volver a escribir.
+- **IMAP solo en lectura**, desde el primer correo enviado; no marca, mueve ni borra nada del buzón.
+- **Un rebote excluye ese correo** y pide en el CRM conseguir otro contacto.
+- **WhatsApp e Instagram:** como Meta no deja leer esas conversaciones por API (todavía), las respuestas se registran a mano con un clic.
+- **La fase 4 se dividió:** 4a (respuestas) y 4b (secuencia de toques en el mismo hilo).
 
 ## 18. Decisiones pendientes
 

@@ -1,6 +1,8 @@
 import { Alert, Badge, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core'
 import { CircleAlert, PenLine } from 'lucide-react'
+import { useState } from 'react'
 import { JobProgress } from '@/components/JobProgress'
+import { ReplyForm } from '@/features/replies/ReplyForm'
 import { DraftCard, PostponedItem } from './DraftCard'
 import { useCancelScheduled, useOutbox, useRetryCrm, useStartComposition } from './outboxApi'
 import { CHANNEL_META, CRM_PENDING_PREFIX, formatColombia, type OutboxDraft } from './types'
@@ -8,6 +10,7 @@ import { CHANNEL_META, CRM_PENDING_PREFIX, formatColombia, type OutboxDraft } fr
 export function OutboxPage() {
   const { data, error, isPending } = useOutbox()
   const compose = useStartComposition()
+  const [replyFor, setReplyFor] = useState<OutboxDraft | null>(null)
 
   if (isPending) return <Loader size="sm" aria-label="Cargando los mensajes" />
   if (error) {
@@ -83,6 +86,8 @@ export function OutboxPage() {
         </Card>
       )}
 
+      {replyFor && <ReplyForm draftId={replyFor.id} business={replyFor.business} onClose={() => setReplyFor(null)} />}
+
       {data.sentRecently.length > 0 && (
         <Card withBorder padding="lg">
           <Title order={3} size="h5" mb="xs">
@@ -95,6 +100,9 @@ export function OutboxPage() {
                 {draft.error?.startsWith(CRM_PENDING_PREFIX) && <CrmPending draftId={draft.id} message={draft.error} />}
               </div>
               <Group gap={6} wrap="nowrap">
+                <Button size="compact-xs" variant="light" onClick={() => setReplyFor(draft)}>
+                  Registrar respuesta
+                </Button>
                 <Badge color={CHANNEL_META[draft.channel].tone} variant="light">
                   {CHANNEL_META[draft.channel].label}
                 </Badge>

@@ -1,0 +1,68 @@
+import { Alert, Button, Group, Modal, Select, Stack, Textarea, TextInput } from '@mantine/core'
+import { CircleAlert } from 'lucide-react'
+import { useState } from 'react'
+import { useManualReply } from './repliesApi'
+import { MANUAL_CLASSES, REPLY_CLASS_META, type ReplyClass } from './types'
+
+const CLASS_OPTIONS = MANUAL_CLASSES.map((value) => ({ value, label: REPLY_CLASS_META[value].label }))
+
+/** Registrar a mano lo que respondió un negocio por WhatsApp o Instagram (Meta no deja leerlo por API). */
+export function ReplyForm({ draftId, business, onClose }: { draftId: number; business: string; onClose: () => void }) {
+  const [classification, setClassification] = useState<ReplyClass>('INTERESADO')
+  const [note, setNote] = useState('')
+  const [date, setDate] = useState('')
+  const save = useManualReply()
+
+  return (
+    <Modal opened onClose={onClose} title={`Respuesta de ${business}`}>
+      <Stack gap="sm">
+        <Select
+          label="¿Qué respondió?"
+          data={CLASS_OPTIONS}
+          value={classification}
+          onChange={(value) => value && setClassification(value as ReplyClass)}
+          allowDeselect={false}
+        />
+        <Textarea
+          label="Lo que dijo (opcional)"
+          description="Se guarda en el CRM como interacción."
+          autosize
+          minRows={2}
+          maxLength={2000}
+          value={note}
+          onChange={(event) => setNote(event.currentTarget.value)}
+        />
+        {classification === 'MAS_ADELANTE' && (
+          <TextInput
+            label="¿Cuándo volver a escribirle?"
+            description="Si lo dejas vacío, en 30 días."
+            type="date"
+            value={date}
+            onChange={(event) => setDate(event.currentTarget.value)}
+          />
+        )}
+        {save.error && (
+          <Alert color="red" icon={<CircleAlert size={16} />}>
+            {save.error.message}
+          </Alert>
+        )}
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button
+            loading={save.isPending}
+            onClick={() =>
+              save.mutate(
+                { draftId, classification, note: note.trim(), date: classification === 'MAS_ADELANTE' && date ? date : null },
+                { onSuccess: onClose },
+              )
+            }
+          >
+            Guardar respuesta
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  )
+}

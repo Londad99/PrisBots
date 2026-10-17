@@ -28,6 +28,8 @@ function toView(settings: Settings): SettingsView {
     smtpPort: settings.smtpPort,
     smtpUser: settings.smtpUser,
     senderName: settings.senderName,
+    imapHost: settings.imapHost,
+    imapPort: settings.imapPort,
     warmupStartDate: settings.warmupStartDate,
     crmBotPassword: secret(settings.crmBotPassword, false),
     groqKeyA: secret(settings.groqKeyA, true),
@@ -90,6 +92,8 @@ const updateSchema = z.object({
     .refine((value) => value === '' || EMAIL_PATTERN.test(value), { error: 'Escribe un correo válido' })
     .optional(),
   senderName: z.string().trim().min(1, 'Escribe el nombre del remitente').max(60, 'Máximo 60 caracteres').optional(),
+  imapHost: z.string().trim().regex(/^[a-z0-9.-]+$/i, 'Escribe un servidor válido, por ejemplo imap.hostinger.com').optional(),
+  imapPort: z.number().int().refine((port) => port === 993, 'Hostinger usa el puerto 993 (SSL)').optional(),
 })
 
 export const settingsRoutes = new Hono()

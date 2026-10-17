@@ -8,8 +8,10 @@ import { intakeRoutes } from './routes/intake.js'
 import { mailRoutes } from './routes/mail.js'
 import { outboxRoutes } from './routes/outbox.js'
 import { prioritizationRoutes } from './routes/prioritization.js'
+import { repliesRoutes } from './routes/replies.js'
 import { settingsRoutes } from './routes/settings.js'
 import { statusRoutes } from './routes/status.js'
+import { startInboxPolling } from './replies/inboxJob.js'
 import { startEmailScheduler } from './sending/emailScheduler.js'
 
 const app = new Hono()
@@ -22,8 +24,10 @@ const app = new Hono()
   .route('/prioritization', prioritizationRoutes)
   .route('/outbox', outboxRoutes)
   .route('/mail', mailRoutes)
+  .route('/replies', repliesRoutes)
 
 startEmailScheduler()
+startInboxPolling()
 const recovered = recoverInterruptedComposition()
 if (recovered > 0) console.info(`Se liberaron ${recovered} redacciones interrumpidas.`)
 

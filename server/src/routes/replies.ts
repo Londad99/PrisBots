@@ -1,0 +1,62 @@
+import { Hono } from 'hono'
+import { z } from 'zod'
+import { getDraft } from '../db/drafts.js'
+import { getInboxMessage, insertInboxMessage, listInbox, type InboxMessage, type ReplyClass } from '../db/inbox.js'
+import { applyReply } from '../replies/applyReply.js'
+import { checkInbox, inboxCheckState, type InboxCheckState } from '../replies/inboxJob.js'
+
+export interface RepliesResponse {
+  check: InboxCheckState
+  messages: InboxMessage[]
+}
+
+const CLASSES = ['INTERESADO', 'PREGUNTA', 'MAS_ADELANTE', 'NO_INTERESADO', 'BAJA', 'AUTOMATICA', 'OTRO'] as const
+const CLASS_LABEL: Record<ReplyClass, string> = {
+  INTERESADO: 'Le interesa', PREGUNTA: 'Hizo una pregunta', MAS_ADELANTE: 'Más adelante', NO_INTERESADO: 'No le interesa',
+  BAJA: 'Pidió no recibir más mensajes', AUTOMATICA: 'Respuesta automática', OTRO: 'Otra cosa',
+}
+const dateField = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Usa una fecha AAAA-MM-DD').nullable().optional()
+
+const manualSchema = z.object({
+  draftId: z.number().int().positive(),
+  classification: z.enum(CLASSES),
+  note: z.string().trim().max(2_000, 'Máximo 2000 caracteres').optional(),
+  date: dateField,
+})
+const classifySchema = z.object({ classification: z.enum(CLASSES), date: dateField })
+
+export const repliesRoutes = new Hono()
+  .get('/', (c) => {
+    const body: RepliesResponse = { check: inboxCheckState(), messages: listInbox() }
+    return c.json(body)
+  })
+  .post('/check', async (c) => {
+    const saved = await checkInbox()
+    return c.json({ saved, check: inboxCheckState() })
+  })
+  // Respuestas del canal asistido (WhatsApp, Instagram) o de un correo leído fuera de PrisBots: las marcas tú.
+  .post('/manual', async (c) => {
+    const parsed = manualSchema.safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success) return c.json({ message: 'Hay datos inválidos' }, 400)
+    const draft = getDraft(parsed.data.draftId)
+    if (!draft || draft.status !== 'ENVIADO') return c.json({ message: 'Solo se registran respuestas de mensajes enviados.' }, 409)
+    const summary = parsed.data.note || CLASS_LABEL[parsed.data.classification]
+    const message = insertInboxMessage({
+      messageId: null, inReplyTo: null, fromAddress: draft.recipient, fromName: null, subject: null,
+      receivedAt: new Date().toISOString(), body: parsed.data.note ?? null, kind: 'RESPUESTA', channel: draft.channel,
+      draftId: draft.id, leadId: draft.leadId, business: draft.business, status: 'NUEVA',
+    })
+    if (!message) return c.json({ message: 'No se pudo guardar la respuesta.' }, 500)
+    await applyReply(message, parsed.data.classification, summary, parsed.data.date ?? null)
+    return c.json(getInboxMessage(message.id))
+  })
+  // Corregir o completar la clasificación (las que quedaron en «Revisar»).
+  .post('/:id/classify', async (c) => {
+    const parsed = classifySchema.safeParse(await c.req.json().catch(() => null))
+    const message = getInboxMessage(Number(c.req.param('id')))
+    if (!parsed.success || !message) return c.json({ message: 'Petición inválida' }, 400)
+    if (message.status === 'PROCESADA') return c.json({ message: 'Esa respuesta ya se procesó.' }, 409)
+    const summary = message.summary ?? (message.body?.slice(0, 200) || CLASS_LABEL[parsed.data.classification])
+    await applyReply(message, parsed.data.classification, summary, parsed.data.date ?? null)
+    return c.json(getInboxMessage(message.id))
+  })

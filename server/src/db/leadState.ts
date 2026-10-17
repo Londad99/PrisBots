@@ -11,6 +11,12 @@ export type LeadStage =
   | 'APLAZADO'
   | 'CONTACTADO'
   | 'DESCARTADO'
+  // Fase 4: lo que pasó después del primer mensaje.
+  | 'RESPONDIO'
+  | 'MAS_ADELANTE'
+  | 'NO_INTERESADO'
+  | 'BAJA'
+  | 'REBOTADO'
 export type Channel = 'EMAIL' | 'WHATSAPP' | 'INSTAGRAM' | 'NONE'
 
 export interface LeadState {
