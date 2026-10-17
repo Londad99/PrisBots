@@ -16,6 +16,7 @@ export interface SettingsView {
   emailWarmupSchedule: number[]
   assistedDailyLimit: number
   responseWeight: number
+  minResponseScore: number
   crmBotPassword: SecretView
   groqKeyA: SecretView
   groqKeyB: SecretView
@@ -32,6 +33,7 @@ export interface SettingsUpdate {
   emailWarmupSchedule?: number[]
   assistedDailyLimit?: number
   responseWeight?: number
+  minResponseScore?: number
   crmBotPassword?: string | null
   groqKeyA?: string | null
   groqKeyB?: string | null

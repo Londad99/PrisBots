@@ -1,9 +1,11 @@
 import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
+import { recoverInterruptedComposition } from './composition/composeJob.js'
 import { env } from './config/env.js'
 import { localOnly } from './localOnly.js'
 import { emailFinderRoutes } from './routes/emailFinder.js'
 import { intakeRoutes } from './routes/intake.js'
+import { outboxRoutes } from './routes/outbox.js'
 import { prioritizationRoutes } from './routes/prioritization.js'
 import { settingsRoutes } from './routes/settings.js'
 import { statusRoutes } from './routes/status.js'
@@ -16,6 +18,10 @@ const app = new Hono()
   .route('/intake', intakeRoutes)
   .route('/email-finder', emailFinderRoutes)
   .route('/prioritization', prioritizationRoutes)
+  .route('/outbox', outboxRoutes)
+
+const recovered = recoverInterruptedComposition()
+if (recovered > 0) console.info(`Se liberaron ${recovered} redacciones interrumpidas.`)
 
 // Solo escucha en esta máquina: PrisBots no se expone a la red.
 serve({ fetch: app.fetch, port: env.PRISBOTS_PORT, hostname: '127.0.0.1' }, ({ port }) => {

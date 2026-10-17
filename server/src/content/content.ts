@@ -1,0 +1,79 @@
+import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { parse } from 'yaml'
+import { z } from 'zod'
+import { crm } from '../crm/crmClient.js'
+
+/**
+ * Contenido editable que usan el redactor y los supervisores: PrisBots/contenido/.
+ * Se lee en cada uso, así que editarlo no exige reiniciar nada.
+ */
+
+const CONTENT_DIR = fileURLToPath(new URL('../../../contenido/', import.meta.url))
+
+export async function loadMessageGuide(): Promise<string> {
+  return (await readFile(`${CONTENT_DIR}mensaje.md`, 'utf8')).trim()
+}
+
+const marketFactSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  dato: z.string().min(10),
+  corto: z.string().min(10).optional(),
+  fuente: z.string().min(3),
+  url: z.url(),
+  paquetes: z.array(z.string()).min(1),
+})
+
+export type MarketFact = z.infer<typeof marketFactSchema>
+
+export class ContentError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'ContentError'
+  }
+}
+
+/** Datos con cifras que se pueden citar: el bloque yaml de datos-de-mercado.md. */
+export function parseMarketFacts(markdown: string): MarketFact[] {
+  const block = markdown.match(/```yaml\r?\n([\s\S]*?)```/)?.[1]
+  if (block === undefined) return []
+  const parsed = z.object({ datos: z.array(marketFactSchema).default([]) }).safeParse(parse(block) ?? {})
+  if (!parsed.success) {
+    const problems = parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')
+    throw new ContentError(`datos-de-mercado.md tiene un formato inválido (${problems}).`)
+  }
+  return parsed.data.datos
+}
+
+export async function loadMarketFacts(): Promise<MarketFact[]> {
+  try {
+    return parseMarketFacts(await readFile(`${CONTENT_DIR}datos-de-mercado.md`, 'utf8'))
+  } catch (error) {
+    if (error instanceof ContentError) throw error
+    return []
+  }
+}
+
+/** La frase del dato que se cita según el canal: la corta en WhatsApp e Instagram, si existe. */
+export function citedFact(fact: MarketFact, channel: 'EMAIL' | 'WHATSAPP' | 'INSTAGRAM'): string {
+  return channel !== 'EMAIL' && fact.corto ? fact.corto : fact.dato
+}
+
+export function marketFactsForPrompt(facts: MarketFact[]): string {
+  if (facts.length === 0) return 'No hay datos de mercado aprobados: el mensaje no lleva cifras.'
+  return facts.map((fact) => `- [${fact.id}] ${fact.dato} (Fuente: ${fact.fuente}) · paquetes: ${fact.paquetes.join(', ')}`).join('\n')
+}
+
+interface CrmCompany {
+  name: string
+  email: string | null
+  phone: string | null
+  website: string | null
+}
+
+/** Firma del correo con los datos de la empresa del CRM. */
+export async function emailSignature(): Promise<string> {
+  const company = await crm.get<CrmCompany>('/api/company').catch(() => null)
+  const website = (company?.website ?? 'www.prismond.com').replace(/^https?:\/\//, '').replace(/\/$/, '')
+  return ['Equipo Prismond', website, company?.phone ? `WhatsApp: ${company.phone}` : null].filter(Boolean).join('\n')
+}

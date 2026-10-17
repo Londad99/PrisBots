@@ -46,6 +46,30 @@ const MIGRATIONS: string[] = [
      error             TEXT
    );
    CREATE INDEX idx_llm_call_at ON llm_call(at);`,
+
+  // Fase 2b: un borrador por intento de contacto, con todo lo que dijeron controles y supervisores.
+  `CREATE TABLE draft (
+     id          INTEGER PRIMARY KEY AUTOINCREMENT,
+     lead_id     INTEGER NOT NULL,
+     business    TEXT    NOT NULL,
+     channel     TEXT    NOT NULL,
+     recipient   TEXT    NOT NULL,
+     status      TEXT    NOT NULL,
+     attempts    INTEGER NOT NULL DEFAULT 0,
+     package_id  TEXT,
+     strategy    TEXT,
+     subject     TEXT,
+     body        TEXT,
+     signature   TEXT,
+     review      TEXT,
+     history     TEXT    NOT NULL DEFAULT '[]',
+     error       TEXT,
+     created_at  TEXT    NOT NULL,
+     updated_at  TEXT    NOT NULL,
+     sent_at     TEXT
+   );
+   CREATE INDEX idx_draft_status ON draft(status, updated_at);
+   CREATE INDEX idx_draft_lead ON draft(lead_id);`,
 ]
 
 let database: DatabaseSync | null = null

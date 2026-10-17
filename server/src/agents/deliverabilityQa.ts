@@ -1,0 +1,122 @@
+import type { Channel } from '../db/leadState.js'
+import type { Draft } from './writer.js'
+
+/**
+ * Agente 10 (código): reglas medibles de contenido/mensaje.md que no necesitan un LLM.
+ * Devuelve los problemas encontrados; vacío = pasa.
+ */
+
+const LIMITS: Record<Exclude<Channel, 'NONE'>, { min: number; max: number }> = {
+  EMAIL: { min: 90, max: 160 },
+  WHATSAPP: { min: 60, max: 110 },
+  INSTAGRAM: { min: 60, max: 110 },
+}
+/** Margen sobre los límites de la guía: unas palabras de más o de menos no justifican reescribir. */
+const WORD_TOLERANCE = 10
+const MAX_SUBJECT_WORDS = 7
+const SPAM_SUBJECT_WORDS = /\b(gratis|oferta|urgente|promoci[oó]n|descuento|ganar|dinero|100\s?%)\b/i
+const URL_PATTERN = /(https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(com|co|net|org|io)\b/i
+const PRICE_PATTERN = /(\$\s?\d|\b\d[\d.,]*\s?(cop|pesos|usd|d[oó]lares)\b)/i
+/** Palabra completa, también con tildes (\b no sirve con «ú» o «á» en los bordes). */
+function words(list: string, flags = 'iu'): RegExp {
+  return new RegExp(`(?<![\\p{L}\\p{N}])(${list})(?![\\p{L}\\p{N}])`, flags)
+}
+/**
+ * Jerga técnica que un dueño de negocio pequeño no entiende (contenido/mensaje.md, «Palabras técnicas»).
+ * «Presencia Digital» no está: es el nombre de un paquete.
+ */
+const JARGON_PATTERN = words('landing page|landing|dominio|online|analíticas?|métricas?|e-?commerce|pasarela|24/7|seo|posicionamiento|linktr\\.?ee|linktree|visibilidad', 'giu')
+/** "Solo" sobre cómo trabaja el negocio exagera: casi siempre tienen también el local o el teléfono. */
+const ONLY_PATTERN = words('solo|sólo|únicamente|unicamente|nada más')
+/** Tutear en todo el mensaje: estas formas indican que se le habló de "ustedes". */
+const USTEDES_PATTERN = words(
+  'ustedes|les (ofrecemos|escribimos|contamos|ayudamos|proponemos)|su negocio|vimos que (no )?(tienen|reciben|usan|gestionan|venden|manejan|cuentan)',
+)
+const TU_PATTERN = words('tienes|tendrás|tendrías|recibes|puedes|podrás|tu|tus|te')
+/** Llamada a la acción de contenido/mensaje.md: consulta gratis con un ingeniero. */
+const CTA_PATTERN = /consulta[^.\n]{0,30}gratis[^.\n]{0,40}ingenier/i
+const BOT_PATTERN = /\b(soy un bot|somos bots|inteligencia artificial|asistente virtual|chatgpt)\b/i
+const OPT_OUT_PATTERN = new RegExp(
+  [
+    /no (te|les) (volvemos|volveremos|vuelvo|volver[eé]) a (escribir|contactar)/.source,
+    /(prefier|dese|quier)\S*\s+(que\s+)?no\b/.source,
+    /no\s+(\S+\s+){0,3}m[aá]s\s+(mensajes|contactos|correos)/.source,
+    /dejar de recibir/.source,
+    /si no (te|les) interesa/.source,
+    /si no es de (tu|su) inter[eé]s/.source,
+  ].join('|'),
+  'i',
+)
+const OPT_OUT_EXAMPLE = '«Si prefieres que no te escribamos más, avísanos.»'
+/** WhatsApp e Instagram: el mensaje se lee mejor en 3 o 4 líneas cortas (contenido/mensaje.md). */
+const CHAT_MIN_LINES = 3
+const EMOJI_PATTERN = /\p{Extended_Pictographic}/gu
+
+export function countWords(text: string): number {
+  return text.split(/\s+/).filter(Boolean).length
+}
+
+function normalized(text: string): string {
+  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+}
+
+/** El saludo nombra al negocio o a su persona de contacto. */
+export function greetsByName(body: string, businessName: string, contactName: string | null): boolean {
+  const text = normalized(body)
+  return [businessName, contactName?.split(' ')[0] ?? null]
+    .filter((name): name is string => Boolean(name && name.trim().length >= 2))
+    .some((name) => text.includes(normalized(name.trim())))
+}
+
+export interface QaContext {
+  businessName: string
+  contactName: string | null
+  /** Frase del dato de mercado citada: habla de terceros y no cuenta para el tuteo. */
+  factText?: string | null
+}
+
+export function checkDeliverability(draft: Draft, channel: Exclude<Channel, 'NONE'>, context?: QaContext): string[] {
+  const problems: string[] = []
+  if (context && !greetsByName(draft.body, context.businessName, context.contactName)) {
+    problems.push(`Nombra al negocio (${context.businessName})${context.contactName ? ` o a ${context.contactName}` : ''} en el saludo o en la observación.`)
+  }
+  if (channel !== 'EMAIL' && draft.body.split('\n').filter((line) => line.trim()).length < CHAT_MIN_LINES) {
+    problems.push('Separa el mensaje en 3 o 4 líneas cortas, con un salto de línea entre cada parte.')
+  }
+  const words = countWords(draft.body)
+  const { min, max } = LIMITS[channel]
+  if (words < min - WORD_TOLERANCE) problems.push(`Muy corto: ${words} palabras (mínimo ${min}).`)
+  if (words > max + WORD_TOLERANCE) problems.push(`Muy largo: ${words} palabras (máximo ${max}).`)
+
+  if (channel === 'EMAIL') {
+    const subject = draft.subject ?? ''
+    if (!subject.trim()) problems.push('Falta el asunto.')
+    if (countWords(subject) > MAX_SUBJECT_WORDS) problems.push(`Asunto largo: máximo ${MAX_SUBJECT_WORDS} palabras.`)
+    if (SPAM_SUBJECT_WORDS.test(subject)) problems.push('El asunto tiene una palabra que suele mandar el correo a spam.')
+    if (subject.length > 3 && subject === subject.toUpperCase()) problems.push('El asunto está todo en mayúsculas.')
+  }
+  if (URL_PATTERN.test(draft.body)) {
+    problems.push(channel === 'EMAIL' ? 'Sin enlaces en el cuerpo: la web ya va en la firma.' : 'Sin enlaces en el mensaje.')
+  }
+  if (PRICE_PATTERN.test(draft.body)) problems.push('No se mencionan precios en el primer mensaje.')
+  const jargon = [...new Set((draft.body.match(JARGON_PATTERN) ?? []).map((word) => word.toLowerCase()))]
+  if (jargon.length > 0) {
+    problems.push(`Lenguaje técnico que el dueño puede no entender: ${jargon.join(', ')}. Usa las palabras sencillas de la guía.`)
+  }
+  if (ONLY_PATTERN.test(draft.body)) problems.push('Quita «solo» / «únicamente»: el negocio casi siempre tiene otros canales (el local, el teléfono).')
+  const ownWords = context?.factText ? draft.body.replace(context.factText, '') : draft.body
+  if (USTEDES_PATTERN.test(ownWords) && TU_PATTERN.test(ownWords)) {
+    problems.push('Mezcla «tú» con «ustedes» (p. ej. «tienen»… «tendrás»): tutea en todo el mensaje.')
+  }
+  if (BOT_PATTERN.test(draft.body)) problems.push('No se menciona que el mensaje lo escribe un bot o una IA.')
+  if (!CTA_PATTERN.test(draft.body)) {
+    problems.push('La llamada a la acción debe decir: «Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros».')
+  }
+  if (!OPT_OUT_PATTERN.test(draft.body)) {
+    problems.push(`Falta la salida amable al final, por ejemplo ${OPT_OUT_EXAMPLE}`)
+  }
+  if ((draft.body.match(EMOJI_PATTERN) ?? []).length > 1) problems.push('Máximo un emoji.')
+  if ((draft.body.match(/!/g) ?? []).length > 2) problems.push('Demasiados signos de exclamación.')
+  if (/\b[A-ZÁÉÍÓÚÑ]{4,}\b(\s+\b[A-ZÁÉÍÓÚÑ]{4,}\b){2,}/.test(draft.body)) problems.push('Evita frases en mayúsculas.')
+  return problems
+}

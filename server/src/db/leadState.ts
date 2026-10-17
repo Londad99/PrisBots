@@ -1,7 +1,16 @@
 import { db } from './database.js'
 
-/** Etapas de un negocio dentro de PrisBots (DISENO.md, sección 8). Las de creación llegan en la fase 2b. */
-export type LeadStage = 'SIN_CANAL' | 'PUNTUADO' | 'SELECCIONADO' | 'EN_ESPERA'
+/** Etapas de un negocio dentro de PrisBots (DISENO.md, sección 8). */
+export type LeadStage =
+  | 'SIN_CANAL'
+  | 'PUNTUADO'
+  | 'SELECCIONADO'
+  | 'EN_ESPERA'
+  | 'EN_REDACCION'
+  | 'LISTO_PARA_ENVIAR'
+  | 'APLAZADO'
+  | 'CONTACTADO'
+  | 'DESCARTADO'
 export type Channel = 'EMAIL' | 'WHATSAPP' | 'INSTAGRAM' | 'NONE'
 
 export interface LeadState {

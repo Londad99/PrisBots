@@ -14,8 +14,9 @@ noRecomendadoSi:
 ---
 ## Incluye
 - Landing page profesional con dominio propio (por ejemplo, minegocio.com)
+- Creación o mejora del perfil del negocio en Google y Google Maps
 - Revisión o creación de las redes sociales del negocio
 - Administración mensual: publicaciones, revisión de analíticas e informe del mes
 
 ## Beneficio en una frase
-Que te encuentren en internet y te elijan frente a la competencia.
+Que te encuentren en internet y te elijan frente a la competencia: más público, más ventas en línea y más clientes que llegan a tu local.

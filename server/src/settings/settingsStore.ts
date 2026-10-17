@@ -28,6 +28,8 @@ export interface Settings {
   assistedDailyLimit: number
   /** Peso de la puntuación de respuesta en la prioridad, en %. El resto es el valor. */
   responseWeight: number
+  /** Probabilidad de respuesta mínima para entrar hoy (0–100): por debajo, no se contacta (p. ej. franquicias). */
+  minResponseScore: number
 }
 
 const DEFAULTS: Settings = {
@@ -43,6 +45,7 @@ const DEFAULTS: Settings = {
   emailWarmupSchedule: [10, 20, 35, 50],
   assistedDailyLimit: 20,
   responseWeight: 60,
+  minResponseScore: 40,
 }
 
 const storedSchema = z.object({
@@ -58,6 +61,7 @@ const storedSchema = z.object({
   emailWarmupSchedule: z.array(z.number().int().min(0)).length(4),
   assistedDailyLimit: z.number().int().min(0),
   responseWeight: z.number().int().min(0).max(100),
+  minResponseScore: z.number().int().min(0).max(100),
 }).partial()
 
 export const DATA_DIR = fileURLToPath(new URL('../../../data/', import.meta.url))

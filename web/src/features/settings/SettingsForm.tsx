@@ -31,6 +31,7 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
   const [warmup, setWarmup] = useState<number[]>(settings.emailWarmupSchedule)
   const [assistedDailyLimit, setAssistedDailyLimit] = useState(settings.assistedDailyLimit)
   const [responseWeight, setResponseWeight] = useState(settings.responseWeight)
+  const [minResponseScore, setMinResponseScore] = useState(settings.minResponseScore)
   const [secrets, setSecrets] = useState(emptyDrafts)
   const update = useUpdateSettings()
   const fieldErrors = update.error?.fieldErrors ?? {}
@@ -40,7 +41,7 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
     const changes: SettingsUpdate = { crmApiUrl: crmApiUrl.trim(), crmBotEmail: crmBotEmail.trim(), ollamaUrl: ollamaUrl.trim(), dryRun,
-      emailWarmupSchedule: warmup, assistedDailyLimit, responseWeight }
+      emailWarmupSchedule: warmup, assistedDailyLimit, responseWeight, minResponseScore }
     for (const field of SECRET_FIELDS) {
       const draft = secrets[field]
       if (draft.remove) changes[field] = null
@@ -139,6 +140,15 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
             value={responseWeight}
             onChange={(next) => setResponseWeight(Number(next) || 0)}
             error={fieldErrors.responseWeight}
+          />
+          <NumberInput
+            label="Probabilidad de respuesta mínima"
+            description="Por debajo de esto no se contacta hoy (por ejemplo, franquicias que no deciden desde el local)."
+            min={0}
+            max={100}
+            value={minResponseScore}
+            onChange={(next) => setMinResponseScore(Number(next) || 0)}
+            error={fieldErrors.minResponseScore}
           />
         </Section>
 

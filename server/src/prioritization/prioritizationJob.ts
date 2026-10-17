@@ -7,7 +7,17 @@ import { runReceptor } from '../intake/receptor.js'
 import { BackgroundJob } from '../jobs/backgroundJob.js'
 import { loadPackages } from '../packages/packages.js'
 import { getSettings } from '../settings/settingsStore.js'
-import { chooseChannel, emailQuotaForWeek, needsScoring, priorityScore, selectForToday, type DailyQuotas } from './rules.js'
+import { listDrafts } from '../db/drafts.js'
+import {
+  chooseChannel,
+  emailQuotaForWeek,
+  LOCKED_STAGES,
+  needsScoring,
+  priorityScore,
+  remainingQuotas,
+  selectForToday,
+  type DailyQuotas,
+} from './rules.js'
 
 /**
  * Etapa 2 (DISENO.md, sección 7): elige el canal de cada negocio, lo puntúan los dos
@@ -26,6 +36,22 @@ export async function currentQuotas(): Promise<DailyQuotas> {
   }
 }
 
+/** Cupo que queda hoy: lo enviado hoy (hora de Colombia) y lo que ya espera en la bandeja también cuenta. */
+export async function availableQuotas(): Promise<DailyQuotas> {
+  const todayStart = colombiaDayStartIso()
+  const used = [
+    ...listDrafts(['ENVIADO']).filter((draft) => (draft.sentAt ?? '') >= todayStart),
+    ...listDrafts(['EN_CURSO', 'APROBADO']),
+  ]
+  return remainingQuotas(await currentQuotas(), used)
+}
+
+/** Medianoche de hoy en Colombia (UTC−5, sin horario de verano), en ISO UTC. */
+function colombiaDayStartIso(now = new Date()): string {
+  const bogota = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(now)
+  return new Date(`${bogota}T05:00:00.000Z`).toISOString()
+}
+
 export function startPrioritization(options: { forceRescore: boolean }): boolean {
   return prioritizationJob.start(async (progress) => {
     const [entries, packages, settings] = await Promise.all([runReceptor(), loadPackages(), getSettings()])
@@ -35,6 +61,11 @@ export function startPrioritization(options: { forceRescore: boolean }): boolean
 
     for (const dossier of candidates) {
       progress.setCurrent(dossier.businessName)
+      const current = getLeadState(dossier.id)
+      if (current && LOCKED_STAGES.has(current.stage)) {
+        progress.step(true)
+        continue
+      }
       try {
         await scoreLead(dossier, packages, settings.responseWeight, options.forceRescore)
         progress.step(true)
@@ -43,13 +74,13 @@ export function startPrioritization(options: { forceRescore: boolean }): boolean
         logLeadEvent(dossier.id, 'priorizador', 'ERROR', { message })
         progress.step(false)
         // Si Groq no responde, los siguientes también fallarían.
-        if (message.includes('Groq')) {
+        if (/cupo agotado|No se pudo conectar|Falta la key/.test(message)) {
           progress.fail(`${dossier.businessName}: ${message}`)
           break
         }
       }
     }
-    applyTodaySelection(await currentQuotas(), new Set(candidates.map((dossier) => dossier.id)))
+    applyTodaySelection(await availableQuotas(), new Set(candidates.map((dossier) => dossier.id)), settings.minResponseScore)
   })
 }
 
@@ -80,7 +111,8 @@ async function scoreLead(
   const [value, response] = await Promise.all([analyzeValue(markdown, packages), analyzeResponse(markdown, channel)])
   const state: LeadState = {
     ...base,
-    stage: 'PUNTUADO',
+    // Un aplazado sigue marcado como tal: así espera al final de la cola.
+    stage: previous?.stage === 'APLAZADO' ? 'APLAZADO' : 'PUNTUADO',
     valueScore: value.score,
     valueReason: value.reason,
     likelyPackage: value.likelyPackage,
@@ -103,12 +135,13 @@ function emptyScores() {
 }
 
 /** Solo se reparte entre los que siguen en la cola del CRM; los demás conservan su etapa. */
-function applyTodaySelection(quotas: DailyQuotas, inQueue: Set<number>): void {
+function applyTodaySelection(quotas: DailyQuotas, inQueue: Set<number>, minResponseScore: number): void {
   const states = listLeadStates().filter((state) => inQueue.has(state.leadId) && state.stage !== 'SIN_CANAL')
-  const selection = selectForToday(states, quotas)
+  const selection = selectForToday(states, quotas, minResponseScore)
   const now = new Date().toISOString()
   for (const state of states) {
     const stage = selection.get(state.leadId)
-    if (stage && stage !== state.stage) saveLeadState({ ...state, stage, updatedAt: now })
+    const staysPostponed = state.stage === 'APLAZADO' && stage === 'EN_ESPERA'
+    if (stage && stage !== state.stage && !staysPostponed) saveLeadState({ ...state, stage, updatedAt: now })
   }
 }

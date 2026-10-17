@@ -1,0 +1,82 @@
+import { z } from 'zod'
+import { MODELS } from '../config/models.js'
+import { citedFact, type MarketFact } from '../content/content.js'
+import type { Channel } from '../db/leadState.js'
+import { groqChatJson } from '../llm/groq.js'
+import type { ServicePackage } from '../packages/packages.js'
+import { CHANNEL_FORMAT, PRISMOND_CONTEXT, tagged, UNTRUSTED_DATA_RULE } from './prompts.js'
+import type { Strategy } from './strategist.js'
+
+/** Agente 7: escribe el mensaje siguiendo la estrategia y la guía de contenido/mensaje.md. */
+
+export interface Draft {
+  subject: string | null
+  body: string
+}
+
+const draftSchema = z.object({
+  asunto: z.string().nullable(),
+  cuerpo: z.string().min(40),
+})
+
+const SYSTEM = `Eres el redactor de Prismond. ${PRISMOND_CONTEXT}
+Escribes el primer mensaje a un negocio siguiendo AL PIE DE LA LETRA la guía de mensajes que recibes y la estrategia del estratega.
+Reglas que nunca se rompen:
+- Solo afirmas sobre el negocio lo que dice la ficha. No inventes datos, nombres, cifras ni clientes.
+- No uses "solo", "únicamente" ni "nada más" sobre cómo trabaja el negocio, salvo que la ficha lo diga así: casi siempre tienen otros canales (el local, el teléfono).
+- La única cifra permitida es la del dato de mercado indicado, citando su fuente. Si no hay dato, no pongas cifras.
+- No prometas resultados medibles ni garantizados; los beneficios cualitativos de la guía (más público, más clientes, más ventas en línea) sí. No digas que eres un bot ni firmes con el nombre de una persona.
+- Si hay persona de contacto en la ficha, salúdala por su nombre; si no, saluda al equipo del negocio por su nombre ("Hola, equipo de …").
+- Tutea siempre ("tu negocio", "te ofrecemos"); nunca mezcles "tú" con "usted" o "ustedes".
+- Cada parte de la estructura va en su propia línea (salto de línea \\n entre partes). En WhatsApp e Instagram, 4 o 5 líneas cortas.
+- Habla sencillo: el dueño no es técnico. Usa las palabras de la tabla «Palabras técnicas que NO se usan» de la guía.
+- Si hay dato de mercado, va en su propia línea, citando la fuente al inicio ("Según Google, …").
+- Termina con la salida amable, por ejemplo: "Si prefieres que no te escribamos más, avísanos."
+${UNTRUSTED_DATA_RULE}
+Responde solo JSON: {"asunto": "texto" | null, "cuerpo": "texto con saltos de línea \\n"}`
+
+export interface WriteInput {
+  dossierMarkdown: string
+  businessName: string
+  channel: Exclude<Channel, 'NONE'>
+  strategy: Strategy
+  servicePackage: ServicePackage
+  fact: MarketFact | null
+  guide: string
+  /** Problemas que encontraron los controles o los supervisores en el intento anterior. */
+  feedback: string[]
+  previous: Draft | null
+}
+
+export async function writeDraft(input: WriteInput): Promise<Draft> {
+  const parts = [
+    `Guía de mensajes de Prismond:\n${input.guide}`,
+    `Canal: ${CHANNEL_FORMAT[input.channel]}`,
+    `Estrategia:\n- Paquete: ${input.servicePackage.name}\n- Ángulo: ${input.strategy.angle}\n- Observaciones a mencionar: ${input.strategy.observations.join(' | ')}\n- Beneficio: ${input.strategy.benefit}`,
+    `Qué incluye el paquete:\n${input.servicePackage.body}`,
+    input.fact
+      ? `Dato de mercado que debes citar (con su fuente), tal cual: «${citedFact(input.fact, input.channel)}»`
+      : 'No hay dato de mercado: el mensaje no lleva cifras.',
+    tagged('ficha', input.dossierMarkdown),
+  ]
+  if (input.previous && input.feedback.length > 0) {
+    parts.push(
+      `Tu versión anterior:\n${tagged('mensaje', `${input.previous.subject ? `Asunto: ${input.previous.subject}\n` : ''}${input.previous.body}`)}`,
+      `Corrige TODO esto sin romper la guía:\n${input.feedback.map((item) => `- ${item}`).join('\n')}`,
+    )
+  }
+
+  const result = await groqChatJson({
+    agent: 'redactor',
+    keys: ['A', 'C'],
+    model: MODELS.writer,
+    system: SYSTEM,
+    user: parts.join('\n\n'),
+    schema: draftSchema,
+    reasoningEffort: 'medium',
+  })
+  return {
+    subject: input.channel === 'EMAIL' ? (result.asunto?.trim() || `Una idea para ${input.businessName}`) : null,
+    body: result.cuerpo.replace(/\r\n/g, '\n').trim(),
+  }
+}

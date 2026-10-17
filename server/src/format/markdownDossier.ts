@@ -1,4 +1,5 @@
 import type { Dossier, DossierResearch } from '../intake/dossier.js'
+import { colombianMobile } from '../prioritization/rules.js'
 import { ORDER_CHANNEL_LABEL, yesNo } from './labels.js'
 
 /**
@@ -30,14 +31,15 @@ function contactSection(dossier: Dossier): string {
   return list('Contacto', [
     ['Persona', person ?? 'sin nombre'],
     ['Correo', dossier.emailKind === 'GENERICO' ? 'buzón genérico' : dossier.emailKind === 'PERSONAL' ? 'personal' : 'no tiene'],
-    ['WhatsApp', dossier.whatsapp ? 'sí' : 'no'],
+    ['WhatsApp', dossier.whatsapp ? 'sí' : colombianMobile(dossier.phone) ? 'no registrado, pero tiene teléfono móvil' : 'no'],
   ])
 }
 
 function presenceSection(dossier: Dossier): string {
   const { instagram, facebook, tiktok, linkedin } = dossier.socials
   return list('Presencia digital', [
-    ['Web', dossier.website ?? 'no registrada'],
+    // "no registrada" hacía que el redactor escribiera "no tienes página web registrada".
+    ['Web propia', dossier.website ?? 'no tiene'],
     ['Instagram', instagram],
     ['Facebook', facebook],
     ['TikTok', tiktok],

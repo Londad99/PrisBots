@@ -60,8 +60,14 @@ export async function groqChatJson<T>(options: ChatJsonOptions<T>): Promise<T> {
           break
         }
         if (!response.ok) {
-          record(options, role, null, `HTTP ${response.status}`)
-          throw new GroqError(`Groq respondió ${response.status}.`)
+          const detail = await errorDetail(response)
+          record(options, role, null, `HTTP ${response.status}: ${detail.code}`)
+          // El modelo no logró producir JSON válido: se reintenta como cualquier formato malo.
+          if (detail.code === 'json_validate_failed') {
+            lastError = 'la respuesta no tenía el formato esperado'
+            continue
+          }
+          throw new GroqError(`Groq respondió ${response.status} (${detail.message}).`)
         }
         const body = (await response.json()) as GroqBody
         const parsed = options.schema.safeParse(parseJson(body.choices?.[0]?.message?.content ?? ''))
@@ -72,12 +78,16 @@ export async function groqChatJson<T>(options: ChatJsonOptions<T>): Promise<T> {
         lastError = 'la respuesta no tenía el formato esperado'
         record(options, role, body, lastError)
       }
-      if (lastError !== 'cupo agotado') break
     }
     if (lastError !== 'cupo agotado' || round === MAX_ROUNDS - 1) break
     await new Promise((resolve) => setTimeout(resolve, Math.min(waitMs || 10_000, MAX_WAIT_MS)))
   }
   throw new GroqError(`Groq no pudo completar la tarea (${lastError}).`)
+}
+
+async function errorDetail(response: Response): Promise<{ code: string; message: string }> {
+  const body = (await response.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null
+  return { code: body?.error?.code ?? 'desconocido', message: (body?.error?.message ?? 'sin detalle').slice(0, 200) }
 }
 
 function retryAfterMs(response: Response): number {
@@ -101,7 +111,22 @@ function record<T>(options: ChatJsonOptions<T>, keyRole: GroqKeyRole, body: Groq
   }
 }
 
+/** Un corte de red suele ser pasajero: se reintenta antes de dar por caída la conexión. */
+const NETWORK_RETRIES = 2
+const NETWORK_RETRY_DELAY_MS = 5_000
+
 async function callGroq<T>(key: string, options: ChatJsonOptions<T>): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await requestGroq(key, options)
+    } catch (error) {
+      if (attempt >= NETWORK_RETRIES) throw error
+      await new Promise((resolve) => setTimeout(resolve, NETWORK_RETRY_DELAY_MS))
+    }
+  }
+}
+
+async function requestGroq<T>(key: string, options: ChatJsonOptions<T>): Promise<Response> {
   try {
     return await fetch(GROQ_CHAT_URL, {
       method: 'POST',

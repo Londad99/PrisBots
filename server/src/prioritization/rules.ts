@@ -1,4 +1,5 @@
 import type { Channel, LeadState } from '../db/leadState.js'
+import type { DraftRecord } from '../db/drafts.js'
 import type { Dossier } from '../intake/dossier.js'
 
 /**
@@ -43,6 +44,11 @@ export function emailQuotaForWeek(schedule: number[], weekIndex: number): number
   return schedule[Math.min(Math.max(weekIndex, 0), schedule.length - 1)] ?? 0
 }
 
+/** Etapas que el priorizador no toca: ya hay un mensaje en marcha, en la bandeja o enviado, o decidiste no contactar. */
+export const LOCKED_STAGES: ReadonlySet<LeadState['stage']> = new Set([
+  'EN_REDACCION', 'LISTO_PARA_ENVIAR', 'CONTACTADO', 'DESCARTADO',
+])
+
 export interface DailyQuotas {
   email: number
   assisted: number
@@ -52,15 +58,25 @@ export interface DailyQuotas {
  * Elige los negocios de hoy: los de mayor prioridad hasta llenar cada cupo
  * (correo por un lado; WhatsApp e Instagram juntos por otro). El resto espera.
  */
-export function selectForToday(states: LeadState[], quotas: DailyQuotas): Map<number, 'SELECCIONADO' | 'EN_ESPERA'> {
+export function selectForToday(
+  states: LeadState[],
+  quotas: DailyQuotas,
+  minResponseScore = 0,
+): Map<number, 'SELECCIONADO' | 'EN_ESPERA'> {
+  // Los aplazados (4 intentos rechazados) van al final de la cola.
+  const postponedLast = (state: LeadState) => (state.stage === 'APLAZADO' ? 1 : 0)
   const ranked = states
-    .filter((state) => state.channel !== 'NONE' && state.priorityScore !== null)
-    .sort((a, b) => (b.priorityScore ?? 0) - (a.priorityScore ?? 0) || a.leadId - b.leadId)
+    .filter((state) => state.channel !== 'NONE' && state.priorityScore !== null && !LOCKED_STAGES.has(state.stage))
+    .sort(
+      (a, b) =>
+        postponedLast(a) - postponedLast(b) || (b.priorityScore ?? 0) - (a.priorityScore ?? 0) || a.leadId - b.leadId,
+    )
   const remaining = { ...quotas }
   const result = new Map<number, 'SELECCIONADO' | 'EN_ESPERA'>()
   for (const state of ranked) {
     const group = state.channel === 'EMAIL' ? 'email' : 'assisted'
-    if (remaining[group] > 0) {
+    // Con una probabilidad de respuesta muy baja no se gasta el cupo: espera a la próxima puntuación.
+    if (remaining[group] > 0 && (state.responseScore ?? 0) >= minResponseScore) {
       remaining[group]--
       result.set(state.leadId, 'SELECCIONADO')
     } else {
@@ -68,4 +84,10 @@ export function selectForToday(states: LeadState[], quotas: DailyQuotas): Map<nu
     }
   }
   return result
+}
+
+/** Lo que queda del cupo de hoy: se descuentan los enviados hoy y los que ya esperan en la bandeja. */
+export function remainingQuotas(quotas: DailyQuotas, used: Array<Pick<DraftRecord, 'channel'>>): DailyQuotas {
+  const email = used.filter((draft) => draft.channel === 'EMAIL').length
+  return { email: Math.max(quotas.email - email, 0), assisted: Math.max(quotas.assisted - (used.length - email), 0) }
 }

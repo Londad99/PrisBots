@@ -1,7 +1,16 @@
 /** Espejo de server/src/routes/prioritization.ts y server/src/db/leadState.ts. */
 import type { JobState } from '@/components/JobProgress'
 
-export type LeadStage = 'SIN_CANAL' | 'PUNTUADO' | 'SELECCIONADO' | 'EN_ESPERA'
+export type LeadStage =
+  | 'SIN_CANAL'
+  | 'PUNTUADO'
+  | 'SELECCIONADO'
+  | 'EN_ESPERA'
+  | 'EN_REDACCION'
+  | 'LISTO_PARA_ENVIAR'
+  | 'APLAZADO'
+  | 'CONTACTADO'
+  | 'DESCARTADO'
 export type Channel = 'EMAIL' | 'WHATSAPP' | 'INSTAGRAM' | 'NONE'
 
 export interface LeadState {
@@ -32,6 +41,11 @@ export const STAGE_META: Record<LeadStage, { label: string; tone: string }> = {
   EN_ESPERA: { label: 'En espera', tone: 'gray' },
   PUNTUADO: { label: 'Puntuado', tone: 'blue' },
   SIN_CANAL: { label: 'Sin canal', tone: 'red' },
+  EN_REDACCION: { label: 'Redactando', tone: 'yellow' },
+  LISTO_PARA_ENVIAR: { label: 'Para enviar', tone: 'teal' },
+  APLAZADO: { label: 'Aplazado', tone: 'orange' },
+  CONTACTADO: { label: 'Contactado', tone: 'brand' },
+  DESCARTADO: { label: 'No contactar', tone: 'gray' },
 }
 
 export const CHANNEL_META: Record<Channel, { label: string; tone: string }> = {

@@ -21,4 +21,4 @@ noRecomendadoSi:
 - Generación de guías de envío o flujo de pedidos según el proceso del negocio
 
 ## Beneficio en una frase
-Vende las 24 horas sin depender de responder cada mensaje.
+Vende las 24 horas sin depender de responder cada mensaje: más ventas en línea, menos pedidos perdidos y menos comisiones de apps.

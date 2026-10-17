@@ -4,7 +4,16 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
-**Fase 2a terminada:** la pestaña **Priorización** elige el canal de cada negocio (correo si lo tiene; si no, WhatsApp asistido si hay un móvil; si no, Instagram asistido) y lo puntúan dos analistas de familias distintas: el de **valor** (`openai/gpt-oss-120b`, key A) y el de **respuesta** (`qwen/qwen3.8-27b`, key B). La prioridad pondera ambas (60 % respuesta por defecto) y entran hoy los mejores hasta llenar dos cupos: correos según la semana de calentamiento y mensajes asistidos al día. Las puntuaciones se reutilizan 7 días si la ficha no cambia. Los paquetes viven en `paquetes/*.md` y el estado de cada negocio, el registro de eventos y cada llamada a un LLM (tokens incluidos), en `data/prisbots.db` (SQLite de Node).
+**Fase 2b terminada:** la pestaña **Para enviar** redacta un mensaje para cada negocio seleccionado hoy y solo muestra los que aprueban los dos supervisores. Cada mensaje pasa por:
+- **estratega** (paquete, ángulo, observaciones y dato de mercado) y **redactor** (correo o chat), ambos `openai/gpt-oss-120b` con la key A;
+- **corrector** local (Ollama `qwen3:14b`, con `qwen3:8b` de respaldo);
+- **QA** en código: longitud, líneas, jerga técnica, «solo», mezcla de tú y ustedes, llamada a la acción, enlaces, precios y salida amable;
+- **verificador de hechos** (`qwen/qwen3.8-27b`, key C): lo que se dice del negocio sale de la ficha y las cifras, de `contenido/datos-de-mercado.md`;
+- **supervisor comercial** (`gpt-oss-120b`, key B) y **de marca y riesgo** (`qwen3.8-27b`, key C), con 12 puntos: se aprueba si todos tienen 4 o más.
+
+Hay hasta 4 intentos; el redactor recibe todos los errores anteriores. Si no se aprueba, el negocio queda **aplazado** al final de la cola. En WhatsApp, «Abrir WhatsApp con el mensaje» abre el chat con el texto escrito; en Instagram y en el correo, se copia. Al pulsar **«Ya lo envié»**, el bot toma el negocio en el CRM, lo pasa a Contactado, guarda el mensaje como interacción y crea el seguimiento del día 3. La guía de los mensajes (`contenido/mensaje.md`) y los datos con fuente (`contenido/datos-de-mercado.md`) se editan sin reiniciar. El priorizador no selecciona negocios con probabilidad de respuesta por debajo de 40 (configurable).
+
+**Fase 2a:** la pestaña **Priorización** elige el canal de cada negocio (correo si lo tiene; si no, WhatsApp asistido si hay un móvil; si no, Instagram asistido) y lo puntúan dos analistas de familias distintas: el de **valor** (`openai/gpt-oss-120b`, key A) y el de **respuesta** (`qwen/qwen3.8-27b`, key B). La prioridad pondera ambas (60 % respuesta por defecto) y entran hoy los mejores hasta llenar dos cupos: correos según la semana de calentamiento y mensajes asistidos al día. Las puntuaciones se reutilizan 7 días si la ficha no cambia. Los paquetes viven en `paquetes/*.md` y el estado de cada negocio, el registro de eventos y cada llamada a un LLM (tokens incluidos), en `data/prisbots.db` (SQLite de Node).
 
 **Fase 1.5:** el **buscador de correo** busca el correo de los negocios del carril «Sin correo»: primero en su web (página de inicio y de contacto), y si no, con **Brave Search** (hasta 3 búsquedas: por nombre y ciudad, y por el usuario de Instagram), leyendo los fragmentos de los resultados (incluidas las biografías de redes sociales) y abriendo hasta 3 páginas que no sean redes. Un modelo de Groq (`openai/gpt-oss-120b`) decide qué correo es de verdad del negocio, se comprueba que su dominio reciba correo (registro MX) y, si la confianza es alta o media, se guarda en el CRM con una interacción que deja la fuente. Funciona en segundo plano desde la pestaña Negocios y recuerda cada resultado para no gastar búsquedas repetidas.
 
@@ -18,7 +27,7 @@ Fase 0: pantalla de **Ajustes** (CRM, keys de Groq, Ollama y modo simulación), 
 | 1 · Receptor y vista de solo lectura (TOON/MD) | ✅ |
 | 1.5 · Buscador de correo (web propia + Brave Search) | ✅ |
 | 2a · Paquetes, analistas, priorizador y canal | ✅ |
-| 2b · Estratega, redactor, controles, supervisores y bandeja (correo + asistido) | ⏳ |
+| 2b · Estratega, redactor, controles, supervisores y bandeja (correo + asistido) | ✅ |
 | 3 · Dominio y envío real con tu clic | — |
 | 4 · Seguimiento (IMAP) | — |
 | 5 · Plantillas de correo y PDF | — |
@@ -79,6 +88,7 @@ El puerto del servidor se puede cambiar con la variable `PRISBOTS_PORT` (y el pr
 PrisBots/
   DISENO.md              diseño completo (agentes, flujo, límites, fases)
   paquetes/              un archivo por paquete (cabecera YAML + qué incluye); edítalos sin reiniciar
+  contenido/             mensaje.md (guía de los mensajes) y datos-de-mercado.md (cifras con fuente)
   data/settings.json     ajustes y secretos (se crea al guardar; fuera de git)
   server/src/
     settings/            almacén de ajustes
@@ -94,14 +104,19 @@ PrisBots/
     packages/            lectura de paquetes/*.md
     agents/analysts.ts   analistas de valor y de respuesta
     prioritization/      reglas (canal, prioridad, cupos) y trabajo en segundo plano
-    jobs/                trabajo en segundo plano con progreso (buscador y priorizador)
-    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run
+    jobs/                trabajo en segundo plano con progreso (buscador, priorizador y redacción)
+    content/             lectura de la guía, los datos de mercado y la firma
+    agents/              estratega, redactor, corrector, QA, verificador de hechos y supervisores
+    composition/         orquestación de la redacción (hasta 4 intentos) y destinatario de cada mensaje
+    execution/           «Ya lo envié»: registro en el CRM y seguimiento del día 3
+    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run · GET /api/outbox · POST /api/outbox/compose · POST /api/outbox/{id}/sent · POST /api/outbox/{id}/discard
     localOnly.ts         solo acepta peticiones de la propia interfaz local
     index.ts             servidor Hono, solo en 127.0.0.1
   web/src/
     features/intake/     pestaña Negocios (carriles, fichas y lote TOON)
     features/emailFinder/ tarjeta del buscador de correo
     features/prioritization/ pestaña Priorización
+    features/outbox/     pestaña Para enviar
     components/JobProgress.tsx progreso de los trabajos en segundo plano
     features/status/     pantalla de Estado
     features/settings/   pantalla de Ajustes

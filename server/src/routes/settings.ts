@@ -23,6 +23,7 @@ function toView(settings: Settings): SettingsView {
     emailWarmupSchedule: settings.emailWarmupSchedule,
     assistedDailyLimit: settings.assistedDailyLimit,
     responseWeight: settings.responseWeight,
+    minResponseScore: settings.minResponseScore,
     crmBotPassword: secret(settings.crmBotPassword, false),
     groqKeyA: secret(settings.groqKeyA, true),
     groqKeyB: secret(settings.groqKeyB, true),
@@ -68,6 +69,7 @@ const updateSchema = z.object({
   assistedDailyLimit: z.number().int().min(0, 'No puede ser negativo').max(100, 'Máximo 100 al día').optional(),
   // El Director solo podrá moverlo entre 20 y 80 (DISENO.md, sección 7); a mano se permite lo mismo.
   responseWeight: z.number().int().min(20, 'Mínimo 20 %').max(80, 'Máximo 80 %').optional(),
+  minResponseScore: z.number().int().min(0, 'Mínimo 0').max(100, 'Máximo 100').optional(),
   crmBotPassword: secretUpdate,
   groqKeyA: secretUpdate,
   groqKeyB: secretUpdate,

@@ -367,6 +367,16 @@ PrisBots/
 5. **Firma:** "Equipo Prismond". No se menciona que es un bot, pero tampoco se afirma ser una persona concreta. Si alguien pregunta directamente, no se le miente: esa respuesta pasa a ti.
 6. **Volumen:** calentamiento progresivo hasta **50 al día** por buzón (ver sección 11). Para llegar a 100 se añade un **segundo dominio** dedicado a la prospección.
 
+## 17 bis. Decisiones de la fase 2b (2026-10-17)
+
+- **Estructura del mensaje** (tuya): presentación, lo que vimos, cómo lo ayudamos, dato con cifra y fuente, consulta inicial gratis con un ingeniero, salida amable. En `contenido/mensaje.md`.
+- **Lenguaje sencillo:** los dueños no son técnicos; la guía lleva un glosario de palabras prohibidas y su alternativa, y el QA las bloquea.
+- **Cifras solo con fuente verificada** en `contenido/datos-de-mercado.md` (Google, Perfil de Empresa; CCCE, cierre 2025). Nunca como resultados de clientes ni como promesa.
+- **El paquete Presencia Digital incluye el perfil en Google y Google Maps**, porque el dato de Google habla de ese perfil.
+- **El aprobado lo decide el código** por las notas de los supervisores (todas ≥ 4), no su opinión suelta.
+- **Umbral de respuesta:** por debajo de 40 no se gasta cupo (por ejemplo, franquicias).
+- **El corrector se queda en local** (`qwen3:14b`) aunque sea lento.
+
 ## 18. Decisiones pendientes
 
 1. **Precios** de cada paquete en COP, para la ficha del paquete y para la propuesta.
