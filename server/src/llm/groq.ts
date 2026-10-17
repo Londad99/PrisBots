@@ -1,8 +1,12 @@
 import type { z } from 'zod'
+import { logLlmCall } from '../db/leadState.js'
 import { getSettings, type Settings } from '../settings/settingsStore.js'
 
 const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions'
 const TIMEOUT_MS = 120_000
+/** Vueltas por todas las keys cuando todas agotan su cupo por minuto. */
+const MAX_ROUNDS = 3
+const MAX_WAIT_MS = 60_000
 
 export type GroqKeyRole = 'A' | 'B' | 'C'
 
@@ -16,6 +20,8 @@ export class GroqError extends Error {
 }
 
 export interface ChatJsonOptions<T> {
+  /** Nombre del agente, para el registro de llamadas. */
+  agent: string
   /** Keys en orden de preferencia: si una agota su cupo (429) se pasa a la siguiente. */
   keys: GroqKeyRole[]
   model: string
@@ -25,28 +31,74 @@ export interface ChatJsonOptions<T> {
   reasoningEffort?: 'low' | 'medium' | 'high'
 }
 
-/** Llama a Groq pidiendo JSON y lo valida con el esquema; si no lo cumple, reintenta una vez. */
+interface GroqBody {
+  choices?: Array<{ message?: { content?: string } }>
+  usage?: { prompt_tokens?: number; completion_tokens?: number }
+}
+
+/**
+ * Llama a Groq pidiendo JSON y lo valida con el esquema; si no lo cumple, reintenta una vez.
+ * Si todas las keys agotan su cupo por minuto, espera lo que indica Groq y da otra vuelta.
+ */
 export async function groqChatJson<T>(options: ChatJsonOptions<T>): Promise<T> {
   const settings = await getSettings()
-  const keys = options.keys.map((role) => String(settings[KEY_FIELD[role]])).filter(Boolean)
+  const keys = options.keys
+    .map((role) => ({ role, key: String(settings[KEY_FIELD[role]]) }))
+    .filter(({ key }) => key)
   if (keys.length === 0) throw new GroqError(`Falta la key de Groq ${options.keys.join(' o ')}. Configúrala en Ajustes.`)
 
   let lastError = 'sin respuesta'
-  for (const key of keys) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const response = await callGroq(key, options)
-      if (response.status === 429) {
-        lastError = 'cupo agotado'
-        break
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    let waitMs = 0
+    for (const { role, key } of keys) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const response = await callGroq(key, options)
+        if (response.status === 429) {
+          lastError = 'cupo agotado'
+          waitMs = Math.max(waitMs, retryAfterMs(response))
+          record(options, role, null, 'cupo agotado (429)')
+          break
+        }
+        if (!response.ok) {
+          record(options, role, null, `HTTP ${response.status}`)
+          throw new GroqError(`Groq respondió ${response.status}.`)
+        }
+        const body = (await response.json()) as GroqBody
+        const parsed = options.schema.safeParse(parseJson(body.choices?.[0]?.message?.content ?? ''))
+        if (parsed.success) {
+          record(options, role, body, null)
+          return parsed.data
+        }
+        lastError = 'la respuesta no tenía el formato esperado'
+        record(options, role, body, lastError)
       }
-      if (!response.ok) throw new GroqError(`Groq respondió ${response.status}.`)
-      const body = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> }
-      const parsed = options.schema.safeParse(parseJson(body.choices?.[0]?.message?.content ?? ''))
-      if (parsed.success) return parsed.data
-      lastError = 'la respuesta no tenía el formato esperado'
+      if (lastError !== 'cupo agotado') break
     }
+    if (lastError !== 'cupo agotado' || round === MAX_ROUNDS - 1) break
+    await new Promise((resolve) => setTimeout(resolve, Math.min(waitMs || 10_000, MAX_WAIT_MS)))
   }
   throw new GroqError(`Groq no pudo completar la tarea (${lastError}).`)
+}
+
+function retryAfterMs(response: Response): number {
+  const seconds = Number(response.headers.get('retry-after'))
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 10_000
+}
+
+function record<T>(options: ChatJsonOptions<T>, keyRole: GroqKeyRole, body: GroqBody | null, error: string | null): void {
+  try {
+    logLlmCall({
+      agent: options.agent,
+      model: options.model,
+      keyRole,
+      promptTokens: body?.usage?.prompt_tokens ?? null,
+      completionTokens: body?.usage?.completion_tokens ?? null,
+      ok: error === null,
+      error,
+    })
+  } catch {
+    // El registro es informativo: si la base falla, la tarea del agente sigue.
+  }
 }
 
 async function callGroq<T>(key: string, options: ChatJsonOptions<T>): Promise<Response> {

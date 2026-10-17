@@ -13,6 +13,9 @@ export interface SettingsView {
   crmBotEmail: string
   ollamaUrl: string
   dryRun: boolean
+  emailWarmupSchedule: number[]
+  assistedDailyLimit: number
+  responseWeight: number
   crmBotPassword: SecretView
   groqKeyA: SecretView
   groqKeyB: SecretView
@@ -26,6 +29,9 @@ export interface SettingsUpdate {
   crmBotEmail?: string
   ollamaUrl?: string
   dryRun?: boolean
+  emailWarmupSchedule?: number[]
+  assistedDailyLimit?: number
+  responseWeight?: number
   crmBotPassword?: string | null
   groqKeyA?: string | null
   groqKeyB?: string | null

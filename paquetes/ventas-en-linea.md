@@ -1,0 +1,24 @@
+---
+id: ventas-en-linea
+nombre: Paquete Ventas en Línea
+# Precios en pesos colombianos. null = por definir (los bots no mencionan precios hasta que el negocio responde).
+precioImplementacionCOP: null
+mensualidadCOP: null
+idealPara:
+  - negocios que venden productos y hoy reciben pedidos por WhatsApp o Instagram
+  - negocios con domicilios o envíos
+  - negocios que pierden pedidos o se saturan en horas pico
+  - negocios que dependen de apps de terceros con comisiones altas (Rappi, DiDi)
+noRecomendadoSi:
+  - venden solo servicios presenciales sin productos que se puedan pedir en línea
+  - ya tienen una tienda en línea que funciona
+---
+## Incluye
+- Tienda en línea (e-commerce) que registra las ventas automáticamente
+- Pasarela de pago
+- Panel de administración para el negocio
+- Conexión del dominio propio
+- Generación de guías de envío o flujo de pedidos según el proceso del negocio
+
+## Beneficio en una frase
+Vende las 24 horas sin depender de responder cada mensaje.

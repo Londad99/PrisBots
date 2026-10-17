@@ -1,9 +1,10 @@
-import { Alert, Anchor, Badge, Button, Card, Checkbox, Group, Progress, Stack, Table, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, Checkbox, Group, Stack, Table, Text, Title } from '@mantine/core'
 import { CircleAlert, Search } from 'lucide-react'
 import { useState } from 'react'
+import { JobProgress } from '@/components/JobProgress'
 import { useSettings } from '@/features/settings/settingsApi'
 import { useContactFinder, useStartContactFinder } from './contactFinderApi'
-import { CRM_RESULT_LABEL, FINDER_STATUS_META, type FinderJobState, type FinderRecord } from './types'
+import { CRM_RESULT_LABEL, FINDER_STATUS_META, type FinderRecord } from './types'
 
 /** Agente "Buscador de contacto": busca el correo de los negocios del carril "Sin correo". */
 export function ContactFinderCard({ pendingCount }: { pendingCount: number }) {
@@ -55,43 +56,19 @@ export function ContactFinderCard({ pendingCount }: { pendingCount: number }) {
           {start.error.message}
         </Alert>
       )}
-      {job && <JobProgress job={job} />}
+      {job && (
+        <JobProgress
+          job={job}
+          activity="Buscando"
+          hint="Puede tardar unos segundos por negocio: abre su web, busca en internet y verifica con un modelo."
+          summary={(done) =>
+            `Última búsqueda: ${done.succeeded} de ${done.total} correos encontrados.${done.total === 0 ? ' No había negocios pendientes de buscar.' : ''}`
+          }
+        />
+      )}
       {results.length > 0 && <ResultsTable results={results} />}
     </Card>
   )
-}
-
-function JobProgress({ job }: { job: FinderJobState }) {
-  if (job.running) {
-    const percent = job.total > 0 ? (job.done / job.total) * 100 : 0
-    return (
-      <Stack gap={4} mb="md">
-        <Text size="sm">
-          Buscando {job.total > 0 ? `${job.done + 1} de ${job.total}` : ''}: <b>{job.current}</b>
-        </Text>
-        <Progress value={percent} animated aria-label="Progreso de la búsqueda" />
-        <Text size="xs" c="dimmed">
-          Puede tardar unos segundos por negocio: abre su web, busca en internet y verifica con un modelo.
-        </Text>
-      </Stack>
-    )
-  }
-  if (job.error) {
-    return (
-      <Alert color="red" icon={<CircleAlert size={16} />} mb="md" title="La búsqueda se detuvo">
-        {job.error}
-      </Alert>
-    )
-  }
-  if (job.finishedAt) {
-    return (
-      <Alert color={job.found > 0 ? 'green' : 'gray'} mb="md">
-        Última búsqueda: {job.found} de {job.total} correos encontrados.
-        {job.total === 0 && ' No había negocios pendientes de buscar.'}
-      </Alert>
-    )
-  }
-  return null
 }
 
 function ResultsTable({ results }: { results: FinderRecord[] }) {

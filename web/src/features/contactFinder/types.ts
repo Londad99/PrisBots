@@ -1,3 +1,5 @@
+import type { JobState } from '@/components/JobProgress'
+
 /** Espejo de server/src/routes/contactFinder.ts. */
 
 export type FinderStatus = 'FOUND' | 'NOT_FOUND' | 'ERROR'
@@ -17,19 +19,9 @@ export interface FinderRecord {
   crm: 'SAVED' | 'ALREADY_HAD_EMAIL' | 'NOT_SAVED' | null
 }
 
-export interface FinderJobState {
-  running: boolean
-  total: number
-  done: number
-  found: number
-  current: string | null
-  startedAt: string | null
-  finishedAt: string | null
-  error: string | null
-}
 
 export interface ContactFinderResponse {
-  job: FinderJobState
+  job: JobState
   results: FinderRecord[]
 }
 

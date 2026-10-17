@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Group, Loader, PasswordInput, Stack, Switch, Text, TextInput, Title } from '@mantine/core'
+import { Alert, Button, Card, Group, Loader, NumberInput, PasswordInput, SimpleGrid, Stack, Switch, Text, TextInput, Title } from '@mantine/core'
 import { CircleAlert, CircleCheck } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useSettings, useUpdateSettings } from './settingsApi'
@@ -28,6 +28,9 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
   const [crmBotEmail, setCrmBotEmail] = useState(settings.crmBotEmail)
   const [ollamaUrl, setOllamaUrl] = useState(settings.ollamaUrl)
   const [dryRun, setDryRun] = useState(settings.dryRun)
+  const [warmup, setWarmup] = useState<number[]>(settings.emailWarmupSchedule)
+  const [assistedDailyLimit, setAssistedDailyLimit] = useState(settings.assistedDailyLimit)
+  const [responseWeight, setResponseWeight] = useState(settings.responseWeight)
   const [secrets, setSecrets] = useState(emptyDrafts)
   const update = useUpdateSettings()
   const fieldErrors = update.error?.fieldErrors ?? {}
@@ -36,7 +39,8 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
-    const changes: SettingsUpdate = { crmApiUrl: crmApiUrl.trim(), crmBotEmail: crmBotEmail.trim(), ollamaUrl: ollamaUrl.trim(), dryRun }
+    const changes: SettingsUpdate = { crmApiUrl: crmApiUrl.trim(), crmBotEmail: crmBotEmail.trim(), ollamaUrl: ollamaUrl.trim(), dryRun,
+      emailWarmupSchedule: warmup, assistedDailyLimit, responseWeight }
     for (const field of SECRET_FIELDS) {
       const draft = secrets[field]
       if (draft.remove) changes[field] = null
@@ -98,6 +102,43 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
             value={ollamaUrl}
             onChange={(event) => setOllamaUrl(event.currentTarget.value)}
             error={fieldErrors.ollamaUrl}
+          />
+        </Section>
+
+        <Section
+          title="Cupos y prioridad"
+          description="Cuántos negocios entran cada día y cómo se ordenan. El correo sube por semanas para calentar el dominio."
+        >
+          <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
+            {warmup.map((value, index) => (
+              <NumberInput
+                key={index}
+                label={index < 3 ? `Correos/día · semana ${index + 1}` : 'Desde la semana 4'}
+                min={0}
+                max={200}
+                value={value}
+                onChange={(next) => setWarmup((current) => current.map((item, i) => (i === index ? Number(next) || 0 : item)))}
+                error={index === 0 ? (fieldErrors.emailWarmupSchedule ?? fieldErrors['emailWarmupSchedule.0']) : fieldErrors[`emailWarmupSchedule.${index}`]}
+              />
+            ))}
+          </SimpleGrid>
+          <NumberInput
+            label="Mensajes asistidos al día (WhatsApp + Instagram)"
+            min={0}
+            max={100}
+            value={assistedDailyLimit}
+            onChange={(next) => setAssistedDailyLimit(Number(next) || 0)}
+            error={fieldErrors.assistedDailyLimit}
+          />
+          <NumberInput
+            label="Peso de la probabilidad de respuesta (%)"
+            description="El resto lo pone el valor del cliente. Entre 20 y 80."
+            min={20}
+            max={80}
+            suffix=" %"
+            value={responseWeight}
+            onChange={(next) => setResponseWeight(Number(next) || 0)}
+            error={fieldErrors.responseWeight}
           />
         </Section>
 

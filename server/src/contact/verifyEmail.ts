@@ -88,6 +88,7 @@ ${list}
 </datos>`
 
   const result = await groqChatJson({
+    agent: 'buscador-contacto',
     keys: ['C', 'A'],
     model: MODELS.contactVerifier,
     system: SYSTEM_PROMPT,

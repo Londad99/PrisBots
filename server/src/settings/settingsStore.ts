@@ -22,6 +22,12 @@ export interface Settings {
   ollamaUrl: string
   /** true = no se envía nada real. */
   dryRun: boolean
+  /** Correos al día por semana de calentamiento (semana 1, 2, 3 y de la 4 en adelante). */
+  emailWarmupSchedule: number[]
+  /** Mensajes asistidos (WhatsApp + Instagram) al día. */
+  assistedDailyLimit: number
+  /** Peso de la puntuación de respuesta en la prioridad, en %. El resto es el valor. */
+  responseWeight: number
 }
 
 const DEFAULTS: Settings = {
@@ -34,6 +40,9 @@ const DEFAULTS: Settings = {
   braveApiKey: '',
   ollamaUrl: 'http://127.0.0.1:11434',
   dryRun: true,
+  emailWarmupSchedule: [10, 20, 35, 50],
+  assistedDailyLimit: 20,
+  responseWeight: 60,
 }
 
 const storedSchema = z.object({
@@ -46,6 +55,9 @@ const storedSchema = z.object({
   braveApiKey: z.string(),
   ollamaUrl: z.string(),
   dryRun: z.boolean(),
+  emailWarmupSchedule: z.array(z.number().int().min(0)).length(4),
+  assistedDailyLimit: z.number().int().min(0),
+  responseWeight: z.number().int().min(0).max(100),
 }).partial()
 
 export const DATA_DIR = fileURLToPath(new URL('../../../data/', import.meta.url))

@@ -20,6 +20,9 @@ function toView(settings: Settings): SettingsView {
     crmBotEmail: settings.crmBotEmail,
     ollamaUrl: settings.ollamaUrl,
     dryRun: settings.dryRun,
+    emailWarmupSchedule: settings.emailWarmupSchedule,
+    assistedDailyLimit: settings.assistedDailyLimit,
+    responseWeight: settings.responseWeight,
     crmBotPassword: secret(settings.crmBotPassword, false),
     groqKeyA: secret(settings.groqKeyA, true),
     groqKeyB: secret(settings.groqKeyB, true),
@@ -58,6 +61,13 @@ const updateSchema = z.object({
     .optional(),
   ollamaUrl: httpUrl(false).optional(),
   dryRun: z.boolean().optional(),
+  emailWarmupSchedule: z
+    .array(z.number().int().min(0, 'No puede ser negativo').max(200, 'Máximo 200 al día'))
+    .length(4, 'Indica las 4 semanas')
+    .optional(),
+  assistedDailyLimit: z.number().int().min(0, 'No puede ser negativo').max(100, 'Máximo 100 al día').optional(),
+  // El Director solo podrá moverlo entre 20 y 80 (DISENO.md, sección 7); a mano se permite lo mismo.
+  responseWeight: z.number().int().min(20, 'Mínimo 20 %').max(80, 'Máximo 80 %').optional(),
   crmBotPassword: secretUpdate,
   groqKeyA: secretUpdate,
   groqKeyB: secretUpdate,

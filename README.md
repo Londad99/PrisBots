@@ -4,7 +4,9 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
-**Fase 1.5 terminada:** el **buscador de contacto** busca el correo de los negocios del carril «Sin correo»: primero en su web (página de inicio y de contacto), y si no, con **Brave Search** (hasta 3 búsquedas: por nombre y ciudad, y por el usuario de Instagram), leyendo los fragmentos de los resultados (incluidas las biografías de redes sociales) y abriendo hasta 3 páginas que no sean redes. Un modelo de Groq (`openai/gpt-oss-120b`) decide qué correo es de verdad del negocio, se comprueba que su dominio reciba correo (registro MX) y, si la confianza es alta o media, se guarda en el CRM con una interacción que deja la fuente. Funciona en segundo plano desde la pestaña Negocios y recuerda cada resultado para no gastar búsquedas repetidas.
+**Fase 2a terminada:** la pestaña **Priorización** elige el canal de cada negocio (correo si lo tiene; si no, WhatsApp asistido si hay un móvil; si no, Instagram asistido) y lo puntúan dos analistas de familias distintas: el de **valor** (`openai/gpt-oss-120b`, key A) y el de **respuesta** (`qwen/qwen3.8-27b`, key B). La prioridad pondera ambas (60 % respuesta por defecto) y entran hoy los mejores hasta llenar dos cupos: correos según la semana de calentamiento y mensajes asistidos al día. Las puntuaciones se reutilizan 7 días si la ficha no cambia. Los paquetes viven en `paquetes/*.md` y el estado de cada negocio, el registro de eventos y cada llamada a un LLM (tokens incluidos), en `data/prisbots.db` (SQLite de Node).
+
+**Fase 1.5:** el **buscador de contacto** busca el correo de los negocios del carril «Sin correo»: primero en su web (página de inicio y de contacto), y si no, con **Brave Search** (hasta 3 búsquedas: por nombre y ciudad, y por el usuario de Instagram), leyendo los fragmentos de los resultados (incluidas las biografías de redes sociales) y abriendo hasta 3 páginas que no sean redes. Un modelo de Groq (`openai/gpt-oss-120b`) decide qué correo es de verdad del negocio, se comprueba que su dominio reciba correo (registro MX) y, si la confianza es alta o media, se guarda en el CRM con una interacción que deja la fuente. Funciona en segundo plano desde la pestaña Negocios y recuerda cada resultado para no gastar búsquedas repetidas.
 
 **Fase 1:** el **receptor** lee del CRM todos los negocios en «Listo para contactar», arma la ficha de cada uno y los separa en tres carriles: **Listo** (Colombia, con investigación y correo válido), **Sin correo** y **Excluido** (fuera de Colombia, sin investigación o ya contactado). La pestaña **Negocios** muestra los carriles, la ficha en Markdown de cada negocio y el lote en TOON que recibirán los analizadores, con su ahorro frente a JSON.
 
@@ -15,7 +17,8 @@ Fase 0: pantalla de **Ajustes** (CRM, keys de Groq, Ollama y modo simulación), 
 | 0 · Esqueleto, ajustes y conexiones | ✅ |
 | 1 · Receptor y vista de solo lectura (TOON/MD) | ✅ |
 | 1.5 · Buscador de contacto (web propia + Brave Search) | ✅ |
-| 2 · Paquetes, agentes y supervisión (simulación) | ⏳ |
+| 2a · Paquetes, analistas, priorizador y canal | ✅ |
+| 2b · Estratega, redactor, controles, supervisores y bandeja (correo + asistido) | ⏳ |
 | 3 · Dominio y envío real con tu clic | — |
 | 4 · Seguimiento (IMAP) | — |
 | 5 · Plantillas de correo y PDF | — |
@@ -42,6 +45,7 @@ Abre http://127.0.0.1:5180.
 - **Groq:** las keys A, B y C.
 - **Brave Search:** la API key (ver «Cómo sacar la key de Brave Search» abajo).
 - **Ollama:** la URL (por defecto `http://127.0.0.1:11434`).
+- **Cupos y prioridad:** correos al día por semana de calentamiento, mensajes asistidos al día y peso de la respuesta.
 - **Modo simulación:** déjalo activado hasta la fase 3.
 
 Después, en **Estado**, cada conexión debe aparecer como «Conectado».
@@ -74,6 +78,7 @@ El puerto del servidor se puede cambiar con la variable `PRISBOTS_PORT` (y el pr
 ```
 PrisBots/
   DISENO.md              diseño completo (agentes, flujo, límites, fases)
+  paquetes/              un archivo por paquete (cabecera YAML + qué incluye); edítalos sin reiniciar
   data/settings.json     ajustes y secretos (se crea al guardar; fuera de git)
   server/src/
     settings/            almacén de ajustes
@@ -85,12 +90,19 @@ PrisBots/
     search/              cliente de Brave Search (1 consulta por segundo)
     llm/                 cliente de Groq con JSON validado y cambio de key si una agota su cupo
     config/models.ts     modelo de cada agente
-    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/contact-finder · POST /api/contact-finder/run
+    db/                  SQLite: estado de cada negocio, eventos y llamadas a LLM (migraciones en database.ts)
+    packages/            lectura de paquetes/*.md
+    agents/analysts.ts   analistas de valor y de respuesta
+    prioritization/      reglas (canal, prioridad, cupos) y trabajo en segundo plano
+    jobs/                trabajo en segundo plano con progreso (buscador y priorizador)
+    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/contact-finder · POST /api/contact-finder/run · GET /api/prioritization · POST /api/prioritization/run
     localOnly.ts         solo acepta peticiones de la propia interfaz local
     index.ts             servidor Hono, solo en 127.0.0.1
   web/src/
     features/intake/     pestaña Negocios (carriles, fichas y lote TOON)
     features/contactFinder/ tarjeta del buscador de contacto
+    features/prioritization/ pestaña Priorización
+    components/JobProgress.tsx progreso de los trabajos en segundo plano
     features/status/     pantalla de Estado
     features/settings/   pantalla de Ajustes
     lib/api.ts           cliente HTTP del servidor local

@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { api, type ApiError } from '@/lib/api'
-import type { ContactFinderResponse, FinderJobState } from './types'
+import type { JobState } from '@/components/JobProgress'
+import type { ContactFinderResponse } from './types'
 
 const POLL_MS = 2_000
 
@@ -26,8 +27,8 @@ export function useContactFinder() {
 
 export function useStartContactFinder() {
   const queryClient = useQueryClient()
-  return useMutation<FinderJobState, ApiError, { retryNotFound: boolean }>({
-    mutationFn: (options) => api.post<FinderJobState>('/contact-finder/run', options),
+  return useMutation<JobState, ApiError, { retryNotFound: boolean }>({
+    mutationFn: (options) => api.post<JobState>('/contact-finder/run', options),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['contact-finder'] }),
   })
 }

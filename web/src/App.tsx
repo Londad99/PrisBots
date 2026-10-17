@@ -1,6 +1,7 @@
 import { Container, Group, Stack, Tabs, Text, Title } from '@mantine/core'
-import { Activity, Bot, Inbox, Settings } from 'lucide-react'
+import { Activity, Bot, Inbox, ListOrdered, Settings } from 'lucide-react'
 import { IntakePage } from '@/features/intake/IntakePage'
+import { PrioritizationPage } from '@/features/prioritization/PrioritizationPage'
 import { SettingsPage } from '@/features/settings/SettingsForm'
 import { StatusPanel } from '@/features/status/StatusPanel'
 
@@ -25,6 +26,9 @@ export function App() {
             <Tabs.Tab value="intake" leftSection={<Inbox size={16} aria-hidden />}>
               Negocios
             </Tabs.Tab>
+            <Tabs.Tab value="prioritization" leftSection={<ListOrdered size={16} aria-hidden />}>
+              Priorización
+            </Tabs.Tab>
             <Tabs.Tab value="status" leftSection={<Activity size={16} aria-hidden />}>
               Estado
             </Tabs.Tab>
@@ -34,6 +38,9 @@ export function App() {
           </Tabs.List>
           <Tabs.Panel value="intake">
             <IntakePage />
+          </Tabs.Panel>
+          <Tabs.Panel value="prioritization">
+            <PrioritizationPage />
           </Tabs.Panel>
           <Tabs.Panel value="status">
             <StatusPanel />

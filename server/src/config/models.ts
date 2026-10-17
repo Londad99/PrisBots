@@ -5,4 +5,7 @@
 export const MODELS = {
   /** Verificador del buscador de contacto: decide si un correo es del negocio. Usa razonamiento. */
   contactVerifier: 'openai/gpt-oss-120b',
+  /** Analistas de la priorización: familias distintas para no compartir sesgos. */
+  valueAnalyst: 'openai/gpt-oss-120b',
+  responseAnalyst: 'qwen/qwen3.8-27b',
 } as const
