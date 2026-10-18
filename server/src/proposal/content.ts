@@ -1,6 +1,7 @@
 import type { Strategy } from '../agents/strategist.js'
 import type { MarketFact } from '../content/content.js'
 import type { ServicePackage } from '../packages/packages.js'
+import { ownerObservations } from './observations.js'
 
 /**
  * Contenido de la propuesta (imagen y PDF). Se arma en código con lo que ya decidieron
@@ -57,7 +58,7 @@ export function buildProposal(input: ProposalInput): ProposalContent {
   return {
     business: input.business,
     title: `Propuesta para ${input.business}`,
-    observations: input.strategy.observations.slice(0, MAX_OBSERVATIONS),
+    observations: ownerObservations(input.strategy.observations).slice(0, MAX_OBSERVATIONS),
     packageName: servicePackage.name,
     clientItems: servicePackage.clientItems.slice(0, MAX_ITEMS),
     benefits: (servicePackage.benefits.length > 0 ? servicePackage.benefits : [input.strategy.benefit]).slice(0, MAX_BENEFITS),

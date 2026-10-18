@@ -31,7 +31,7 @@ const SYSTEM = `Eres el estratega comercial de Prismond. ${PRISMOND_CONTEXT}
 Con la ficha de un negocio, decides el enfoque del primer mensaje:
 - paquete: el id del paquete que mejor resuelve un problema real que aparece en la ficha;
 - angulo: la idea central del mensaje, en una frase;
-- observaciones: 1 o 2 hechos concretos y verificables de la ficha que el mensaje mencionará (sin juicios, sin inventar, sin "solo" ni "únicamente" si la ficha no lo dice);
+- observaciones: 1 o 2 hechos concretos y verificables de la ficha que el mensaje mencionará (sin juicios, sin inventar, sin "solo" ni "únicamente" si la ficha no lo dice), cada una como frase natural en lenguaje sencillo (nunca "Campo: valor" copiado de la ficha) y sin enlaces;
 - beneficio: qué ganaría ESTE negocio con el paquete, en una frase y sin cifras;
 - dato: el id de un dato de mercado que encaje con el paquete, o null si ninguno encaja;
 - porque: por qué este enfoque.
