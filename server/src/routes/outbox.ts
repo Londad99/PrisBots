@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { composeJob, pendingToCompose, startComposition } from '../composition/composeJob.js'
 import { assistedLink } from '../composition/recipient.js'
 import { listDrafts, type DraftRecord } from '../db/drafts.js'
+import { getInboxMessage } from '../db/inbox.js'
 import { discardDraft, markSent, retryCrmRegistration, SendError } from '../execution/markSent.js'
 import type { JobState } from '../jobs/backgroundJob.js'
 import { cancelScheduled, scheduleEmail } from '../sending/emailScheduler.js'
@@ -10,6 +11,8 @@ import { getSettings } from '../settings/settingsStore.js'
 export interface OutboxDraft extends DraftRecord {
   /** WhatsApp con el texto escrito o el perfil de Instagram. */
   link: string | null
+  /** Respuesta: lo que nos escribió el negocio. */
+  theirMessage: string | null
 }
 
 export interface OutboxResponse {
@@ -26,7 +29,10 @@ export interface OutboxResponse {
   dryRun: boolean
 }
 
-const withLink = (draft: DraftRecord): OutboxDraft => ({ ...draft, link: assistedLink(draft) })
+function withLink(draft: DraftRecord): OutboxDraft {
+  const inbound = draft.inboxId ? getInboxMessage(draft.inboxId) : null
+  return { ...draft, link: assistedLink(draft), theirMessage: inbound ? (inbound.body ?? inbound.summary) : null }
+}
 const RECENT_SENT = 20
 
 function parseId(raw: string): number | null {

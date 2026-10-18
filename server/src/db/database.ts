@@ -118,6 +118,10 @@ const MIGRATIONS: string[] = [
   // Fase 4b: toques de seguimiento (0 = primer mensaje) y el mensaje anterior del mismo hilo.
   `ALTER TABLE draft ADD COLUMN touch INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE draft ADD COLUMN parent_id INTEGER;`,
+
+  // Fase 5b: respuesta con propuesta a quien mostró interés, y la respuesta suya que contesta.
+  `ALTER TABLE draft ADD COLUMN kind TEXT NOT NULL DEFAULT 'CONTACTO';
+   ALTER TABLE draft ADD COLUMN inbox_id INTEGER;`,
 ]
 
 let database: DatabaseSync | null = null

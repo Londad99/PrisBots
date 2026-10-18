@@ -15,11 +15,11 @@ test('pasa la tercera persona a tú y quita lo que suena duro', () => {
   assert.equal(ownerObservation('Los clientes no lo encuentran en Google'), 'Los clientes no te encuentran en Google')
   assert.equal(
     ownerObservation('Recibe pedidos y reservas exclusivamente por WhatsApp y redes sociales.'),
-    'Recibes pedidos y reservas solo por WhatsApp y redes sociales',
+    'Recibes pedidos y reservas por WhatsApp y redes sociales',
   )
   assert.equal(ownerObservation('No sabe cuánta gente lo visita, decide a ciegas'), 'No sabes cuánta gente te visita')
   assert.equal(ownerObservation('Su web actual con WooCommerce no tiene botón de WhatsApp'), 'Tu web actual no tiene botón de WhatsApp')
-  assert.equal(ownerObservation('Depende únicamente de redes sociales, sin datos de tráfico'), 'Dependes solo de redes sociales, sin saber cuánta gente te visita')
+  assert.equal(ownerObservation('Depende únicamente de redes sociales, sin datos de tráfico'), 'Dependes de redes sociales, sin saber cuánta gente te visita')
   assert.equal(
     ownerObservation('La página tarda en cargar y el diseño es anticuado, dificultando la experiencia móvil'),
     'La página tarda en cargar y el diseño se puede renovar, y en el celular cuesta usarla',

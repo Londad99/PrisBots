@@ -20,6 +20,8 @@ export type LeadStage =
   // Fase 4b: le toca un toque de seguimiento / terminó la secuencia sin respuesta.
   | 'SEGUIMIENTO_PENDIENTE'
   | 'SIN_RESPUESTA'
+  // Fase 5b: respondió con interés o una pregunta; falta redactar la respuesta con la propuesta.
+  | 'POR_RESPONDER'
 export type Channel = 'EMAIL' | 'WHATSAPP' | 'INSTAGRAM' | 'NONE'
 
 export interface LeadState {

@@ -19,6 +19,10 @@ export async function loadFollowUpGuide(): Promise<string> {
   return (await readFile(`${CONTENT_DIR}seguimiento.md`, 'utf8')).trim()
 }
 
+export async function loadReplyGuide(): Promise<string> {
+  return (await readFile(`${CONTENT_DIR}respuesta.md`, 'utf8')).trim()
+}
+
 const marketFactSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   dato: z.string().min(10),

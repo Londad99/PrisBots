@@ -24,14 +24,15 @@ const VERBS: Record<string, string> = {
 // Jerga o juicios que el estratega a veces deja y que al dueño no le dicen nada (o le molestan).
 const PLAIN_WORDS: Array<[RegExp, string]> = [
   [/,?\s*(y )?decide a ciegas/i, ''],
-  [/(exclusivamente|únicamente)/gi, 'solo'],
+  // «Solo» exagera (casi siempre tienen también el local o el teléfono): la misma regla que el QA de los mensajes.
+  [/\s(solo|sólo|exclusivamente|únicamente)(?=\s)/gi, ''],
   [/sin datos de (tráfico|visitas)( ni origen de clientes)?/gi, 'sin saber cuánta gente te visita'],
   [/\s*con (WooCommerce|WordPress|Shopify|Wix)\b/gi, ''],
   [/,?\s*dificultando la experiencia (móvil|en el celular)/gi, ', y en el celular cuesta usarla'],
   [/el diseño es anticuado/gi, 'el diseño se puede renovar'],
 ]
 
-const capitalize =(text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 export function ownerObservation(raw: string): string | null {
   let text = raw

@@ -4,7 +4,7 @@ import { loadDossier } from '../intake/dossierLoader.js'
 import { colombiaDatePlusDays } from '../execution/markSent.js'
 import { PackageError } from '../packages/packages.js'
 import type { ProposalVariant } from '../proposal/content.js'
-import { ProposalError, proposalForDraft } from '../proposal/forDraft.js'
+import { formatProposalDate as formatDate, proposalFileName as fileName, ProposalError, proposalForDraft } from '../proposal/forDraft.js'
 import { renderProposalImage } from '../proposal/image.js'
 import { fetchLogoFromWebsite, getLogo, parseDataUrl, removeLogo, saveLogo } from '../proposal/logos.js'
 import { renderProposalPdf } from '../proposal/pdf.js'
@@ -13,11 +13,6 @@ import { renderProposalPdf } from '../proposal/pdf.js'
 
 const variantSchema = z.enum(['REFRESCO', 'RESPUESTA']).catch('REFRESCO')
 const uploadSchema = z.object({ dataUrl: z.string().max(3_000_000) })
-
-function fileName(business: string, extension: string): string {
-  const slug = business.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase()
-  return `propuesta-${slug || 'negocio'}.${extension}`
-}
 
 function idParam(raw: string): number | null {
   const id = Number(raw)
@@ -32,9 +27,6 @@ async function renderOr404<T>(work: () => Promise<T>): Promise<T | Response> {
     throw error
   }
 }
-
-const formatDate = (iso: string) =>
-  new Date(`${iso}T12:00:00Z`).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })
 
 export const proposalRoutes = new Hono()
   .get('/drafts/:id/image', async (c) => {

@@ -4,6 +4,13 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
+**Fase 5b terminada:** cuando un negocio responde **con interés o con una pregunta** (lo clasifica el modelo local en el correo o lo registras tú en el chat), queda **«Por responder»** y «Redactar mensajes» le escribe la respuesta antes que nada:
+- responde lo que preguntó con lo que sabemos (la ficha y el paquete); lo demás lo resuelve un ingeniero en la consulta;
+- presenta la **propuesta con la inversión**: por correo va el **PDF adjunto**, en el mismo hilo de su respuesta; por WhatsApp e Instagram, la **imagen**, que descargas y envías junto al mensaje;
+- invita a agendar la consulta inicial gratis, sin escribir precios en el texto y sin la salida amable (ya nos escribió).
+
+La guía está en `contenido/respuesta.md` y pasa por los mismos controles y supervisores. En «Para enviar» se ve lo que nos respondió. Las respuestas por correo no gastan el cupo de calentamiento. Si responde antes de que salga un toque, ese toque se retira. Al enviarla, en el CRM queda la interacción y un seguimiento a 2 días para confirmar la consulta. A partir de ahí la conversación es tuya: no hay más toques.
+
 **Fase 5a terminada:** el **toque del día 7** pasa a ser una **propuesta a su medida, sin precio**:
 - por correo, la propuesta va escrita en el cuerpo, sin adjuntos;
 - por WhatsApp e Instagram, el mensaje va con una **imagen de la propuesta** (1080×1350) que se ve y se descarga en «Para enviar». La imagen lleva el logo de Prismond, lo que vimos en su negocio, el paquete con sus beneficios, el dato de mercado con su fuente y la consulta inicial gratis. Lleva también el **logo del negocio**: se busca en su web («Buscar logo en su web») o lo subes tú (PNG o JPG); si no hay, quedan sus iniciales.
@@ -57,7 +64,7 @@ Fase 0: pantalla de **Ajustes** (CRM, keys de Groq, Ollama y modo simulación), 
 | 4a · Respuestas: IMAP, rebotes, clasificación local y exclusión | ✅ |
 | 4b · Secuencia de toques (días 3, 7 y 14) en el mismo hilo | ✅ |
 | 5a · Propuesta: imagen, PDF, logos y refresco del día 7 | ✅ |
-| 5b · Respuesta con propuesta y precio (PDF o imagen) | — |
+| 5b · Respuesta con propuesta y precio (PDF o imagen) | ✅ |
 | 6 · WhatsApp | — |
 
 ## Puesta en marcha
@@ -137,7 +144,7 @@ PrisBots/
   DISENO.md              diseño completo (agentes, flujo, límites, fases)
   paquetes/              un archivo por paquete (cabecera YAML + qué incluye); edítalos sin reiniciar
   contenido/marca/       logo de Prismond para la imagen y el PDF
-  contenido/             mensaje.md (primer mensaje), seguimiento.md (toques) y datos-de-mercado.md (cifras con fuente)
+  contenido/             mensaje.md (primer mensaje), seguimiento.md (toques), respuesta.md (respuesta con propuesta) y datos-de-mercado.md (cifras con fuente)
   data/settings.json     ajustes y secretos (se crea al guardar; fuera de git)
   server/src/
     settings/            almacén de ajustes

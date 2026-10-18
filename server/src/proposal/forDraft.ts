@@ -1,8 +1,10 @@
 import { companyContact, loadMarketFacts } from '../content/content.js'
-import { getDraft, sentThread, type DraftRecord } from '../db/drafts.js'
+import { colombiaDatePlusDays } from '../execution/markSent.js'
+import { getDraft, sentThread } from '../db/drafts.js'
 import { loadPackages } from '../packages/packages.js'
 import { buildProposal, type ProposalContent, type ProposalVariant } from './content.js'
 import { getLogo, type StoredLogo } from './logos.js'
+import { renderProposalPdf } from './pdf.js'
 
 /**
  * La propuesta de un mensaje concreto: estrategia y paquete del primer mensaje del hilo,
@@ -16,12 +18,6 @@ export class ProposalError extends Error {
   }
 }
 
-/** El refresco por WhatsApp o Instagram (toque 2) lleva la imagen de la propuesta. */
-export const PROPOSAL_TOUCH = 2
-
-export function carriesProposalImage(draft: Pick<DraftRecord, 'channel' | 'touch'>): boolean {
-  return draft.channel !== 'EMAIL' && draft.touch === PROPOSAL_TOUCH
-}
 
 export async function proposalForDraft(draftId: number, variant: ProposalVariant): Promise<{ content: ProposalContent; logo: StoredLogo | null; business: string }> {
   const draft = getDraft(draftId)
@@ -42,4 +38,20 @@ export async function proposalForDraft(draftId: number, variant: ProposalVariant
     whatsapp: contact.phone,
   })
   return { content, logo, business: draft.business }
+}
+
+/** «La Espiga» → propuesta-la-espiga.pdf */
+export function proposalFileName(business: string, extension: string): string {
+  const slug = business.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase()
+  return `propuesta-${slug || 'negocio'}.${extension}`
+}
+
+export const formatProposalDate = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })
+
+/** El PDF con precio que va adjunto en la respuesta por correo. */
+export async function proposalPdfForDraft(draftId: number): Promise<{ filename: string; content: Buffer; contentType: string }> {
+  const { content, logo, business } = await proposalForDraft(draftId, 'RESPUESTA')
+  const pdf = await renderProposalPdf(content, logo, formatProposalDate(colombiaDatePlusDays(0)))
+  return { filename: proposalFileName(business, 'pdf'), content: pdf, contentType: 'application/pdf' }
 }

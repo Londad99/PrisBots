@@ -38,7 +38,11 @@ export interface OutboxDraft {
   error: string | null
   /** 0 = primer mensaje; 1 a 3 = toques de seguimiento. */
   touch: number
+  /** RESPUESTA: contesta a quien mostró interés, con la propuesta y el precio. */
+  kind: 'CONTACTO' | 'RESPUESTA'
+  inboxId: number | null
   link: string | null
+  theirMessage: string | null
 }
 
 export interface OutboxResponse {

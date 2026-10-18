@@ -1,11 +1,22 @@
 import { Alert, Button, FileButton, Group, Image, Stack, Text } from '@mantine/core'
-import { CircleAlert, Download, Globe, ImageUp, Trash2 } from 'lucide-react'
+import { CircleAlert, Download, FileText, Globe, ImageUp, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { proposalImageUrl, useFindLogo, useRemoveLogo, useUploadLogo } from './proposalApi'
+import { proposalFileUrl, useFindLogo, useRemoveLogo, useUploadLogo, type ProposalVariant } from './proposalApi'
 import type { OutboxDraft } from './types'
 
-/** Imagen de la propuesta del refresco por chat: se descarga y se envía junto al mensaje. */
-export function ProposalImage({ draft }: { draft: OutboxDraft }) {
+const TITLES: Record<ProposalVariant, Record<'image' | 'pdf', string>> = {
+  REFRESCO: { image: 'Imagen de la propuesta (envíala junto al mensaje)', pdf: 'Propuesta' },
+  RESPUESTA: {
+    image: 'Imagen de la propuesta con la inversión (envíala junto al mensaje)',
+    pdf: 'Propuesta en PDF con la inversión (va adjunta al correo)',
+  },
+}
+
+/**
+ * La propuesta que va con el mensaje: imagen por chat (se descarga y se envía) o PDF por correo
+ * (sale adjunto solo). En ambos casos, con el logo del negocio si lo hay.
+ */
+export function ProposalImage({ draft, variant, format }: { draft: OutboxDraft; variant: ProposalVariant; format: 'image' | 'pdf' }) {
   const [version, setVersion] = useState(0)
   const [readError, setReadError] = useState<string | null>(null)
   const refresh = { onSuccess: () => setVersion((current) => current + 1) }
@@ -13,7 +24,7 @@ export function ProposalImage({ draft }: { draft: OutboxDraft }) {
   const find = useFindLogo()
   const remove = useRemoveLogo()
   const error = readError ?? upload.error?.message ?? find.error?.message ?? remove.error?.message
-  const url = proposalImageUrl(draft.id, version)
+  const url = proposalFileUrl(draft.id, format, variant, version)
 
   const onFile = (file: File | null) => {
     if (!file) return
@@ -29,9 +40,11 @@ export function ProposalImage({ draft }: { draft: OutboxDraft }) {
   return (
     <Stack gap="xs" mb="md">
       <Text size="sm" fw={500}>
-        Imagen de la propuesta (envíala junto al mensaje)
+        {TITLES[variant][format]}
       </Text>
-      <Image src={url} alt={`Propuesta para ${draft.business}`} maw={320} radius="md" style={{ border: '1px solid var(--mantine-color-gray-3)' }} />
+      {format === 'image' && (
+        <Image src={url} alt={`Propuesta para ${draft.business}`} maw={320} radius="md" style={{ border: '1px solid var(--mantine-color-gray-3)' }} />
+      )}
       <Text size="xs" c="dimmed">
         Si sale con las iniciales del negocio, falta su logo: búscalo en su web o súbelo (PNG o JPG, máximo 2 MB).
       </Text>
@@ -41,9 +54,15 @@ export function ProposalImage({ draft }: { draft: OutboxDraft }) {
         </Alert>
       )}
       <Group gap="xs" wrap="wrap">
-        <Button component="a" href={url} download variant="default" leftSection={<Download size={16} aria-hidden />}>
-          Descargar imagen
-        </Button>
+        {format === 'image' ? (
+          <Button component="a" href={url} download variant="default" leftSection={<Download size={16} aria-hidden />}>
+            Descargar imagen
+          </Button>
+        ) : (
+          <Button component="a" href={url} target="_blank" rel="noopener noreferrer" variant="default" leftSection={<FileText size={16} aria-hidden />}>
+            Ver PDF
+          </Button>
+        )}
         <FileButton onChange={onFile} accept="image/png,image/jpeg">
           {(props) => (
             <Button {...props} variant="default" loading={upload.isPending} leftSection={<ImageUp size={16} aria-hidden />}>

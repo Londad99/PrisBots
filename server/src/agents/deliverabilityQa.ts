@@ -16,6 +16,8 @@ const LIMITS_BY_TOUCH: Limits[] = [
   { EMAIL: { min: 60, max: 120 }, WHATSAPP: { min: 40, max: 90 }, INSTAGRAM: { min: 40, max: 90 } },
   { EMAIL: { min: 30, max: 70 }, WHATSAPP: { min: 25, max: 60 }, INSTAGRAM: { min: 25, max: 60 } },
 ]
+/** Respuesta a quien mostró interés (contenido/respuesta.md). */
+const REPLY_LIMITS: Limits = { EMAIL: { min: 60, max: 150 }, WHATSAPP: { min: 40, max: 100 }, INSTAGRAM: { min: 40, max: 100 } }
 /** El toque 3 es la despedida: no lleva llamada a la acción. */
 const FAREWELL_TOUCH = 3
 /** Margen sobre los límites de la guía: unas palabras de más o de menos no justifican reescribir. */
@@ -82,20 +84,23 @@ export interface QaContext {
   factText?: string | null
   /** 0 = primer mensaje; 1 a 3 = toques de seguimiento. */
   touch?: number
+  /** Respuesta a quien mostró interés: otros límites y sin salida amable (ya nos escribió). */
+  reply?: boolean
 }
 
 export function checkDeliverability(draft: Draft, channel: Exclude<Channel, 'NONE'>, context?: QaContext): string[] {
   const problems: string[] = []
   const touch = context?.touch ?? 0
+  const reply = context?.reply ?? false
   if (context && !greetsByName(draft.body, context.businessName, context.contactName)) {
     problems.push(`Nombra al negocio (${context.businessName})${context.contactName ? ` o a ${context.contactName}` : ''} en el saludo o en la observación.`)
   }
   // Las líneas separadas solo se exigen al primer mensaje: los toques son tan cortos que caben en una o dos.
-  if (channel !== 'EMAIL' && touch === 0 && draft.body.split('\n').filter((line) => line.trim()).length < CHAT_MIN_LINES) {
+  if (channel !== 'EMAIL' && touch === 0 && !reply && draft.body.split('\n').filter((line) => line.trim()).length < CHAT_MIN_LINES) {
     problems.push('Separa el mensaje en 3 o 4 líneas cortas, con un salto de línea entre cada parte.')
   }
   const words = countWords(draft.body)
-  const { min, max } = (LIMITS_BY_TOUCH[touch] ?? FIRST_MESSAGE_LIMITS)[channel]
+  const { min, max } = (reply ? REPLY_LIMITS : (LIMITS_BY_TOUCH[touch] ?? FIRST_MESSAGE_LIMITS))[channel]
   if (words < min - WORD_TOLERANCE) problems.push(`Muy corto: ${words} palabras (mínimo ${min}).`)
   if (words > max + WORD_TOLERANCE) problems.push(`Muy largo: ${words} palabras (máximo ${max}).`)
 
@@ -109,7 +114,9 @@ export function checkDeliverability(draft: Draft, channel: Exclude<Channel, 'NON
   if (URL_PATTERN.test(draft.body)) {
     problems.push(channel === 'EMAIL' ? 'Sin enlaces en el cuerpo: la web ya va en la firma.' : 'Sin enlaces en el mensaje.')
   }
-  if (PRICE_PATTERN.test(draft.body)) problems.push('No se mencionan precios en el primer mensaje.')
+  if (PRICE_PATTERN.test(draft.body)) {
+    problems.push(reply ? 'No escribas precios en el mensaje: la inversión va en la propuesta.' : 'No se mencionan precios en el primer mensaje.')
+  }
   const jargon = [...new Set((draft.body.match(JARGON_PATTERN) ?? []).map((word) => word.toLowerCase()))]
   if (jargon.length > 0) {
     problems.push(`Lenguaje técnico que el dueño puede no entender: ${jargon.join(', ')}. Usa las palabras sencillas de la guía.`)
@@ -120,10 +127,10 @@ export function checkDeliverability(draft: Draft, channel: Exclude<Channel, 'NON
     problems.push('Mezcla «tú» con «ustedes» (p. ej. «tienen»… «tendrás»): tutea en todo el mensaje.')
   }
   if (BOT_PATTERN.test(draft.body)) problems.push('No se menciona que el mensaje lo escribe un bot o una IA.')
-  if ((context?.touch ?? 0) !== FAREWELL_TOUCH && !CTA_PATTERN.test(draft.body)) {
+  if ((reply || touch !== FAREWELL_TOUCH) && !CTA_PATTERN.test(draft.body)) {
     problems.push('La llamada a la acción debe decir: «Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros».')
   }
-  if (!OPT_OUT_PATTERN.test(draft.body)) {
+  if (!reply && !OPT_OUT_PATTERN.test(draft.body)) {
     problems.push(`Falta la salida amable al final, por ejemplo ${OPT_OUT_EXAMPLE}`)
   }
   if ((draft.body.match(EMOJI_PATTERN) ?? []).length > 1) problems.push('Máximo un emoji.')

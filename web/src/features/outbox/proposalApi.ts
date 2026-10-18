@@ -3,7 +3,10 @@ import { api, type ApiError } from '@/lib/api'
 
 /** Logo del negocio para la imagen de la propuesta. Cada cambio sube la versión y recarga la imagen. */
 
-export const proposalImageUrl = (draftId: number, version: number) => `/api/proposal/drafts/${draftId}/image?v=${version}`
+export type ProposalVariant = 'REFRESCO' | 'RESPUESTA'
+
+export const proposalFileUrl = (draftId: number, format: 'image' | 'pdf', variant: ProposalVariant, version: number) =>
+  `/api/proposal/drafts/${draftId}/${format}?variant=${variant}&v=${version}`
 
 function useLogoMutation<TInput>(mutationFn: (input: TInput) => Promise<unknown>) {
   return useMutation<unknown, ApiError, TInput>({ mutationFn })

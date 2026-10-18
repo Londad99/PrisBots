@@ -1,0 +1,17 @@
+# Respuesta a quien mostró interés
+
+Cuando un negocio responde con interés o con una pregunta, PrisBots le contesta en el mismo hilo (correo) o en el mismo chat (WhatsApp e Instagram), con la propuesta para su negocio. Edítalo cuando quieras: se lee en cada uso.
+
+## Qué dice (en este orden)
+1. Saluda por su nombre y agradece la respuesta, en una línea y sin exagerar.
+2. Responde lo que preguntó, en palabras sencillas y solo con lo que sabemos: la ficha, el paquete y esta guía. Si pregunta algo que no está ahí (plazos exactos, casos de otros clientes, detalles técnicos), dile que eso lo resuelve uno de nuestros ingenieros en la consulta. Nunca inventes.
+3. Presenta la propuesta que va con el mensaje: «te comparto la propuesta para tu negocio, con lo que incluye y la inversión».
+4. Invita a agendar la consulta inicial gratis con uno de nuestros ingenieros, preguntando qué día y hora le queda bien.
+
+## Reglas
+- No escribas precios ni cifras de dinero en el mensaje: la inversión va en la propuesta.
+- Mismo tono que el primer mensaje: español de Colombia, tuteo, palabras sencillas (la tabla de palabras técnicas de `mensaje.md` sigue valiendo).
+- Sin presión ni falsas urgencias. No hace falta la salida amable: ya nos escribió.
+- No repitas toda la presentación: ya nos conoce.
+- Correo: la propuesta va en PDF adjunto. 60 a 150 palabras.
+- WhatsApp e Instagram: la propuesta va en una imagen que se envía junto al mensaje. 40 a 100 palabras, en 2 a 4 líneas cortas.

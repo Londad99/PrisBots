@@ -25,7 +25,7 @@ export function ReplyForm({ draftId, business, onClose }: { draftId: number; bus
         />
         <Textarea
           label="Lo que dijo (opcional)"
-          description="Se guarda en el CRM como interacción."
+          description="Pégalo tal cual: se guarda en el CRM y, si le interesa o pregunta algo, los bots lo usan para redactar la respuesta con la propuesta."
           autosize
           minRows={2}
           maxLength={2000}

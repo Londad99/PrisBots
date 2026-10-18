@@ -75,6 +75,8 @@ export interface ReviewInput {
   guide: string
   /** 0 = primer mensaje; 1 a 3 = toque de seguimiento (más corto; el 3 es una despedida sin llamada a la acción). */
   touch?: number
+  /** Respuesta a quien mostró interés (contenido/respuesta.md). */
+  reply?: boolean
 }
 
 async function review(role: 'comercial' | 'marca', input: ReviewInput): Promise<Review> {
@@ -89,6 +91,9 @@ async function review(role: 'comercial' | 'marca', input: ReviewInput): Promise<
     'El canal y el destinatario los eligió el sistema (correo del negocio o WhatsApp a su móvil): no los juzgues.',
     input.touch
       ? `Es el TOQUE ${input.touch} de seguimiento (no respondió antes). Juzga con la sección «Toque ${input.touch}» de la guía: es más corto que el primer mensaje${input.touch === 3 ? ', es una despedida y no necesita llamada a la acción (califica el punto 5 con 5 si no presiona)' : ''}.`
+      : '',
+    input.reply
+      ? 'Es la RESPUESTA a un negocio que nos contestó con interés o con una pregunta (su mensaje está al final de la ficha). Juzga con la guía de la respuesta: debe responder lo que preguntó sin inventar, presentar la propuesta que va con el mensaje (sin escribir precios) e invitar a la consulta inicial gratis. El punto 9 (salida amable) no aplica: califícalo con 5 si no presiona. En el punto 10, la estructura es la de la guía de la respuesta. En el punto 8, mencionar que la propuesta trae la inversión sin escribir cifras está bien.'
       : '',
     tagged('ficha', input.dossierMarkdown),
     tagged('mensaje', `${input.draft.subject ? `Asunto: ${input.draft.subject}\n` : ''}${input.draft.body}`),

@@ -1,8 +1,10 @@
 import { dueEmails, emailsUsedBetween, getDraft, lastEmailSendAt, sentThread, updateDraft, type DraftRecord } from '../db/drafts.js'
+import { getInboxMessage } from '../db/inbox.js'
 import { logLeadEvent } from '../db/leadState.js'
 import { finishSent, SendError } from '../execution/markSent.js'
 import { buildEmail } from '../mail/emailContent.js'
-import { sendEmail, SmtpError } from '../mail/smtp.js'
+import { sendEmail, SmtpError, type OutgoingEmail } from '../mail/smtp.js'
+import { proposalPdfForDraft } from '../proposal/forDraft.js'
 import { emailQuotaForWeek } from '../prioritization/rules.js'
 import { getSettings, updateSettings } from '../settings/settingsStore.js'
 import { colombiaDayBounds, colombiaTime, isBusinessTime, nextBusinessTime, nextSendSlot, warmupWeekIndex } from './rules.js'
@@ -34,7 +36,9 @@ export async function scheduleEmail(draftId: number): Promise<DraftRecord> {
       const { start, end } = colombiaDayBounds(date)
       return emailsUsedBetween(start, end)
     },
-    quotaForDay: (date) => emailQuotaForWeek(settings.emailWarmupSchedule, warmupWeekIndex(settings.warmupStartDate, date)),
+    // Las respuestas a quien mostró interés no esperan cupo: son conversaciones, no prospección.
+    quotaForDay: (date) =>
+      draft.kind === 'RESPUESTA' ? Number.MAX_SAFE_INTEGER : emailQuotaForWeek(settings.emailWarmupSchedule, warmupWeekIndex(settings.warmupStartDate, date)),
     random: Math.random,
   })
   if (!slot) throw new SendError('No hay cupo de correos en las próximas 3 semanas. Revisa el calendario de calentamiento en Ajustes.', 409)
@@ -70,13 +74,13 @@ export async function sendDueEmail(): Promise<void> {
   }
   try {
     const { text, html } = buildEmail(due.body ?? '', due.signature)
-    const threadIds = due.touch > 0 ? sentThread(due.leadId).flatMap((draft) => (draft.messageId ? [draft.messageId] : [])) : []
     const messageId = await sendEmail({
       to: due.recipient,
       subject: due.subject ?? 'Prismond',
       text,
       html,
-      ...(threadIds.length > 0 ? { inReplyTo: threadIds[threadIds.length - 1], references: threadIds } : {}),
+      ...threading(due),
+      ...(due.kind === 'RESPUESTA' ? { attachments: [await proposalPdfForDraft(due.id)] } : {}),
     })
     if (!settings.warmupStartDate) await updateSettings({ warmupStartDate: colombiaTime(now).date })
     await finishSent(due, messageId)
@@ -86,6 +90,16 @@ export async function sendDueEmail(): Promise<void> {
     updateDraft({ ...due, status: 'APROBADO', sendAfter: null, error: `No se pudo enviar: ${message}` })
     logLeadEvent(due.leadId, 'ejecutor', 'ERROR_ENVIO', { draftId: due.id, message })
   }
+}
+
+/** Toques y respuestas van en el mismo hilo; la respuesta contesta a SU último correo. */
+function threading(draft: DraftRecord): Pick<OutgoingEmail, 'inReplyTo' | 'references'> {
+  if (draft.touch === 0 && draft.kind === 'CONTACTO') return {}
+  const ids = sentThread(draft.leadId).flatMap((sent) => (sent.messageId ? [sent.messageId] : []))
+  const theirs = draft.inboxId ? getInboxMessage(draft.inboxId)?.messageId : null
+  if (theirs) ids.push(theirs)
+  const last = ids[ids.length - 1]
+  return last ? { inReplyTo: last, references: ids } : {}
 }
 
 export function startEmailScheduler(): void {

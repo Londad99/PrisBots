@@ -42,6 +42,13 @@ export interface TouchContext {
   subject: string | null
 }
 
+/** Respuesta a quien mostró interés (fase 5b): lo que ya le escribimos y si la propuesta lleva precio. */
+export interface ReplyContext {
+  previousMessages: string[]
+  subject: string | null
+  priceDefined: boolean
+}
+
 export interface WriteInput {
   dossierMarkdown: string
   businessName: string
@@ -54,6 +61,7 @@ export interface WriteInput {
   feedback: string[]
   previous: Draft | null
   touch?: TouchContext | null
+  reply?: ReplyContext | null
 }
 
 export async function writeDraft(input: WriteInput): Promise<Draft> {
@@ -71,6 +79,15 @@ export async function writeDraft(input: WriteInput): Promise<Draft> {
     parts.push(
       `Este es el TOQUE ${input.touch.number} de seguimiento: el negocio no ha respondido. Sigue la sección «Toque ${input.touch.number}» de la guía. No repitas el primer mensaje.`,
       `Lo que ya le escribimos, en orden:\n${input.touch.previousMessages.map((message, index) => tagged('mensaje', `(${index === 0 ? 'primer mensaje' : `toque ${index}`})\n${message}`)).join('\n')}`,
+    )
+  }
+  if (input.reply) {
+    parts.push(
+      `Esta es la RESPUESTA a un negocio que nos contestó con interés o con una pregunta (su mensaje está al final de la ficha, en «Lo que nos respondió»). Sigue la guía de la respuesta, no la del primer mensaje: no repitas la presentación ni pongas la salida amable.`,
+      input.reply.priceDefined
+        ? 'La propuesta que va con el mensaje trae la inversión: menciónala sin escribir cifras.'
+        : 'La propuesta que va con el mensaje NO trae precio todavía: di que la inversión se define con él en la consulta inicial gratis.',
+      `Lo que ya le escribimos, en orden:\n${input.reply.previousMessages.map((message) => tagged('mensaje', message)).join('\n')}`,
     )
   }
   if (input.previous && input.feedback.length > 0) {

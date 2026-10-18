@@ -54,6 +54,8 @@ export interface OutgoingEmail {
   /** Toques de seguimiento: Message-ID del último correo del hilo y de todos los anteriores. */
   inReplyTo?: string
   references?: string[]
+  /** Respuesta con propuesta: el PDF. */
+  attachments?: Array<{ filename: string; content: Buffer; contentType: string }>
 }
 
 /** Envía y devuelve el Message-ID, que sirve para enlazar la respuesta en la fase 4. */
@@ -69,6 +71,7 @@ export async function sendEmail(email: OutgoingEmail): Promise<string> {
       text: email.text,
       html: email.html,
       ...(email.inReplyTo ? { inReplyTo: email.inReplyTo, references: email.references ?? [email.inReplyTo] } : {}),
+      ...(email.attachments ? { attachments: email.attachments } : {}),
       // Permite darse de baja con un clic desde Gmail y Outlook; también mejora la entrega.
       headers: { 'List-Unsubscribe': `<mailto:${settings.smtpUser}?subject=No%20me%20escriban%20m%C3%A1s>` },
     })

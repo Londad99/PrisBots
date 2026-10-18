@@ -1,5 +1,5 @@
 import { crm } from '../crm/crmClient.js'
-import { getDraft } from '../db/drafts.js'
+import { getDraft, unsentDraftsFor, updateDraft } from '../db/drafts.js'
 import { addExclusion, updateInboxMessage, type InboxMessage, type ReplyClass } from '../db/inbox.js'
 import { getLeadState, logLeadEvent, saveLeadState, type LeadStage } from '../db/leadState.js'
 import { colombiaDatePlusDays } from '../execution/markSent.js'
@@ -27,8 +27,9 @@ export function outcomeFor(classification: ReplyClass, business: string, summary
   switch (classification) {
     case 'INTERESADO':
     case 'PREGUNTA':
+      // PrisBots redacta la respuesta con la propuesta; el seguimiento del CRM queda por si hay que llamarlo.
       return {
-        stage: 'RESPONDIO', crmStatus: 'RESPONDIO', discardNote: null, exclude: false,
+        stage: 'POR_RESPONDER', crmStatus: 'RESPONDIO', discardNote: null, exclude: false,
         followUp: { title: `Responder a ${business}: ${summary}`, dueDate: today(), priority: 'ALTA' },
       }
     case 'MAS_ADELANTE':
@@ -65,6 +66,10 @@ export async function applyReply(message: InboxMessage, classification: ReplyCla
     if (draft) addExclusion(draft.recipient, message.leadId, 'Pidió no recibir más mensajes')
   }
   if (outcome.stage) {
+    // Ya respondió: el toque que estaba listo o programado no se envía.
+    for (const draft of unsentDraftsFor(message.leadId)) {
+      updateDraft({ ...draft, status: 'DESCARTADO', sendAfter: null, error: 'Respondió antes de enviarlo.' })
+    }
     const state = getLeadState(message.leadId)
     if (state) saveLeadState({ ...state, stage: outcome.stage, updatedAt: new Date().toISOString() })
   }

@@ -7,6 +7,12 @@ import { CHANNEL_META, type OutboxDraft } from './types'
 /** El refresco (toque 2) por WhatsApp o Instagram va con la imagen de la propuesta. */
 const PROPOSAL_TOUCH = 2
 
+function badgeLabel(draft: OutboxDraft): string | null {
+  if (draft.kind === 'RESPUESTA') return 'Respuesta con propuesta'
+  if (draft.touch === 0) return null
+  return draft.touch === 3 ? 'Despedida (toque 3)' : `Seguimiento ${draft.touch}`
+}
+
 /** Un mensaje aprobado por los dos supervisores: tú lo envías y marcas «Ya lo envié». */
 export function DraftCard({ draft, dryRun }: { draft: OutboxDraft; dryRun: boolean }) {
   const markSent = useMarkSent()
@@ -28,9 +34,9 @@ export function DraftCard({ draft, dryRun }: { draft: OutboxDraft; dryRun: boole
           <Badge color={CHANNEL_META[draft.channel].tone} variant="light">
             {CHANNEL_META[draft.channel].label}
           </Badge>
-          {draft.touch > 0 && (
-            <Badge color="blue" variant="filled">
-              {draft.touch === 3 ? 'Despedida (toque 3)' : `Seguimiento ${draft.touch}`}
+          {badgeLabel(draft) && (
+            <Badge color={draft.kind === 'RESPUESTA' ? 'teal' : 'blue'} variant="filled">
+              {badgeLabel(draft)}
             </Badge>
           )}
           {draft.reviews.map((review) => (
@@ -44,6 +50,13 @@ export function DraftCard({ draft, dryRun }: { draft: OutboxDraft; dryRun: boole
         </Group>
       </Group>
 
+      {draft.theirMessage && (
+        <Alert color="gray" variant="light" title="Lo que nos respondió" mb="sm">
+          <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+            {draft.theirMessage}
+          </Text>
+        </Alert>
+      )}
       {draft.subject && (
         <Text size="sm" mb={4}>
           <b>Asunto:</b> {draft.subject}
@@ -58,7 +71,11 @@ export function DraftCard({ draft, dryRun }: { draft: OutboxDraft; dryRun: boole
         </Text>
       )}
 
-      {draft.channel !== 'EMAIL' && draft.touch === PROPOSAL_TOUCH && <ProposalImage draft={draft} />}
+      {draft.kind === 'RESPUESTA' ? (
+        <ProposalImage draft={draft} variant="RESPUESTA" format={draft.channel === 'EMAIL' ? 'pdf' : 'image'} />
+      ) : (
+        draft.channel !== 'EMAIL' && draft.touch === PROPOSAL_TOUCH && <ProposalImage draft={draft} variant="REFRESCO" format="image" />
+      )}
       {draft.channel === 'EMAIL' && (
         <Text size="xs" c="dimmed" mb="sm">
           Para: {draft.recipient}.{' '}

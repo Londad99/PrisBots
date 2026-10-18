@@ -8,6 +8,8 @@ import type { Channel } from './leadState.js'
  * supervisores lo aprueban (queda en «Para enviar»); APLAZADO tras 4 intentos fallidos.
  */
 export type DraftStatus = 'EN_CURSO' | 'APROBADO' | 'PROGRAMADO' | 'APLAZADO' | 'ENVIADO' | 'DESCARTADO'
+/** CONTACTO: primer mensaje o toque · RESPUESTA: contesta a quien mostró interés, con la propuesta y el precio. */
+export type DraftKind = 'CONTACTO' | 'RESPUESTA'
 
 export interface AttemptLog {
   attempt: number
@@ -44,6 +46,9 @@ export interface DraftRecord {
   touch: number
   /** El mensaje anterior del mismo hilo (para responder en el hilo del correo). */
   parentId: number | null
+  kind: DraftKind
+  /** RESPUESTA: el mensaje del negocio que contesta. */
+  inboxId: number | null
 }
 
 interface Row {
@@ -69,6 +74,8 @@ interface Row {
   message_id: string | null
   touch: number
   parent_id: number | null
+  kind: DraftKind
+  inbox_id: number | null
 }
 
 function fromRow(row: Row): DraftRecord {
@@ -95,6 +102,8 @@ function fromRow(row: Row): DraftRecord {
     messageId: row.message_id,
     touch: row.touch,
     parentId: row.parent_id,
+    kind: row.kind,
+    inboxId: row.inbox_id,
   }
 }
 
@@ -103,15 +112,15 @@ export function createDraft(
   business: string,
   channel: DraftRecord['channel'],
   recipient: string,
-  thread: { touch: number; parentId: number | null } = { touch: 0, parentId: null },
+  thread: { touch: number; parentId: number | null; kind?: DraftKind; inboxId?: number | null } = { touch: 0, parentId: null },
 ): DraftRecord {
   const now = new Date().toISOString()
   const result = db()
     .prepare(
-      `INSERT INTO draft (lead_id, business, channel, recipient, status, touch, parent_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 'EN_CURSO', ?, ?, ?, ?)`,
+      `INSERT INTO draft (lead_id, business, channel, recipient, status, touch, parent_id, kind, inbox_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'EN_CURSO', ?, ?, ?, ?, ?, ?)`,
     )
-    .run(leadId, business, channel, recipient, thread.touch, thread.parentId, now, now)
+    .run(leadId, business, channel, recipient, thread.touch, thread.parentId, thread.kind ?? 'CONTACTO', thread.inboxId ?? null, now, now)
   return getDraft(Number(result.lastInsertRowid)) as DraftRecord
 }
 
@@ -149,11 +158,11 @@ export function updateDraft(draft: DraftRecord): void {
     )
 }
 
-/** Correos enviados o programados entre dos instantes (un día de Colombia), para el cupo. */
+/** Correos de prospección enviados o programados entre dos instantes (un día de Colombia), para el cupo. Las respuestas no cuentan. */
 export function emailsUsedBetween(startIso: string, endIso: string): number {
   const row = db()
     .prepare(
-      `SELECT COUNT(*) AS total FROM draft WHERE channel = 'EMAIL' AND (
+      `SELECT COUNT(*) AS total FROM draft WHERE channel = 'EMAIL' AND kind = 'CONTACTO' AND (
          (status = 'ENVIADO' AND sent_at >= ? AND sent_at < ?) OR (status = 'PROGRAMADO' AND send_after >= ? AND send_after < ?))`,
     )
     .get(startIso, endIso, startIso, endIso) as { total: number }
@@ -176,6 +185,14 @@ export function lastEmailSendAt(): Date | null {
 export function sentThread(leadId: number): DraftRecord[] {
   const rows = db()
     .prepare("SELECT * FROM draft WHERE lead_id = ? AND status = 'ENVIADO' ORDER BY touch, sent_at")
+    .all(leadId) as unknown as Row[]
+  return rows.map(fromRow)
+}
+
+/** Borradores sin enviar de un negocio (aprobados o programados): si responde, ya no se envían. */
+export function unsentDraftsFor(leadId: number): DraftRecord[] {
+  const rows = db()
+    .prepare("SELECT * FROM draft WHERE lead_id = ? AND status IN ('APROBADO', 'PROGRAMADO')")
     .all(leadId) as unknown as Row[]
   return rows.map(fromRow)
 }

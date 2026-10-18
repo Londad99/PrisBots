@@ -108,6 +108,14 @@ export function listInbox(limit = 100): InboxMessage[] {
   return rows.map(fromRow)
 }
 
+/** La última respuesta con interés o con una pregunta de un negocio: la que contesta la fase 5b. */
+export function latestInterestedReply(leadId: number): InboxMessage | null {
+  const row = db()
+    .prepare("SELECT * FROM inbox_message WHERE lead_id = ? AND classification IN ('INTERESADO', 'PREGUNTA') ORDER BY received_at DESC, id DESC LIMIT 1")
+    .get(leadId) as Row | undefined
+  return row ? fromRow(row) : null
+}
+
 export function listInboxByStatus(status: InboxStatus): InboxMessage[] {
   const rows = db()
     .prepare('SELECT * FROM inbox_message WHERE status = ? ORDER BY received_at')

@@ -8,7 +8,7 @@ const today = () => '2026-10-19'
 
 test('qué se hace con cada tipo de respuesta', () => {
   const interested = outcomeFor('INTERESADO', 'La Espiga', 'Quiere la consulta', null, today)
-  assert.equal(interested.stage, 'RESPONDIO')
+  assert.equal(interested.stage, 'POR_RESPONDER')
   assert.equal(interested.crmStatus, 'RESPONDIO')
   assert.deepEqual(interested.followUp, { title: 'Responder a La Espiga: Quiere la consulta', dueDate: '2026-10-19', priority: 'ALTA' })
 

@@ -9,6 +9,8 @@ import { getLeadState, logLeadEvent, saveLeadState } from '../db/leadState.js'
  */
 
 const FIRST_FOLLOW_UP_DAYS = 3
+/** Tras enviar la propuesta, si no agenda la consulta, se le escribe a los 2 días. */
+const PROPOSAL_FOLLOW_UP_DAYS = 2
 const CRM_INTERACTION_TYPE: Record<DraftRecord['channel'], string> = { EMAIL: 'EMAIL', WHATSAPP: 'WHATSAPP', INSTAGRAM: 'INSTAGRAM' }
 const CHANNEL_LABEL: Record<DraftRecord['channel'], string> = { EMAIL: 'correo', WHATSAPP: 'WhatsApp', INSTAGRAM: 'Instagram' }
 
@@ -47,7 +49,8 @@ export async function finishSent(draft: DraftRecord, messageId: string | null): 
   const sent: DraftRecord = { ...draft, status: 'ENVIADO', sentAt: new Date().toISOString(), sendAfter: null, messageId, error: null }
   updateDraft(sent)
   const state = getLeadState(draft.leadId)
-  if (state) saveLeadState({ ...state, stage: 'CONTACTADO', updatedAt: new Date().toISOString() })
+  // Tras la respuesta con propuesta la conversación es tuya: no se reanudan los toques.
+  if (state) saveLeadState({ ...state, stage: draft.kind === 'RESPUESTA' ? 'RESPONDIO' : 'CONTACTADO', updatedAt: new Date().toISOString() })
   logLeadEvent(draft.leadId, 'ejecutor', 'ENVIADO', { draftId: draft.id, channel: draft.channel, messageId })
   return registerInCrm(sent)
 }
@@ -63,33 +66,10 @@ export async function retryCrmRegistration(draftId: number): Promise<DraftRecord
 }
 
 async function registerInCrm(draft: DraftRecord): Promise<DraftRecord> {
-  const label = CHANNEL_LABEL[draft.channel]
   try {
-    if (draft.touch > 0) {
-      await crm.post(`/api/leads/${draft.leadId}/interactions`, {
-        type: CRM_INTERACTION_TYPE[draft.channel],
-        subject: `Seguimiento ${draft.touch} por ${label} (PrisBots)`,
-        description: [draft.body, draft.signature].filter(Boolean).join('\n\n').slice(0, 5000),
-      })
-      const registered: DraftRecord = { ...draft, error: null }
-      updateDraft(registered)
-      return registered
-    }
-    await crm.post(`/api/review/${draft.leadId}/claim`)
-    await crm.patch(`/api/leads/${draft.leadId}/status`, { status: 'CONTACTADO' })
-    await crm.post(`/api/leads/${draft.leadId}/interactions`, {
-      type: CRM_INTERACTION_TYPE[draft.channel],
-      subject: draft.subject ?? `Primer mensaje por ${label} (PrisBots)`,
-      description: [draft.body, draft.signature].filter(Boolean).join('\n\n').slice(0, 5000),
-      nextAction: `Seguimiento en ${FIRST_FOLLOW_UP_DAYS} días si no responde`,
-    })
-    await crm.post('/api/follow-ups', {
-      leadId: draft.leadId,
-      title: `Seguimiento 1 por ${label}: ${draft.business}`.slice(0, 160),
-      description: 'PrisBots: revisar si respondió al primer mensaje; si no, preparar el segundo toque.',
-      dueDate: colombiaDatePlusDays(FIRST_FOLLOW_UP_DAYS),
-      priority: 'MEDIA',
-    })
+    if (draft.kind === 'RESPUESTA') await registerProposalReply(draft)
+    else if (draft.touch > 0) await registerTouch(draft)
+    else await registerFirstMessage(draft)
   } catch (error) {
     const pending: DraftRecord = { ...draft, error: `${CRM_PENDING_PREFIX}${error instanceof Error ? error.message : 'error'}` }
     updateDraft(pending)
@@ -98,6 +78,53 @@ async function registerInCrm(draft: DraftRecord): Promise<DraftRecord> {
   const registered: DraftRecord = { ...draft, error: null }
   updateDraft(registered)
   return registered
+}
+
+const messageText = (draft: DraftRecord) => [draft.body, draft.signature].filter(Boolean).join('\n\n').slice(0, 5000)
+
+/** Primer mensaje: el bot toma el negocio, lo pasa a CONTACTADO y deja el seguimiento del día 3. */
+async function registerFirstMessage(draft: DraftRecord): Promise<void> {
+  const label = CHANNEL_LABEL[draft.channel]
+  await crm.post(`/api/review/${draft.leadId}/claim`)
+  await crm.patch(`/api/leads/${draft.leadId}/status`, { status: 'CONTACTADO' })
+  await crm.post(`/api/leads/${draft.leadId}/interactions`, {
+    type: CRM_INTERACTION_TYPE[draft.channel],
+    subject: draft.subject ?? `Primer mensaje por ${label} (PrisBots)`,
+    description: messageText(draft),
+    nextAction: `Seguimiento en ${FIRST_FOLLOW_UP_DAYS} días si no responde`,
+  })
+  await crm.post('/api/follow-ups', {
+    leadId: draft.leadId,
+    title: `Seguimiento 1 por ${label}: ${draft.business}`.slice(0, 160),
+    description: 'PrisBots: revisar si respondió al primer mensaje; si no, preparar el segundo toque.',
+    dueDate: colombiaDatePlusDays(FIRST_FOLLOW_UP_DAYS),
+    priority: 'MEDIA',
+  })
+}
+
+async function registerTouch(draft: DraftRecord): Promise<void> {
+  await crm.post(`/api/leads/${draft.leadId}/interactions`, {
+    type: CRM_INTERACTION_TYPE[draft.channel],
+    subject: `Seguimiento ${draft.touch} por ${CHANNEL_LABEL[draft.channel]} (PrisBots)`,
+    description: messageText(draft),
+  })
+}
+
+/** Respuesta con propuesta: queda la interacción y un seguimiento para confirmar la consulta. */
+async function registerProposalReply(draft: DraftRecord): Promise<void> {
+  await crm.post(`/api/leads/${draft.leadId}/interactions`, {
+    type: CRM_INTERACTION_TYPE[draft.channel],
+    subject: `Respuesta con propuesta por ${CHANNEL_LABEL[draft.channel]} (PrisBots)`,
+    description: messageText(draft),
+    nextAction: 'Agendar la consulta inicial gratis',
+  })
+  await crm.post('/api/follow-ups', {
+    leadId: draft.leadId,
+    title: `Confirmar la consulta con ${draft.business}`.slice(0, 160),
+    description: 'PrisBots: se le envió la propuesta. Si no ha agendado la consulta, escríbele o llámalo.',
+    dueDate: colombiaDatePlusDays(PROPOSAL_FOLLOW_UP_DAYS),
+    priority: 'ALTA',
+  })
 }
 
 /** No contactar este negocio (lo decides tú en la bandeja). Solo cambia PrisBots, no el CRM. */
