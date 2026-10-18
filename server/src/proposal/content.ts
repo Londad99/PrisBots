@@ -23,6 +23,8 @@ export interface ProposalContent {
   fact: { text: string; source: string } | null
   /** null en el refresco: ahí no se habla de precio. */
   price: string | null
+  /** Oferta del paquete, solo junto al precio. */
+  offer: string | null
   cta: string
   contact: string[]
 }
@@ -38,17 +40,22 @@ export interface ProposalInput {
 }
 
 const MAX_OBSERVATIONS = 2
-const MAX_ITEMS = 4
+/** «Qué recibes» solo sale en el PDF, que tiene espacio. */
+const MAX_ITEMS = 6
 const MAX_BENEFITS = 3
 
 const cop = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
+/** «$1.500.000», sin el espacio que pone Intl: igual que se escriben las ofertas en los paquetes. */
+const money = (value: number) => cop.format(value).replace(/\s/gu, '')
 
 export function priceText(servicePackage: ServicePackage): string {
   const { setupPriceCop, monthlyPriceCop } = servicePackage
   if (setupPriceCop === null && monthlyPriceCop === null) return 'La inversión se define contigo en la consulta inicial gratis.'
+  // Sin mensualidad es un pago único; con ella, la implementación se paga al empezar.
+  if (monthlyPriceCop === null && setupPriceCop !== null) return `Pago único: ${money(setupPriceCop)}`
   const parts = [
-    setupPriceCop !== null ? `Implementación: ${cop.format(setupPriceCop)}` : null,
-    monthlyPriceCop !== null ? `Mensualidad: ${cop.format(monthlyPriceCop)}` : null,
+    setupPriceCop !== null ? `Implementación: ${money(setupPriceCop)}` : null,
+    monthlyPriceCop !== null ? `Mensualidad: ${money(monthlyPriceCop)}` : null,
   ]
   return parts.filter(Boolean).join(' · ')
 }
@@ -64,6 +71,7 @@ export function buildProposal(input: ProposalInput): ProposalContent {
     benefits: (servicePackage.benefits.length > 0 ? servicePackage.benefits : [input.strategy.benefit]).slice(0, MAX_BENEFITS),
     fact: input.fact ? { text: input.fact.corto ?? input.fact.dato, source: input.fact.fuente } : null,
     price: input.variant === 'RESPUESTA' ? priceText(servicePackage) : null,
+    offer: input.variant === 'RESPUESTA' ? servicePackage.offer : null,
     cta: 'Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros.',
     contact: [input.website, input.whatsapp ? `WhatsApp ${input.whatsapp}` : null].filter((item): item is string => Boolean(item)),
   }

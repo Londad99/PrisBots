@@ -4,6 +4,8 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
+**Paquetes y precios (2026-10-18):** **Presencia Digital** cuesta **$1.500.000 en pago único**. Incluye la página con botón de WhatsApp, Google Maps con estrategia de reseñas, el primer mes de redes, el plan de marketing y la dirección web y el alojamiento listos para el primer año (los paga el cliente). La oferta: con 3 meses del plan mensual de redes por adelantado, todo queda en $1.550.000; después, el plan cuesta $150.000 al mes. **Ventas en Línea** pasa a llamarse **Tienda en Línea** (mismo id) y suma la carga de hasta 50 productos, las pasarelas colombianas y la factura electrónica opcional; su precio se define en la consulta. La propuesta con precio muestra «Pago único» y la oferta del paquete (campo `ofertaPropuesta`, que nunca llega a los agentes).
+
 **Fase 5b terminada:** cuando un negocio responde **con interés o con una pregunta** (lo clasifica el modelo local en el correo o lo registras tú en el chat), queda **«Por responder»** y «Redactar mensajes» le escribe la respuesta antes que nada:
 - responde lo que preguntó con lo que sabemos (la ficha y el paquete); lo demás lo resuelve un ingeniero en la consulta;
 - presenta la **propuesta con la inversión**: por correo va el **PDF adjunto**, en el mismo hilo de su respuesta; por WhatsApp e Instagram, la **imagen**, que descargas y envías junto al mensaje;

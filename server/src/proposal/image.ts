@@ -96,7 +96,8 @@ export async function renderProposalImage(content: ProposalContent, logo: Stored
           text(content.fact.text, { fontSize: 26, color: COLORS.ink, lineHeight: 1.35 }),
           text(`Fuente: ${content.fact.source}`, { fontSize: 20, color: COLORS.muted, marginTop: 8 }),
         ),
-      content.price && text(content.price, { fontSize: 28, fontWeight: 700, color: COLORS.ink, marginBottom: 20 }),
+      content.price && text(content.price, { fontSize: 28, fontWeight: 700, color: COLORS.ink, marginBottom: content.offer ? 8 : 20 }),
+      content.offer && text(content.offer, { fontSize: 22, color: COLORS.text, lineHeight: 1.35, marginBottom: 20 }),
     ),
     // Pie: la llamada a la acción y el contacto.
     box(

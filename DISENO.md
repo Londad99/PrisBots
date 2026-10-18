@@ -120,7 +120,7 @@ noRecomendadoSi: [ya tiene web moderna y redes activas]
 Que te encuentren y te elijan en internet.
 ```
 
-Paquetes iniciales: **Presencia digital** y **Ventas en línea** (e-commerce, pasarela de pago, panel de administración, dominio y guías de envío). Se pueden añadir más.
+Paquetes de prospección: **Presencia Digital** y **Tienda en Línea** (antes «Ventas en Línea»; el id sigue siendo `ventas-en-linea`). El formato real de la cabecera es `precioImplementacionCOP`, `mensualidadCOP` (null = por definir) y `ofertaPropuesta` (opcional; solo sale en la propuesta con precio). **Gestión a la Medida** y **Asistente de WhatsApp** no se prospectan: se ofrecen en la consulta.
 
 ## 7. Agentes
 
@@ -424,7 +424,26 @@ PrisBots/
 - **Si responde antes de que salga un toque**, el toque se retira.
 - **Tras enviar la propuesta, sigue el humano:** etapa «Respondió», sin más toques, y un seguimiento en el CRM a 2 días para confirmar la consulta.
 
+## 17 octies. Paquetes, modalidades y precios (2026-10-18)
+
+- **Presencia Digital: $1.500.000 en pago único.**
+  - Incluye: la página con botón de WhatsApp, Google Maps con estrategia de reseñas, la revisión o creación de redes, el primer mes de redes (2 publicaciones por semana en todas sus redes, respuesta a comentarios y chats, informe semanal) y un plan de marketing.
+  - **Oferta:** 3 meses del plan mensual de redes por adelantado = $1.550.000 en total.
+- **Plan mensual de redes:** el básico (lo de arriba) cuesta $150.000 al mes. Más redes, videos o publicaciones se cotizan con el área de redes.
+- **El cliente paga siempre su dirección web, su alojamiento y el consumo de las APIs.** Prismond cobra por montarlo y configurarlo, lo deja listo el primer año, entrega un manual para renovarlo y pone topes de uso con avisos.
+- **Tienda en Línea:**
+  - Hasta 50 productos cargados por Prismond.
+  - Pasarelas colombianas (Wompi, ePayco, Mercado Pago, Bold) y guías de envío.
+  - Factura electrónica de la DIAN opcional.
+- **Modalidades de pago:**
+  - **Express:** sobre una plataforma de terceros; incluye 2 meses de soporte y después hay soporte mensual o por consulta.
+  - **Plan mensual:** pago inicial más mensualidad, con 6 meses de permanencia; el código es de Prismond.
+  - **Propio:** el código es del cliente, con cesión de derechos por escrito y garantía.
+  - Si no paga, se suspende el servicio. Los pagos pueden ser por adelantado.
+- **Asistente de WhatsApp:** cobra la instalación según el flujo, con 1 mes de soporte y ajustes gratis; el soporte después es opcional. **Soporte y mantenimiento:** unos $50.000 a $80.000 al mes, con tope de horas.
+- **Gestión a la Medida:** diagnóstico pagado, que se descuenta si sigue con el proyecto. A los clientes que ya tienen un paquete se les puede ofrecer un diagnóstico simple gratis.
+
 ## 18. Decisiones pendientes
 
-1. **Precios** de cada paquete en COP, para la ficha del paquete y para la propuesta.
+1. **Precio de Tienda en Línea:** depende de la modalidad (Express, Plan mensual o Propia) y del alcance; mientras tanto, la propuesta dice que se define en la consulta.
 2. **Segundo dominio** para prospección (solo si se quiere pasar de 50 al día).

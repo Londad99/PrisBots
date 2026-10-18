@@ -13,6 +13,7 @@ const servicePackage: ServicePackage = {
   name: 'Presencia Digital',
   setupPriceCop: null,
   monthlyPriceCop: null,
+  offer: null,
   idealFor: [],
   notRecommendedIf: [],
   body: '',
@@ -45,7 +46,7 @@ test('el refresco no lleva precio y la respuesta sí', () => {
 test('recorta las listas y cita la versión corta del dato', () => {
   const content = buildProposal({ ...input, variant: 'REFRESCO' })
   assert.equal(content.observations.length, 2)
-  assert.equal(content.clientItems.length, 4)
+  assert.equal(content.clientItems.length, 5)
   assert.equal(content.benefits.length, 3)
   assert.deepEqual(content.fact, { text: 'El dato corto con su cifra.', source: 'Google' })
   assert.deepEqual(content.contact, ['prismond.com', 'WhatsApp +57 300 000 0000'])
@@ -61,6 +62,13 @@ test('el precio se formatea en pesos colombianos', () => {
   const text = priceText({ ...servicePackage, setupPriceCop: 1_500_000, monthlyPriceCop: 300_000 })
   assert.match(text, /^Implementación: .*1\.500\.000 · Mensualidad: .*300\.000$/)
   assert.doesNotMatch(priceText({ ...servicePackage, monthlyPriceCop: 300_000 }), /Implementación/)
+  assert.match(priceText({ ...servicePackage, setupPriceCop: 1_500_000 }), /^Pago único: .*1\.500\.000$/)
+})
+
+test('la oferta del paquete solo sale junto al precio', () => {
+  const withOffer = { ...servicePackage, setupPriceCop: 1_500_000, offer: 'Con 3 meses de redes por adelantado: $1.550.000.' }
+  assert.equal(buildProposal({ ...input, servicePackage: withOffer, variant: 'RESPUESTA' }).offer, withOffer.offer)
+  assert.equal(buildProposal({ ...input, servicePackage: withOffer, variant: 'REFRESCO' }).offer, null)
 })
 
 test('iniciales del negocio para el espacio del logo', () => {

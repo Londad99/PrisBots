@@ -38,6 +38,10 @@ export async function renderProposalPdf(content: ProposalContent, logo: StoredLo
   if (content.price) {
     section(doc, 'Inversión')
     doc.font('Inter-600').fontSize(12).fillColor(COLORS.ink).text(content.price, { width: CONTENT_WIDTH })
+    if (content.offer) {
+      doc.moveDown(0.3)
+      doc.font('Inter-400').fontSize(11).fillColor(COLORS.text).text(content.offer, { width: CONTENT_WIDTH })
+    }
   }
   section(doc, 'Próximo paso')
   doc.font('Inter-600').fontSize(12).fillColor(COLORS.ink).text(content.cta, { width: CONTENT_WIDTH })

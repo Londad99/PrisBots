@@ -15,6 +15,8 @@ const headerSchema = z.object({
   nombre: z.string().min(1),
   precioImplementacionCOP: z.number().int().positive().nullable(),
   mensualidadCOP: z.number().int().positive().nullable(),
+  /** Oferta de la propuesta con precio (p. ej. pagar meses por adelantado). Nunca va a los prompts. */
+  ofertaPropuesta: z.string().trim().min(1).nullable().default(null),
   idealPara: z.array(z.string()).min(1),
   noRecomendadoSi: z.array(z.string()).default([]),
 })
@@ -24,6 +26,8 @@ export interface ServicePackage {
   name: string
   setupPriceCop: number | null
   monthlyPriceCop: number | null
+  /** Solo en la propuesta con precio; los agentes no la ven. */
+  offer: string | null
   idealFor: string[]
   notRecommendedIf: string[]
   /** Markdown con lo que incluye y el beneficio en una frase. */
@@ -54,6 +58,7 @@ export function parsePackage(fileName: string, content: string): ServicePackage 
     name: data.nombre,
     setupPriceCop: data.precioImplementacionCOP,
     monthlyPriceCop: data.mensualidadCOP,
+    offer: data.ofertaPropuesta,
     idealFor: data.idealPara,
     notRecommendedIf: data.noRecomendadoSi,
     body: (match[2] ?? '').trim(),
