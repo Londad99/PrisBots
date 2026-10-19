@@ -31,6 +31,13 @@ function toView(settings: Settings): SettingsView {
     imapHost: settings.imapHost,
     imapPort: settings.imapPort,
     warmupStartDate: settings.warmupStartDate,
+    prospectTerms: settings.prospectTerms,
+    prospectZones: settings.prospectZones,
+    prospectCity: settings.prospectCity,
+    prospectRegion: settings.prospectRegion,
+    prospectDailyImports: settings.prospectDailyImports,
+    prospectBacklogTarget: settings.prospectBacklogTarget,
+    prospectSearchesPerRun: settings.prospectSearchesPerRun,
     crmBotPassword: secret(settings.crmBotPassword, false),
     groqKeyA: secret(settings.groqKeyA, true),
     groqKeyB: secret(settings.groqKeyB, true),
@@ -78,6 +85,17 @@ const updateSchema = z.object({
   // El Director solo podrá moverlo entre 20 y 80 (DISENO.md, sección 7); a mano se permite lo mismo.
   responseWeight: z.number().int().min(20, 'Mínimo 20 %').max(80, 'Máximo 80 %').optional(),
   minResponseScore: z.number().int().min(0, 'Mínimo 0').max(100, 'Máximo 100').optional(),
+  prospectTerms: z
+    .array(z.object({ term: z.string().trim().min(2, 'Escribe qué buscar').max(80), category: z.string().trim().min(1, 'Falta la categoría').max(120) }))
+    .min(1, 'Escribe al menos un tipo de negocio')
+    .max(30, 'Máximo 30 tipos de negocio')
+    .optional(),
+  prospectZones: z.array(z.string().trim().min(2, 'Zona demasiado corta').max(80)).max(80, 'Máximo 80 zonas').optional(),
+  prospectCity: z.string().trim().min(2, 'Escribe la ciudad').max(80).optional(),
+  prospectRegion: z.string().trim().max(80).optional(),
+  prospectDailyImports: z.number().int().min(0, 'No puede ser negativo').max(200, 'Máximo 200 al día').optional(),
+  prospectBacklogTarget: z.number().int().min(0, 'No puede ser negativo').max(500, 'Máximo 500').optional(),
+  prospectSearchesPerRun: z.number().int().min(0, 'No puede ser negativo').max(20, 'Máximo 20 por tanda').optional(),
   crmBotPassword: secretUpdate,
   groqKeyA: secretUpdate,
   groqKeyB: secretUpdate,

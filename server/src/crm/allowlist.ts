@@ -24,6 +24,13 @@ const ALLOWED: ReadonlyArray<readonly [HttpMethod, RegExp]> = [
   ['PATCH', route(`/api/leads/${ID}/status`)],
   ['POST', route(`/api/leads/${ID}/discard`)],
   ['POST', route('/api/follow-ups')],
+  // Fase 7a (prospección): buscar en Google Maps e importar, como hace un operador en Prospectar.
+  ['GET', route('/api/categories')],
+  ['GET', route('/api/leads')],
+  ['GET', route('/api/places/usage')],
+  ['GET', route('/api/places/searches')],
+  ['GET', route('/api/places/search')],
+  ['POST', route('/api/places/import')],
 ]
 
 function route(path: string): RegExp {

@@ -1,8 +1,9 @@
 import { Container, Group, Stack, Tabs, Text, Title } from '@mantine/core'
-import { Activity, Bot, Inbox, ListOrdered, MessagesSquare, Send, Settings } from 'lucide-react'
+import { Activity, Bot, Inbox, ListOrdered, MapPinned, MessagesSquare, Send, Settings } from 'lucide-react'
 import { IntakePage } from '@/features/intake/IntakePage'
 import { OutboxPage } from '@/features/outbox/OutboxPage'
 import { PrioritizationPage } from '@/features/prioritization/PrioritizationPage'
+import { ProspectingPage } from '@/features/prospecting/ProspectingPage'
 import { RepliesPage } from '@/features/replies/RepliesPage'
 import { SettingsPage } from '@/features/settings/SettingsForm'
 import { StatusPanel } from '@/features/status/StatusPanel'
@@ -25,6 +26,9 @@ export function App() {
 
         <Tabs defaultValue="intake" keepMounted={false}>
           <Tabs.List mb="lg">
+            <Tabs.Tab value="prospecting" leftSection={<MapPinned size={16} aria-hidden />}>
+              Prospección
+            </Tabs.Tab>
             <Tabs.Tab value="intake" leftSection={<Inbox size={16} aria-hidden />}>
               Negocios
             </Tabs.Tab>
@@ -44,6 +48,9 @@ export function App() {
               Ajustes
             </Tabs.Tab>
           </Tabs.List>
+          <Tabs.Panel value="prospecting">
+            <ProspectingPage />
+          </Tabs.Panel>
           <Tabs.Panel value="intake">
             <IntakePage />
           </Tabs.Panel>

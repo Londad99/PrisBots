@@ -4,6 +4,13 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
+**Fase 7a terminada (bot prospector: buscar e importar):** la pestaña **Prospección** busca negocios en Google Maps con Prospectar del CRM y los importa a nombre del bot, como hacía un operador.
+- **Qué busca:** los tipos de negocio y las zonas de «Qué buscar». Por defecto, cafeterías, panaderías, restaurantes, heladerías y comidas rápidas en Cúcuta y 18 barrios y municipios cercanos. Cada tipo se busca en la ciudad entera y en cada zona, siempre con la ciudad y el departamento («Los Caobos, Cúcuta, Norte de Santander»).
+- **Qué salta:** lo que el equipo buscó en el último mes (según el historial del CRM), lo que ya está en el CRM, lo marcado «no interesa» y los negocios cerrados. Lo agotado vuelve a la cola pasados 30 días.
+- **Cupos:** importa como mucho 30 al día y hace 4 búsquedas por tanda. Las de caché no gastan cuota, y se dejan 50 de la cuota mensual de Places para buscar a mano. No busca si el bot ya tiene 40 negocios sin investigar: no conviene prospectar más de lo que se puede contactar.
+- **Registro:** cada página buscada queda en `prospect_search` (migración 7) con lo importado y lo saltado por motivo.
+- **Siguiente fase (7b):** investigar, filtrar (cadenas, fuera del rubro, dudosos), clasificar con IA y dejar en «Listo para contactar».
+
 **Correo con marca y copiar imagen (2026-10-18):**
 - Los correos llevan una franja violeta arriba y una firma con el ícono de Prismond y enlaces a la web y a WhatsApp; el cuerpo sigue en texto limpio. La prueba llegó a la bandeja principal de Hotmail.
 - En «Para enviar», la imagen de la propuesta tiene **«Copiar imagen»**, para pegarla con Ctrl+V en el chat de Instagram o WhatsApp Web.
@@ -73,6 +80,9 @@ Fase 0: pantalla de **Ajustes** (CRM, keys de Groq, Ollama y modo simulación), 
 | 5a · Propuesta: imagen, PDF, logos y refresco del día 7 | ✅ |
 | 5b · Respuesta con propuesta y precio (PDF o imagen) | ✅ |
 | 6 · APIs de Meta (Instagram y WhatsApp) | Aplazada |
+| 7a · Bot prospector: buscar e importar | ✅ |
+| 7b · Bot prospector: investigar, filtrar y clasificar | — |
+| 7c · Bot prospector: panel y aprendizaje | — |
 
 ## Puesta en marcha
 
@@ -177,7 +187,8 @@ PrisBots/
     replies/             lector IMAP, rebotes, respuestas automáticas, clasificador local y acciones en el CRM
     sequence/            secuencia de toques (días 3, 7 y 14) y cierre sin respuesta
     proposal/            propuesta: contenido, imagen (Satori + resvg), PDF (PDFKit) y logos de los negocios
-    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run · GET /api/outbox · POST /api/outbox/compose · POST /api/outbox/{id}/sent · POST /api/outbox/{id}/send · POST /api/outbox/{id}/cancel · POST /api/outbox/{id}/crm-retry · POST /api/outbox/{id}/discard · POST /api/mail/test · GET /api/replies · POST /api/replies/check · POST /api/replies/manual · POST /api/replies/{id}/classify · GET /api/proposal/drafts/{id}/image · GET /api/proposal/drafts/{id}/pdf · GET y POST /api/proposal/logos/{leadId} · POST /api/proposal/logos/{leadId}/auto · POST /api/proposal/logos/{leadId}/remove
+    prospecting/         bot prospector: planificador (qué buscar hoy), cupos y búsqueda e importación en Prospectar del CRM
+    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run · GET /api/outbox · POST /api/outbox/compose · POST /api/outbox/{id}/sent · POST /api/outbox/{id}/send · POST /api/outbox/{id}/cancel · POST /api/outbox/{id}/crm-retry · POST /api/outbox/{id}/discard · POST /api/mail/test · GET /api/replies · POST /api/replies/check · POST /api/replies/manual · POST /api/replies/{id}/classify · GET /api/proposal/drafts/{id}/image · GET /api/proposal/drafts/{id}/pdf · GET y POST /api/proposal/logos/{leadId} · POST /api/proposal/logos/{leadId}/auto · POST /api/proposal/logos/{leadId}/remove · GET /api/prospecting · POST /api/prospecting/run
     localOnly.ts         solo acepta peticiones de la propia interfaz local
     index.ts             servidor Hono, solo en 127.0.0.1
   web/src/

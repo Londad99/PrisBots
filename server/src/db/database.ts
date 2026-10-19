@@ -122,6 +122,21 @@ const MIGRATIONS: string[] = [
   // Fase 5b: respuesta con propuesta a quien mostró interés, y la respuesta suya que contesta.
   `ALTER TABLE draft ADD COLUMN kind TEXT NOT NULL DEFAULT 'CONTACTO';
    ALTER TABLE draft ADD COLUMN inbox_id INTEGER;`,
+
+  // Fase 7a: cada página de Google Maps que buscó el bot prospector y qué importó.
+  `CREATE TABLE prospect_search (
+     id          INTEGER PRIMARY KEY AUTOINCREMENT,
+     term        TEXT    NOT NULL,
+     area        TEXT    NOT NULL,
+     page        INTEGER NOT NULL,
+     from_cache  INTEGER NOT NULL,
+     results     INTEGER NOT NULL,
+     imported    INTEGER NOT NULL,
+     skipped     TEXT    NOT NULL,
+     error       TEXT,
+     created_at  TEXT    NOT NULL
+   );
+   CREATE INDEX idx_prospect_search_created ON prospect_search (created_at);`,
 ]
 
 let database: DatabaseSync | null = null

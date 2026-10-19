@@ -41,7 +41,33 @@ export interface Settings {
   imapPort: number
   /** Día (YYYY-MM-DD, Colombia) del primer correo real: desde ahí cuentan las semanas de calentamiento. */
   warmupStartDate: string | null
+  /** Prospección (fase 7): qué se busca en Google Maps y con qué categoría del CRM se importa. */
+  prospectTerms: ProspectTerm[]
+  /** Barrios o municipios cercanos; además se busca siempre en la ciudad entera. */
+  prospectZones: string[]
+  prospectCity: string
+  prospectRegion: string
+  /** Negocios nuevos que el bot importa al día, como mucho. */
+  prospectDailyImports: number
+  /** Si el bot ya tiene esta cantidad de negocios sin investigar, no busca más. */
+  prospectBacklogTarget: number
+  /** Búsquedas de Google Places por tanda (cada una cuesta cuota; las de caché no). */
+  prospectSearchesPerRun: number
 }
+
+export interface ProspectTerm {
+  /** Lo que se escribe en Google Maps: «panaderías». */
+  term: string
+  /** Nombre de la categoría del CRM con la que se importa: «Restaurante». */
+  category: string
+}
+
+/** Barrios y municipios del área de Cúcuta para empezar; se editan en Ajustes. */
+const DEFAULT_ZONES = [
+  'Centro', 'Los Caobos', 'La Riviera', 'Quinta Oriental', 'Prados del Este', 'La Ceiba', 'Colsag', 'Guaimaral',
+  'San Luis', 'Atalaya', 'Motilones', 'Zulima', 'El Contento', 'Lleras', 'Sevilla', 'Bellavista', 'Villa del Rosario',
+  'Los Patios',
+]
 
 const DEFAULTS: Settings = {
   crmApiUrl: '',
@@ -65,6 +91,13 @@ const DEFAULTS: Settings = {
   imapHost: 'imap.hostinger.com',
   imapPort: 993,
   warmupStartDate: null,
+  prospectTerms: ['cafeterías', 'panaderías', 'restaurantes', 'heladerías', 'comidas rápidas'].map((term) => ({ term, category: 'Restaurante' })),
+  prospectZones: DEFAULT_ZONES,
+  prospectCity: 'Cúcuta',
+  prospectRegion: 'Norte de Santander',
+  prospectDailyImports: 30,
+  prospectBacklogTarget: 40,
+  prospectSearchesPerRun: 4,
 }
 
 const storedSchema = z.object({
@@ -89,6 +122,13 @@ const storedSchema = z.object({
   imapHost: z.string(),
   imapPort: z.number().int(),
   warmupStartDate: z.string().nullable(),
+  prospectTerms: z.array(z.object({ term: z.string(), category: z.string() })),
+  prospectZones: z.array(z.string()),
+  prospectCity: z.string(),
+  prospectRegion: z.string(),
+  prospectDailyImports: z.number().int().min(0),
+  prospectBacklogTarget: z.number().int().min(0),
+  prospectSearchesPerRun: z.number().int().min(0),
 }).partial()
 
 export const DATA_DIR = fileURLToPath(new URL('../../../data/', import.meta.url))

@@ -24,12 +24,25 @@ export interface SettingsView {
   imapHost: string
   imapPort: number
   warmupStartDate: string | null
+  prospectTerms: ProspectTerm[]
+  prospectZones: string[]
+  prospectCity: string
+  prospectRegion: string
+  prospectDailyImports: number
+  prospectBacklogTarget: number
+  prospectSearchesPerRun: number
   crmBotPassword: SecretView
   groqKeyA: SecretView
   groqKeyB: SecretView
   groqKeyC: SecretView
   braveApiKey: SecretView
   smtpPassword: SecretView
+}
+
+/** Qué se busca en Google Maps y con qué categoría del CRM se importa. */
+export interface ProspectTerm {
+  term: string
+  category: string
 }
 
 /** Secreto: texto = reemplazar, null = quitar, ausente = no tocar. */
@@ -48,6 +61,13 @@ export interface SettingsUpdate {
   senderName?: string
   imapHost?: string
   imapPort?: number
+  prospectTerms?: ProspectTerm[]
+  prospectZones?: string[]
+  prospectCity?: string
+  prospectRegion?: string
+  prospectDailyImports?: number
+  prospectBacklogTarget?: number
+  prospectSearchesPerRun?: number
   crmBotPassword?: string | null
   groqKeyA?: string | null
   groqKeyB?: string | null

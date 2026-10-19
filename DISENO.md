@@ -358,6 +358,9 @@ PrisBots/
 | **4b** | Secuencia de toques (días 3, 7 y 14) en el mismo hilo | Sí |
 | **5a** | Propuesta en imagen y PDF, logos de los negocios y refresco del día 7 con propuesta | Sí |
 | **5b** ✅ | Respuesta a quien muestra interés, con la propuesta y el precio (PDF por correo, imagen por chat) | Sí |
+| **7a** ✅ | Bot prospector: planificador y buscador. Busca en Google Maps (Prospectar del CRM) e importa a nombre del bot | No |
+| **7b** | Bot prospector: investigador, filtro (cadenas, fuera del rubro, dudosos), analista, supervisor y registro hasta «Listo para contactar» | No |
+| **7c** | Bot prospector: panel de métricas y aprendizaje por categoría y zona | No |
 | **6** (aplazada) | Instagram Messaging API para leer respuestas y contestar (con tu aprobación); WhatsApp Business API solo con contactos que aceptaron. Con guía paso a paso | Sí |
 
 ## 17. Decisiones tomadas (2026-10-16)
@@ -451,6 +454,16 @@ Se revisó la documentación de Meta (API de Instagram con inicio de sesión con
 - **WhatsApp** solo entrega los mensajes por webhook, que exige una dirección pública.
 
 **Decisión:** no vale la pena para ahorrar solo el clic de «Registrar respuesta» a cambio de una app de Meta y un token que vence cada 60 días. El canal asistido se queda como está, con el texto y la imagen listos para copiar y pegar (botón «Copiar imagen»). Se retoma si registrar respuestas a mano se vuelve pesado.
+
+## 17 decies. Bot prospector, fase 7a (2026-10-20)
+
+- **Reemplaza a los operadores.** Los negocios del bot llegan a «Listo para contactar» sin revisión humana. Los dudosos van a una lista «Dudosos» en PrisBots (fase 7b): ni se descartan ni se contactan.
+- **Cadena dirigida por código**, no un súper agente. La 7a no usa IA: el planificador y el buscador son reglas.
+- **Las búsquedas siempre llevan la ciudad.** «cafeterías | Los Caobos» trajo 4 negocios porque Google no sabía de qué Los Caobos se hablaba.
+- **Se respeta el historial del equipo** (`/api/places/searches`) con la misma normalización de la caché del CRM: lo buscado en los últimos 30 días se salta.
+- **No se prospecta más de lo que se puede contactar.** Hay tope diario de importación (30), una reserva máxima de negocios sin investigar (40) y búsquedas por tanda (4), y se dejan 50 búsquedas de Places del mes para el uso manual.
+- **Categoría del CRM por tipo de negocio,** escrita al lado del término («cafeterías | Restaurante»). El CRM no tiene «Cafetería»: lo de comida va a «Restaurante».
+- **«Qué buscar» vive en la pestaña Prospección,** no en Ajustes: se configura donde se usa. Se guarda igual en `data/settings.json`.
 
 ## 18. Decisiones pendientes
 
