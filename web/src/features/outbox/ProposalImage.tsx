@@ -1,8 +1,35 @@
 import { Alert, Button, FileButton, Group, Image, Stack, Text } from '@mantine/core'
-import { CircleAlert, Download, FileText, Globe, ImageUp, Trash2 } from 'lucide-react'
+import { Check, CircleAlert, Copy, Download, FileText, Globe, ImageUp, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { proposalFileUrl, useFindLogo, useRemoveLogo, useUploadLogo, type ProposalVariant } from './proposalApi'
 import type { OutboxDraft } from './types'
+
+const COPIED_MS = 2_000
+
+/** Copia la imagen al portapapeles: se pega con Ctrl+V en el chat de Instagram o WhatsApp Web. */
+function CopyImageButton({ url, onError }: { url: string; onError: (message: string | null) => void }) {
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    onError(null)
+    try {
+      // La promesa va dentro del ClipboardItem: así el navegador no pierde el permiso del clic mientras descarga.
+      const png = fetch(url).then((response) => {
+        if (!response.ok) throw new Error('imagen')
+        return response.blob()
+      })
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
+      setCopied(true)
+      setTimeout(() => setCopied(false), COPIED_MS)
+    } catch {
+      onError('No se pudo copiar la imagen: descárgala y adjúntala.')
+    }
+  }
+  return (
+    <Button variant="default" leftSection={copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />} onClick={() => void copy()}>
+      {copied ? 'Imagen copiada' : 'Copiar imagen'}
+    </Button>
+  )
+}
 
 const TITLES: Record<ProposalVariant, Record<'image' | 'pdf', string>> = {
   REFRESCO: { image: 'Imagen de la propuesta (envíala junto al mensaje)', pdf: 'Propuesta' },
@@ -55,9 +82,12 @@ export function ProposalImage({ draft, variant, format }: { draft: OutboxDraft; 
       )}
       <Group gap="xs" wrap="wrap">
         {format === 'image' ? (
-          <Button component="a" href={url} download variant="default" leftSection={<Download size={16} aria-hidden />}>
-            Descargar imagen
-          </Button>
+          <>
+            <CopyImageButton url={url} onError={setReadError} />
+            <Button component="a" href={url} download variant="default" leftSection={<Download size={16} aria-hidden />}>
+              Descargar imagen
+            </Button>
+          </>
         ) : (
           <Button component="a" href={url} target="_blank" rel="noopener noreferrer" variant="default" leftSection={<FileText size={16} aria-hidden />}>
             Ver PDF

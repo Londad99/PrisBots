@@ -296,7 +296,7 @@ Para los negocios sin correo. Los bots hacen todo el trabajo y **tú solo envía
 ## 12. Correos
 
 - Plantillas con **React Email**: HTML compatible con Gmail y Outlook, con la versión en texto plano generada automáticamente.
-- **Primer correo:** diseño ligero (texto limpio, logo pequeño y firma corporativa).
+- **Todos los correos:** diseño ligero. El cuerpo va en texto limpio; arriba, una franja de color de 4 px; abajo, la firma con el ícono de Prismond (40 px, alojado en `https://www.prismond.com/icon-512.png`) y enlaces a la web y a WhatsApp. Nada de imágenes grandes ni botones: el correo debe parecer escrito por una persona para no caer en Promociones.
 - **Refresco (toque del día 7):** propuesta a su medida escrita en el cuerpo, sin precio y sin adjuntos.
 - **Respuesta con propuesta**, cuando responden con interés o una pregunta: en el mismo hilo de su correo, con el PDF con precio adjunto (fase 5b).
 - Sin adjuntos en el primer correo. Siempre con el enlace de baja.
@@ -358,7 +358,7 @@ PrisBots/
 | **4b** | Secuencia de toques (días 3, 7 y 14) en el mismo hilo | Sí |
 | **5a** | Propuesta en imagen y PDF, logos de los negocios y refresco del día 7 con propuesta | Sí |
 | **5b** ✅ | Respuesta a quien muestra interés, con la propuesta y el precio (PDF por correo, imagen por chat) | Sí |
-| **6** | Instagram Messaging API para leer respuestas y contestar (con tu aprobación); WhatsApp Business API solo con contactos que aceptaron. Con guía paso a paso | Sí |
+| **6** (aplazada) | Instagram Messaging API para leer respuestas y contestar (con tu aprobación); WhatsApp Business API solo con contactos que aceptaron. Con guía paso a paso | Sí |
 
 ## 17. Decisiones tomadas (2026-10-16)
 
@@ -442,6 +442,15 @@ PrisBots/
   - Si no paga, se suspende el servicio. Los pagos pueden ser por adelantado.
 - **Asistente de WhatsApp:** cobra la instalación según el flujo, con 1 mes de soporte y ajustes gratis; el soporte después es opcional. **Soporte y mantenimiento:** unos $50.000 a $80.000 al mes, con tope de horas.
 - **Gestión a la Medida:** diagnóstico pagado, que se descuenta si sigue con el proyecto. A los clientes que ya tienen un paquete se les puede ofrecer un diagnóstico simple gratis.
+
+## 17 nonies. Fase 6 aplazada (2026-10-18)
+
+Se revisó la documentación de Meta (API de Instagram con inicio de sesión con Instagram, v26):
+- **Leer** las respuestas de Instagram sí se puede por consulta (`GET /me/conversations` y los últimos 20 mensajes de cada una), sin webhook. Para la cuenta propia basta el acceso estándar, sin revisión de la app.
+- **Enviar imágenes** por la API exige que la imagen esté publicada en internet, o una página de Facebook vinculada con la subida de archivos adjuntos. PrisBots es local, así que el envío seguiría siendo manual.
+- **WhatsApp** solo entrega los mensajes por webhook, que exige una dirección pública.
+
+**Decisión:** no vale la pena para ahorrar solo el clic de «Registrar respuesta» a cambio de una app de Meta y un token que vence cada 60 días. El canal asistido se queda como está, con el texto y la imagen listos para copiar y pegar (botón «Copiar imagen»). Se retoma si registrar respuestas a mano se vuelve pesado.
 
 ## 18. Decisiones pendientes
 

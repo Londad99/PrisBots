@@ -4,6 +4,11 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
+**Correo con marca y copiar imagen (2026-10-18):**
+- Los correos llevan una franja violeta arriba y una firma con el ícono de Prismond y enlaces a la web y a WhatsApp; el cuerpo sigue en texto limpio. La prueba llegó a la bandeja principal de Hotmail.
+- En «Para enviar», la imagen de la propuesta tiene **«Copiar imagen»**, para pegarla con Ctrl+V en el chat de Instagram o WhatsApp Web.
+- **La fase 6 (APIs de Meta) queda aplazada:** el canal asistido ya deja el texto y la imagen listos para copiar y pegar.
+
 **Paquetes y precios (2026-10-18):** **Presencia Digital** cuesta **$1.500.000 en pago único**. Incluye la página con botón de WhatsApp, Google Maps con estrategia de reseñas, el primer mes de redes, el plan de marketing y la dirección web y el alojamiento listos para el primer año (los paga el cliente). La oferta: con 3 meses del plan mensual de redes por adelantado, todo queda en $1.550.000; después, el plan cuesta $150.000 al mes. **Ventas en Línea** pasa a llamarse **Tienda en Línea** (mismo id) y suma la carga de hasta 50 productos, las pasarelas colombianas y la factura electrónica opcional; su precio se define en la consulta. La propuesta con precio muestra «Pago único» y la oferta del paquete (campo `ofertaPropuesta`, que nunca llega a los agentes).
 
 **Fase 5b terminada:** cuando un negocio responde **con interés o con una pregunta** (lo clasifica el modelo local en el correo o lo registras tú en el chat), queda **«Por responder»** y «Redactar mensajes» le escribe la respuesta antes que nada:
@@ -36,7 +41,7 @@ La secuencia se detiene en cuanto responde, pide la baja o el correo rebota. Una
   - *pidió la baja*: además entra en la **lista de exclusión** y nunca se le vuelve a escribir.
 Lo que el modelo no pueda clasificar queda en «Para revisar». Las respuestas de WhatsApp e Instagram las registras tú con **«Registrar respuesta»** en «Para enviar». El receptor excluye siempre a quien está en la lista de exclusión.
 
-**Fase 3:** envío real de correos por el SMTP de Hostinger. En «Para enviar», **«Programar envío»** pone el correo en cola y sale solo en el próximo hueco válido: **lunes a viernes de 8:00 a 17:00 (Colombia)**, con **4–15 minutos al azar** entre correos y sin pasar el **cupo del día**, que sigue el calendario de calentamiento desde el primer correo real. Se puede cancelar mientras está programado. El correo es HTML ligero con versión de texto, sin imágenes ni píxeles de seguimiento, con la cabecera `List-Unsubscribe`. Al salir, el bot lo registra en el CRM como en el canal asistido; si el CRM falla, el mensaje queda enviado y pendiente de registro (con «Reintentar»), nunca vuelve a la bandeja. **Estado** comprueba el buzón (sin enviar nada) y el SPF, DKIM y DMARC del dominio, y **Ajustes** permite enviarte un correo de prueba. En **modo simulación** no sale ningún correo.
+**Fase 3:** envío real de correos por el SMTP de Hostinger. En «Para enviar», **«Programar envío»** pone el correo en cola y sale solo en el próximo hueco válido: **lunes a viernes de 8:00 a 17:00 (Colombia)**, con **4–15 minutos al azar** entre correos y sin pasar el **cupo del día**, que sigue el calendario de calentamiento desde el primer correo real. Se puede cancelar mientras está programado. El correo es HTML ligero con versión de texto: el cuerpo en texto limpio, una franja de color y una firma con el ícono de Prismond (alojado en prismond.com, no adjunto) y enlaces a la web y a WhatsApp. Sin píxeles de seguimiento y con la cabecera `List-Unsubscribe`. Al salir, el bot lo registra en el CRM como en el canal asistido; si el CRM falla, el mensaje queda enviado y pendiente de registro (con «Reintentar»), nunca vuelve a la bandeja. **Estado** comprueba el buzón (sin enviar nada) y el SPF, DKIM y DMARC del dominio, y **Ajustes** permite enviarte un correo de prueba. En **modo simulación** no sale ningún correo.
 
 **Fase 2b:** la pestaña **Para enviar** redacta un mensaje para cada negocio seleccionado hoy y solo muestra los que aprueban los dos supervisores. Cada mensaje pasa por:
 - **estratega** (paquete, ángulo, observaciones y dato de mercado) y **redactor** (correo o chat), ambos `openai/gpt-oss-120b` con la key A;
@@ -67,7 +72,7 @@ Fase 0: pantalla de **Ajustes** (CRM, keys de Groq, Ollama y modo simulación), 
 | 4b · Secuencia de toques (días 3, 7 y 14) en el mismo hilo | ✅ |
 | 5a · Propuesta: imagen, PDF, logos y refresco del día 7 | ✅ |
 | 5b · Respuesta con propuesta y precio (PDF o imagen) | ✅ |
-| 6 · WhatsApp | — |
+| 6 · APIs de Meta (Instagram y WhatsApp) | Aplazada |
 
 ## Puesta en marcha
 

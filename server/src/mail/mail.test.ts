@@ -3,14 +3,19 @@ import { test } from 'node:test'
 import { open, useDatabase } from '../db/database.js'
 import { createDraft, dueEmails, emailsUsedBetween, lastEmailSendAt, updateDraft } from '../db/drafts.js'
 import { evaluateDkim, evaluateDmarc, evaluateSpf } from './dnsChecks.js'
-import { buildEmail } from './emailContent.js'
+import { BRAND_ICON_URL, buildEmail } from './emailContent.js'
 
 test('el correo HTML escapa el texto, separa párrafos y lleva la firma aparte', () => {
-  const { text, html } = buildEmail('Hola, equipo de <La Espiga> & Co.\nTe ofrecemos una consulta.', 'Equipo Prismond\nwww.prismond.com')
-  assert.equal(text, 'Hola, equipo de <La Espiga> & Co.\nTe ofrecemos una consulta.\n\n--\nEquipo Prismond\nwww.prismond.com')
+  const signature = 'Equipo Prismond\nwww.prismond.com\nWhatsApp: +57 316 692 8106'
+  const { text, html } = buildEmail('Hola, equipo de <La Espiga> & Co.\nTe ofrecemos una consulta.', signature)
+  assert.equal(text, `Hola, equipo de <La Espiga> & Co.\nTe ofrecemos una consulta.\n\n--\n${signature}`)
   assert.ok(html.includes('&lt;La Espiga&gt; &amp; Co.'))
-  assert.equal((html.match(/<p /g) ?? []).length, 4)
-  assert.ok(!html.includes('<img'), 'sin imágenes ni píxeles de seguimiento')
+  assert.equal((html.match(/<p /g) ?? []).length, 2)
+  // La única imagen es el ícono de Prismond alojado en la web: sin píxeles de seguimiento.
+  assert.equal(html.match(/<img /g)?.length, 1)
+  assert.ok(html.includes(`src="${BRAND_ICON_URL}"`))
+  assert.ok(html.includes('href="https://www.prismond.com"'))
+  assert.ok(html.includes('href="https://wa.me/573166928106"'))
 })
 
 test('evalúa SPF, DKIM y DMARC del dominio', () => {
