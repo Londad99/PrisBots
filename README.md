@@ -4,6 +4,14 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
+**Google Maps por niveles (2026-10-20):** el mensaje cambia según la nota y las reseñas de Google Maps.
+- **Le va bien** (4★ o más y 100 reseñas o más): ver abajo.
+- **Bien encaminado** (4★ o más y entre 20 y 99 reseñas): se le reconoce la buena nota y se le ofrece crecer en reseñas; esos clientes contentos vuelven y traen a otros a la página de ventas que le hacemos.
+- **Nota baja** (menos de 4★): no se menciona la calificación; el QA lo controla.
+- **Le falta** (menos de 20 reseñas): visibilidad en Maps, como antes.
+
+Se retiraron 7 mensajes de negocios bien encaminados para redactarlos de nuevo.
+
 **A quien ya le va bien en Google Maps no se le vende Google Maps (2026-10-20):** con 4 estrellas o más y 100 reseñas o más (lo que escribe la importación de Google Maps en las notas), la ficha lo dice.
 - **Estratega:** el ángulo pasa a ser convertir esas visitas en pedidos o reservas con una web propia o una tienda.
 - **Datos de mercado:** no se cita el del perfil de Google Maps.

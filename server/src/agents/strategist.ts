@@ -35,7 +35,10 @@ Con la ficha de un negocio, decides el enfoque del primer mensaje:
 - beneficio: qué ganaría ESTE negocio con el paquete, en una frase y sin cifras;
 - dato: el id de un dato de mercado que encaje con el paquete, o null si ninguno encaja;
 - porque: por qué este enfoque.
-Si la ficha dice que ya le va bien en Google Maps, el ángulo NO es que lo encuentren ni su perfil de Maps: ya lo encuentran. Es convertir esas visitas en pedidos o reservas con una web propia (o una tienda), donde vean la carta y pidan.
+Según la línea «Google Maps» de la ficha:
+- si ya le va bien, el ángulo NO es que lo encuentren ni su perfil de Maps: ya lo encuentran. Es convertir esas visitas en pedidos o reservas con una web propia (o una tienda), donde vean la carta y pidan;
+- si va bien encaminado, reconoce su buena nota y el ángulo es crecer: más reseñas (el paquete incluye una estrategia para conseguirlas) hacen que esos clientes contentos vuelvan y traigan a otros, y todos llegan a la página de ventas que le haremos;
+- si tiene nota baja, no la menciones.
 ${UNTRUSTED_DATA_RULE}
 Responde solo JSON: {"paquete": "id", "angulo": "...", "observaciones": ["..."], "beneficio": "...", "dato": "id" | null, "porque": "..."}`
 

@@ -1,4 +1,4 @@
-import type { Dossier, DossierResearch } from '../intake/dossier.js'
+import type { Dossier, DossierResearch, GoogleMapsLevel } from '../intake/dossier.js'
 import { colombianMobile } from '../prioritization/rules.js'
 import { ORDER_CHANNEL_LABEL, yesNo } from './labels.js'
 
@@ -48,13 +48,19 @@ function presenceSection(dossier: Dossier): string {
   ])
 }
 
+/** La nota de Google Maps y qué hacer con ella: la decide el código, no el modelo. */
+const MAPS_GUIDANCE: Record<GoogleMapsLevel, string> = {
+  FUERTE: 'Ya le va bien en Google Maps: no le ofrezcas visibilidad ni su perfil de Maps; lo que le falta es convertir esas visitas en pedidos o reservas con su propia página.',
+  EN_CAMINO: 'Va bien encaminado en Google Maps (buena nota, pocas reseñas): reconócelo y ofrécele crecer en reseñas; esos clientes contentos vuelven y traen a otros a la página de ventas que le haremos.',
+  BAJO: 'Pocas reseñas en Google Maps: hay margen para que lo encuentren más.',
+  NOTA_BAJA: 'No menciones su calificación ni sus reseñas: abrir con una nota baja no ayuda.',
+}
+
 function googleMapsLine(dossier: Dossier): string | null {
-  const { rating, reviews, strong } = dossier.googleMaps
-  if (rating === null) return null
+  const { rating, reviews, level } = dossier.googleMaps
+  if (rating === null || level === null) return null
   const stats = `${rating} estrellas${reviews !== null ? `, ${reviews} reseñas` : ''}`
-  return strong
-    ? `${stats}. Ya le va bien en Google Maps: no le ofrezcas visibilidad ni su perfil de Maps; lo que le falta es convertir esas visitas en pedidos o reservas.`
-    : stats
+  return `${stats}. ${MAPS_GUIDANCE[level]}`
 }
 
 function researchSection(research: DossierResearch): string {

@@ -506,6 +506,14 @@ Se revisó la documentación de Meta (API de Instagram con inicio de sesión con
   - el analista de la prospección no lo pone como problema.
 - **El ángulo es otro:** quien ya los encuentra en Maps no puede ver la carta ni pedir. Eso lo resuelven la web propia o la tienda.
 
+## 17 quindecies. Google Maps por niveles (2026-10-20)
+
+- **FUERTE** (≥ 4★ y ≥ 100 reseñas): no se le vende Maps; se le ofrece convertir las visitas en pedidos con su web.
+- **EN_CAMINO** (≥ 4★ y 20–99 reseñas): «vas bien, crezcamos». El paquete ya trae la estrategia de reseñas: más reseñas, clientes que vuelven y que traen a otros a la página de ventas.
+- **NOTA_BAJA** (< 4★): no se menciona la nota. Abrir una conversación recordando una calificación baja no ayuda.
+- **BAJO** (< 20 reseñas): visibilidad en Maps y web, como antes.
+- **El nivel lo calcula el código** a partir de las notas de la importación, y llega a todos los agentes en la línea «Google Maps» de la ficha.
+
 ## 18. Decisiones pendientes
 
 1. **Precio de Tienda en Línea:** depende de la modalidad (Express, Plan mensual o Propia) y del alcance; mientras tanto, la propuesta dice que se define en la consulta.

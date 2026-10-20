@@ -239,6 +239,7 @@ async function runAttempts(context: AttemptContext): Promise<boolean> {
         touch: touch?.number ?? 0,
         reply: reply !== null,
         strongGoogleMaps: dossier.googleMaps.strong,
+        lowGoogleRating: dossier.googleMaps.level === 'NOTA_BAJA',
       }),
       ...(await checkFacts(draft, markdown, servicePackage, fact)),
     ]

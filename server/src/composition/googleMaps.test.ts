@@ -5,10 +5,11 @@ import { aboutGoogleMaps } from '../agents/strategist.js'
 import { parseGoogleMaps } from '../intake/dossier.js'
 
 test('lee la valoración y las reseñas de Google Maps, y sabe cuándo ya le va bien', () => {
-  assert.deepEqual(parseGoogleMaps('Importado de Google Maps.\nValoración: 4.5 (539 reseñas)'), { rating: 4.5, reviews: 539, strong: true })
-  assert.deepEqual(parseGoogleMaps('Valoración: 4,7 (85 reseñas)'), { rating: 4.7, reviews: 85, strong: false })
-  assert.deepEqual(parseGoogleMaps('Valoración: 3.6 (420 reseñas)'), { rating: 3.6, reviews: 420, strong: false })
-  assert.deepEqual(parseGoogleMaps(null), { rating: null, reviews: null, strong: false })
+  assert.deepEqual(parseGoogleMaps('Importado de Google Maps.\nValoración: 4.5 (539 reseñas)'), { rating: 4.5, reviews: 539, level: 'FUERTE', strong: true })
+  assert.deepEqual(parseGoogleMaps('Valoración: 4,7 (85 reseñas)'), { rating: 4.7, reviews: 85, level: 'EN_CAMINO', strong: false })
+  assert.equal(parseGoogleMaps('Valoración: 4.9 (8 reseñas)').level, 'BAJO')
+  assert.equal(parseGoogleMaps('Valoración: 3.6 (420 reseñas)').level, 'NOTA_BAJA')
+  assert.deepEqual(parseGoogleMaps(null), { rating: null, reviews: null, level: null, strong: false })
 })
 
 // El mensaje real de La Dolce Vita (4,5 estrellas, 539 reseñas): le ofrecía Google Maps.
@@ -27,6 +28,12 @@ test('a quien ya le va bien en Google Maps no se le vende Google Maps', () => {
   assert.equal(pitch(false).length, 0)
   const better = dolceVita.replace('tu negocio bien configurado en Google Maps', 'tu carta en línea para que quien te encuentra pida')
   assert.equal(checkDeliverability({ subject: null, body: better }, 'INSTAGRAM', { ...context, strongGoogleMaps: true }).filter((p) => p.includes('Google Maps')).length, 0)
+})
+
+test('con nota baja no se menciona la calificación', () => {
+  const body = 'Hola, equipo de Café Uno. Vimos que tienes 3,6 estrellas en Google. Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros. Si prefieres que no te escribamos más, avísanos.'
+  const problems = checkDeliverability({ subject: null, body }, 'INSTAGRAM', { businessName: 'Café Uno', contactName: null, lowGoogleRating: true })
+  assert.ok(problems.some((problem) => problem.includes('calificación')))
 })
 
 test('reconoce los datos de mercado que hablan de Google Maps', () => {

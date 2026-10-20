@@ -35,26 +35,40 @@ export interface Dossier {
   research: DossierResearch | null
 }
 
+/**
+ * FUERTE: ya le va bien (no se le vende Maps) · EN_CAMINO: buena nota, pocas reseñas (crecer en
+ * reseñas) · BAJO: le falta presencia · NOTA_BAJA: menos de 4★ (no se menciona la nota) · null: sin datos.
+ */
+export type GoogleMapsLevel = 'FUERTE' | 'EN_CAMINO' | 'BAJO' | 'NOTA_BAJA'
+
 export interface GoogleMapsPresence {
   rating: number | null
   reviews: number | null
+  level: GoogleMapsLevel | null
   /** Ya le va bien en Google Maps: venderle visibilidad ahí no tiene sentido. */
   strong: boolean
 }
 
-/** Desde 4 estrellas y 100 reseñas, su perfil de Google Maps ya funciona. */
+/** Desde 4 estrellas: buena nota. Con 100 reseñas ya le va bien; desde 20, va bien encaminado. */
 export const STRONG_MAPS = { rating: 4, reviews: 100 }
+export const ON_TRACK_MIN_REVIEWS = 20
+
+export function mapsLevel(rating: number | null, reviews: number | null): GoogleMapsLevel | null {
+  if (rating === null) return null
+  if (rating < STRONG_MAPS.rating) return 'NOTA_BAJA'
+  if (reviews !== null && reviews >= STRONG_MAPS.reviews) return 'FUERTE'
+  if (reviews !== null && reviews >= ON_TRACK_MIN_REVIEWS) return 'EN_CAMINO'
+  return 'BAJO'
+}
 
 /** «Valoración: 4.5 (539 reseñas)», como lo escribe la importación de Google Maps del CRM. */
 export function parseGoogleMaps(text: string | null): GoogleMapsPresence {
   const match = text?.match(/Valoraci[oó]n:\s*([\d.,]+)(?:\s*\((\d+)\s*reseñas?\))?/i)
   const rating = match?.[1] ? Number(match[1].replace(',', '.')) : null
   const reviews = match?.[2] ? Number(match[2]) : null
-  return {
-    rating: Number.isFinite(rating) ? rating : null,
-    reviews,
-    strong: rating !== null && reviews !== null && rating >= STRONG_MAPS.rating && reviews >= STRONG_MAPS.reviews,
-  }
+  const validRating = Number.isFinite(rating) ? rating : null
+  const level = mapsLevel(validRating, reviews)
+  return { rating: validRating, reviews, level, strong: level === 'FUERTE' }
 }
 
 export interface DossierResearch {

@@ -46,6 +46,7 @@ const TU_PATTERN = words('tienes|tendrás|tendrías|recibes|puedes|podrás|tu|tu
 const CTA_PATTERN = /consulta[^.\n]{0,30}gratis[^.\n]{0,40}ingenier/i
 /** Venderle Google Maps o «que te encuentren en Google» a quien ya le va bien ahí. */
 const MAPS_PITCH = /(configurad\w*|completo|optimizad\w*|perfil)[^.\n]{0,25}google maps|visible en google|(que te encuentren|aparecer|aparezcas)[^.\n]{0,25}google|m[aá]s posibilidades de que los clientes lo visiten/i
+const RATING_MENTION = /estrellas|calificaci[oó]n|valoraci[oó]n|rese[ñn]as|\b[1-3][.,]\d\b/i
 const BOT_PATTERN = /\b(soy un bot|somos bots|inteligencia artificial|asistente virtual|chatgpt)\b/i
 const OPT_OUT_PATTERN = new RegExp(
   [
@@ -90,6 +91,8 @@ export interface QaContext {
   reply?: boolean
   /** Ya le va bien en Google Maps: no se le vende visibilidad ni su perfil de Maps. */
   strongGoogleMaps?: boolean
+  /** Menos de 4★: no se menciona la nota. */
+  lowGoogleRating?: boolean
 }
 
 export function checkDeliverability(draft: Draft, channel: Exclude<Channel, 'NONE'>, context?: QaContext): string[] {
@@ -132,6 +135,9 @@ export function checkDeliverability(draft: Draft, channel: Exclude<Channel, 'NON
   }
   if (context?.strongGoogleMaps && MAPS_PITCH.test(draft.body)) {
     problems.push('Ya le va bien en Google Maps (buena valoración y muchas reseñas): no le ofrezcas Google Maps ni que lo encuentren. Ofrécele convertir esas visitas en pedidos o reservas con su propia web.')
+  }
+  if (context?.lowGoogleRating && RATING_MENTION.test(draft.body)) {
+    problems.push('No menciones su calificación ni sus reseñas de Google: es baja, y abrir con eso no ayuda.')
   }
   if (BOT_PATTERN.test(draft.body)) problems.push('No se menciona que el mensaje lo escribe un bot o una IA.')
   if ((reply || touch !== FAREWELL_TOUCH) && !CTA_PATTERN.test(draft.body)) {
