@@ -66,7 +66,7 @@ export async function draftResearch(input: AnalystInput): Promise<ResearchDraft>
   }
   return groqChatJson({
     agent: 'analista-prospeccion',
-    keys: ['A', 'C'],
+    keys: ['A', 'C', 'B'],
     model: MODELS.researchAnalyst,
     system: SYSTEM,
     user: parts.join('\n\n'),

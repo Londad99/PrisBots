@@ -2,6 +2,7 @@ import { Alert, Badge, Button, Card, Group, Loader, Stack, Text, Title } from '@
 import { CircleAlert, PenLine } from 'lucide-react'
 import { useState } from 'react'
 import { JobProgress } from '@/components/JobProgress'
+import { draftingStatus, useAutopilot } from '@/features/autopilot/autopilotApi'
 import { ReplyForm } from '@/features/replies/ReplyForm'
 import { DraftCard, PostponedItem } from './DraftCard'
 import { useCancelScheduled, useOutbox, useRetryCrm, useStartComposition } from './outboxApi'
@@ -10,6 +11,8 @@ import { CHANNEL_META, CRM_PENDING_PREFIX, formatColombia, type OutboxDraft } fr
 export function OutboxPage() {
   const { data, error, isPending } = useOutbox()
   const compose = useStartComposition()
+  const autopilot = useAutopilot().data
+  const auto = autopilot?.enabled ?? false
   const [replyFor, setReplyFor] = useState<OutboxDraft | null>(null)
 
   if (isPending) return <Loader size="sm" aria-label="Cargando los mensajes" />
@@ -35,15 +38,23 @@ export function OutboxPage() {
               solo llegan los aprobados: tú los envías.
             </Text>
           </div>
+          {/* Con el piloto encendido no hace falta: redacta solo. Queda para adelantar la vuelta. */}
           <Button
+            variant={auto ? 'default' : 'filled'}
+            size={auto ? 'xs' : 'sm'}
             leftSection={<PenLine size={16} aria-hidden />}
             loading={compose.isPending}
             disabled={data.job.running || data.pendingToCompose === 0}
             onClick={() => compose.mutate()}
           >
-            Redactar mensajes ({data.pendingToCompose})
+            {auto ? 'Redactar ahora' : 'Redactar mensajes'} ({data.pendingToCompose})
           </Button>
         </Group>
+        {autopilot?.enabled && data.pendingToCompose > 0 && !data.job.running && (
+          <Text size="sm" c="dimmed" mb="md">
+            {data.pendingToCompose} por redactar. {draftingStatus(autopilot)}
+          </Text>
+        )}
         {data.dryRun && (
           <Alert color="brand" variant="light" mb="md">
             Modo simulación: los correos programados no salen hasta que lo desactives en Ajustes.
@@ -62,7 +73,9 @@ export function OutboxPage() {
         />
         {data.pendingToCompose === 0 && data.ready.length === 0 && !data.job.running && (
           <Text size="sm" c="dimmed">
-            No hay negocios seleccionados para hoy. Ve a «Priorización» y pulsa «Priorizar».
+            {auto
+              ? 'Todavía no hay mensajes listos. El piloto automático prioriza y redacta solo: aparecerán aquí.'
+              : 'No hay negocios seleccionados para hoy. Ve a «Priorización» y pulsa «Priorizar».'}
           </Text>
         )}
       </Card>

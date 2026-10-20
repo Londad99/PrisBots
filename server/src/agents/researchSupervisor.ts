@@ -32,7 +32,7 @@ Responde solo JSON: {"aprobado": true|false, "problemas": ["…"]}`
 export async function superviseResearch(fichaMarkdown: string, draft: ResearchDraft): Promise<string[]> {
   const result = await groqChatJson({
     agent: 'supervisor-prospeccion',
-    keys: ['B', 'C'],
+    keys: ['B', 'C', 'A'],
     model: MODELS.researchSupervisor,
     system: SYSTEM,
     user: [tagged('ficha', fichaMarkdown), `Investigación:\n${tagged('datos', JSON.stringify(draft, null, 1))}`].join('\n\n'),

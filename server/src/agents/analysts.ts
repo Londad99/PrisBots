@@ -67,7 +67,7 @@ const CHANNEL_LABEL: Record<Channel, string> = {
 export async function analyzeValue(dossierMarkdown: string, packages: ServicePackage[]): Promise<ValueScore> {
   const result = await groqChatJson({
     agent: 'analista-valor',
-    keys: ['A', 'C'],
+    keys: ['A', 'C', 'B'],
     model: MODELS.valueAnalyst,
     system: VALUE_SYSTEM,
     user: `Paquetes de Prismond:\n${packagesForPrompt(packages)}\n\n<ficha>\n${dossierMarkdown}\n</ficha>`,
@@ -82,7 +82,7 @@ export async function analyzeValue(dossierMarkdown: string, packages: ServicePac
 export async function analyzeResponse(dossierMarkdown: string, channel: Channel): Promise<Score> {
   const result = await groqChatJson({
     agent: 'analista-respuesta',
-    keys: ['B', 'C'],
+    keys: ['B', 'C', 'A'],
     model: MODELS.responseAnalyst,
     system: RESPONSE_SYSTEM,
     user: `Canal del primer contacto: ${CHANNEL_LABEL[channel]}\n\n<ficha>\n${dossierMarkdown}\n</ficha>`,

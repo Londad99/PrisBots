@@ -49,7 +49,7 @@ export async function checkFacts(
 
   const result = await groqChatJson({
     agent: 'verificador-hechos',
-    keys: ['C', 'B'],
+    keys: ['C', 'B', 'A'],
     model: MODELS.factChecker,
     system: SYSTEM,
     user,

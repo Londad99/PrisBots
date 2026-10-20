@@ -89,7 +89,7 @@ ${list}
 
   const result = await groqChatJson({
     agent: 'buscador-correo',
-    keys: ['C', 'A'],
+    keys: ['C', 'A', 'B'],
     model: MODELS.emailVerifier,
     system: SYSTEM_PROMPT,
     user,

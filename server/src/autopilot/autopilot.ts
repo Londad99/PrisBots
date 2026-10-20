@@ -46,9 +46,15 @@ export interface AutopilotState {
   lastCycle: CycleLog | null
 }
 
-const state: { running: boolean; current: string | null; lastRunAt: number | null; startedAt: number; lastCycle: CycleLog | null } = {
-  running: false, current: null, lastRunAt: null, startedAt: Date.now(), lastCycle: null,
-}
+const state: {
+  running: boolean
+  current: string | null
+  lastRunAt: number | null
+  startedAt: number
+  lastCycle: CycleLog | null
+  /** Una vuelta saltó pasos por falta de cupo de Groq: se retoma apenas vuelva, sin esperar la hora. */
+  waitingForGroq: boolean
+} = { running: false, current: null, lastRunAt: null, startedAt: Date.now(), lastCycle: null, waitingForGroq: false }
 let timer: NodeJS.Timeout | null = null
 
 export function withinWorkHours(now: Date): boolean {
@@ -83,6 +89,7 @@ export function runCycle(): boolean {
   if (state.running) return false
   state.running = true
   state.lastRunAt = Date.now()
+  state.waitingForGroq = false
   const cycle: CycleLog = { startedAt: new Date().toISOString(), finishedAt: null, steps: [] }
   state.lastCycle = cycle
   void (async () => {
@@ -102,15 +109,18 @@ export function runCycle(): boolean {
   return true
 }
 
-/** El modelo principal (estratega, redactor, analistas) sin cupo del día en sus dos keys: hasta cuándo. */
+/** El modelo principal (estratega, redactor, analistas) sin cupo del día en las tres keys: hasta cuándo. */
 function groqPausedUntil(): number | null {
-  return exhaustedUntil(['A', 'C'], MODELS.researchAnalyst)
+  return exhaustedUntil(['A', 'C', 'B'], MODELS.researchAnalyst)
 }
 
 /** Un paso que usa Groq: si no hay cupo del día, se salta y lo retoma la siguiente vuelta. */
 async function groqStep(name: string, job: BackgroundJob, start: () => boolean, summarize: (job: JobState) => string): Promise<StepLog> {
   const paused = groqPausedUntil()
-  if (paused !== null) return { step: name, summary: `En pausa: Groq sin cupo del día hasta las ${colombiaClock(paused)}. Se retoma solo.`, ok: true }
+  if (paused !== null) {
+    state.waitingForGroq = true
+    return { step: name, summary: `En pausa hasta las ${colombiaClock(paused)}: Groq sin cupo del día; se retoma solo`, ok: true }
+  }
   return step(name, job, start, summarize)
 }
 
@@ -140,9 +150,10 @@ export function startAutopilot(): void {
   if (timer) return
   timer = setInterval(() => {
     void getSettings().then((settings) => {
-      if (shouldRun(new Date(), { enabled: settings.autopilotEnabled, running: state.running, lastRunAt: state.lastRunAt, startedAt: state.startedAt, intervalMinutes: settings.autopilotIntervalMinutes })) {
-        runCycle()
-      }
+      const now = new Date()
+      const due = shouldRun(now, { enabled: settings.autopilotEnabled, running: state.running, lastRunAt: state.lastRunAt, startedAt: state.startedAt, intervalMinutes: settings.autopilotIntervalMinutes })
+      const groqBack = settings.autopilotEnabled && !state.running && state.waitingForGroq && groqPausedUntil() === null && withinWorkHours(now)
+      if (due || groqBack) runCycle()
     })
   }, TICK_MS)
 }

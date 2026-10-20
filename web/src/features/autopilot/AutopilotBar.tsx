@@ -1,26 +1,9 @@
 import { Alert, Badge, Button, Card, Group, Loader, Spoiler, Stack, Switch, Text } from '@mantine/core'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, Play } from 'lucide-react'
 import { useUpdateSettings } from '@/features/settings/settingsApi'
 import { api, type ApiError } from '@/lib/api'
-
-interface StepLog {
-  step: string
-  summary: string
-  ok: boolean
-}
-
-interface AutopilotState {
-  enabled: boolean
-  intervalMinutes: number
-  running: boolean
-  current: string | null
-  nextRunAt: string | null
-  groqPausedUntil: string | null
-  lastCycle: { startedAt: string; finishedAt: string | null; steps: StepLog[] } | null
-}
-
-const time = (iso: string) => new Date(iso).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })
+import { clockTime as time, useAutopilot, type AutopilotState } from './autopilotApi'
 
 /**
  * Piloto automático: con PrisBots encendido, los agentes buscan, investigan, priorizan y
@@ -28,11 +11,7 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString('es-CO', { hour: 
  */
 export function AutopilotBar() {
   const queryClient = useQueryClient()
-  const { data, error } = useQuery({
-    queryKey: ['autopilot'],
-    queryFn: () => api.get<AutopilotState>('/autopilot'),
-    refetchInterval: (current) => (current.state.data?.running ? 3_000 : 30_000),
-  })
+  const { data, error } = useAutopilot()
   const runNow = useMutation<unknown, ApiError, void>({
     mutationFn: () => api.post('/autopilot/run'),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['autopilot'] }),
@@ -79,8 +58,8 @@ export function AutopilotBar() {
       </Group>
       {data.groqPausedUntil && (
         <Text size="xs" c="orange.8" mt={6}>
-          Groq se quedó sin cupo del día en las keys principales hasta las {time(data.groqPausedUntil)}. Mientras tanto se siguen
-          buscando negocios; investigar y redactar se retoman solos.
+          Groq se quedó sin cupo del día en las tres keys; vuelve a las {time(data.groqPausedUntil)} y ahí el piloto retoma solo
+          la investigación y la redacción. Mientras tanto solo puede buscar negocios nuevos, si queda cupo de importación del día.
         </Text>
       )}
       {(runNow.error ?? update.error) && (

@@ -44,7 +44,7 @@ export class GroqQuotaError extends GroqError {
   readonly until: number
 
   constructor(until: number) {
-    super(`Groq sin cupo del día (cupo agotado) hasta las ${colombiaClock(until)}; se retoma solo.`)
+    super(`Groq sin cupo del día (cupo agotado); vuelve a las ${colombiaClock(until)} y se retoma solo`)
     this.name = 'GroqQuotaError'
     this.until = until
   }

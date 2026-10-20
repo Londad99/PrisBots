@@ -99,7 +99,7 @@ export async function writeDraft(input: WriteInput): Promise<Draft> {
 
   const result = await groqChatJson({
     agent: 'redactor',
-    keys: ['A', 'C'],
+    keys: ['A', 'C', 'B'],
     model: MODELS.writer,
     system: SYSTEM,
     user: parts.join('\n\n'),

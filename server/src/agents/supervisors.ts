@@ -80,7 +80,7 @@ export interface ReviewInput {
 }
 
 async function review(role: 'comercial' | 'marca', input: ReviewInput): Promise<Review> {
-  const keys: GroqKeyRole[] = role === 'comercial' ? ['B', 'A'] : ['C', 'A']
+  const keys: GroqKeyRole[] = role === 'comercial' ? ['B', 'A', 'C'] : ['C', 'A', 'B']
   const user = [
     `Guía de mensajes de Prismond:\n${input.guide}`,
     `Canal: ${CHANNEL_FORMAT[input.channel]}`,

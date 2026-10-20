@@ -64,7 +64,7 @@ export async function planStrategy(
 
   const result = await groqChatJson({
     agent: 'estratega',
-    keys: ['A', 'C'],
+    keys: ['A', 'C', 'B'],
     model: MODELS.strategist,
     system: SYSTEM,
     user,

@@ -514,6 +514,13 @@ Se revisó la documentación de Meta (API de Instagram con inicio de sesión con
 - **BAJO** (< 20 reseñas): visibilidad en Maps y web, como antes.
 - **El nivel lo calcula el código** a partir de las notas de la importación, y llega a todos los agentes en la línea «Google Maps» de la ficha.
 
+## 17 sedecies. Tres keys para cada modelo (2026-10-20)
+
+- **El 2026-10-20 sí se agotó el cupo del día:** las keys A y C gastaron ~240.000 tokens cada una con `gpt-oss-120b` (la capa gratuita da ~200.000 por key y modelo al día). La B casi no usaba ese modelo.
+- **Ahora todo agente usa las tres keys:** primero la de su rol y luego las otras dos como respaldo. El piloto solo pausa cuando no queda ninguna.
+- **El piloto retoma apenas vuelve el cupo,** sin esperar a la siguiente hora.
+- **«Para enviar» con el piloto encendido:** dice cuántos faltan y cuándo los redacta el piloto; el botón queda como «Redactar ahora», para adelantarse.
+
 ## 18. Decisiones pendientes
 
 1. **Precio de Tienda en Línea:** depende de la modalidad (Express, Plan mensual o Propia) y del alcance; mientras tanto, la propuesta dice que se define en la consulta.
