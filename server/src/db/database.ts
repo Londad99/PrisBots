@@ -137,6 +137,18 @@ const MIGRATIONS: string[] = [
      created_at  TEXT    NOT NULL
    );
    CREATE INDEX idx_prospect_search_created ON prospect_search (created_at);`,
+
+  // Fase 7b: qué decidió el bot prospector con cada negocio que importó.
+  `CREATE TABLE prospect_lead (
+     lead_id     INTEGER PRIMARY KEY,
+     business    TEXT    NOT NULL,
+     outcome     TEXT    NOT NULL,
+     reason      TEXT    NOT NULL,
+     level       TEXT,
+     detail      TEXT    NOT NULL,
+     updated_at  TEXT    NOT NULL
+   );
+   CREATE INDEX idx_prospect_lead_outcome ON prospect_lead (outcome, updated_at);`,
 ]
 
 let database: DatabaseSync | null = null

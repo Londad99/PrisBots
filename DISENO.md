@@ -359,7 +359,7 @@ PrisBots/
 | **5a** | Propuesta en imagen y PDF, logos de los negocios y refresco del día 7 con propuesta | Sí |
 | **5b** ✅ | Respuesta a quien muestra interés, con la propuesta y el precio (PDF por correo, imagen por chat) | Sí |
 | **7a** ✅ | Bot prospector: planificador y buscador. Busca en Google Maps (Prospectar del CRM) e importa a nombre del bot | No |
-| **7b** | Bot prospector: investigador, filtro (cadenas, fuera del rubro, dudosos), analista, supervisor y registro hasta «Listo para contactar» | No |
+| **7b** ✅ | Bot prospector: investigador, filtro (cadenas, fuera del rubro, dudosos), analista, supervisor y registro hasta «Listo para contactar» | No |
 | **7c** | Bot prospector: panel de métricas y aprendizaje por categoría y zona | No |
 | **6** (aplazada) | Instagram Messaging API para leer respuestas y contestar (con tu aprobación); WhatsApp Business API solo con contactos que aceptaron. Con guía paso a paso | Sí |
 
@@ -464,6 +464,18 @@ Se revisó la documentación de Meta (API de Instagram con inicio de sesión con
 - **No se prospecta más de lo que se puede contactar.** Hay tope diario de importación (30), una reserva máxima de negocios sin investigar (40) y búsquedas por tanda (4), y se dejan 50 búsquedas de Places del mes para el uso manual.
 - **Categoría del CRM por tipo de negocio,** escrita al lado del término («cafeterías | Restaurante»). El CRM no tiene «Cafetería»: lo de comida va a «Restaurante».
 - **«Qué buscar» vive en la pestaña Prospección,** no en Ajustes: se configura donde se usa. Se guarda igual en `data/settings.json`.
+
+## 17 undecies. Bot prospector, fase 7b (2026-10-20)
+
+- **Primero lo barato:** reglas en código (cadenas, web en buen estado, sin contacto) y el filtro local de rubro (Ollama) van antes que Groq. Un descarte no gasta keys.
+- **Lo que decide el código no lo decide la IA:**
+  - la web (`hasWebsite`, su URL, fortalezas y debilidades) sale del análisis del CRM, no del analista;
+  - el paquete tiene que existir;
+  - un enlace que no está en la ficha es un problema.
+- **Lo que salió de buscar en internet** se copia a la ficha solo si lleva el nombre del negocio. Lo demás queda como sugerencia en el CRM.
+- **Dudosos, ni contactar ni descartar:** si el filtro o el analista no están seguros, o la investigación no pasa la supervisión en 3 intentos, el negocio espera en Dudosos. Si no haces nada, no se contacta.
+- **Errores que afectarían a todos** (sin cupo de Groq, sin CRM) detienen la tanda. Un error de un solo negocio queda como ERROR y se reintenta en la siguiente.
+- **Prueba real (2 negocios):** Juan Valdez se descartó por regla, sin gastar Groq. Durania's Coffee quedó en «Listo para contactar» en 47 s, con la investigación aprobada al primer intento. Se corrigieron dos cosas que salieron ahí: decía «no aparece en Google» (es falso, salió de Google Maps) y el Instagram se copiaba con parámetros de rastreo (arreglado en el CRM).
 
 ## 18. Decisiones pendientes
 

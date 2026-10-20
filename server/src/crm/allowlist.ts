@@ -31,6 +31,11 @@ const ALLOWED: ReadonlyArray<readonly [HttpMethod, RegExp]> = [
   ['GET', route('/api/places/searches')],
   ['GET', route('/api/places/search')],
   ['POST', route('/api/places/import')],
+  // Fase 7b: investigar y clasificar, como un operador en «Investigar».
+  ['GET', route(`/api/leads/${ID}/website-analysis`)],
+  ['POST', route(`/api/leads/${ID}/website-analysis`)],
+  ['POST', route(`/api/leads/${ID}/website-analysis/apply`)],
+  ['POST', route(`/api/leads/${ID}/research`)],
 ]
 
 function route(path: string): RegExp {

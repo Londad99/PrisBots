@@ -22,4 +22,9 @@ export const MODELS = {
   /** Clasificador de respuestas (fase 4): tarea sencilla, el 8b basta y es rápido. */
   replyClassifier: 'qwen3:8b',
   replyClassifierFallback: 'qwen3:14b',
+  /** Bot prospector (fase 7b): el filtro de rubro es local; analista y supervisor, de familias distintas. */
+  businessFilter: 'qwen3:8b',
+  businessFilterFallback: 'qwen3:14b',
+  researchAnalyst: 'openai/gpt-oss-120b',
+  researchSupervisor: 'qwen/qwen3.8-27b',
 } as const

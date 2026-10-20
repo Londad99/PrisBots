@@ -29,11 +29,35 @@ export interface ProspectSearchLog {
   createdAt: string
 }
 
+export type ProspectOutcome = 'LISTO' | 'DESCARTADO' | 'DUDOSO' | 'ERROR'
+
+export interface ProspectLead {
+  leadId: number
+  business: string
+  outcome: ProspectOutcome
+  reason: string
+  level: string | null
+  detail: string[]
+  updatedAt: string
+}
+
+export const OUTCOME_META: Record<ProspectOutcome, { label: string; tone: string }> = {
+  LISTO: { label: 'Listo para contactar', tone: 'teal' },
+  DESCARTADO: { label: 'Descartado', tone: 'gray' },
+  DUDOSO: { label: 'Dudoso', tone: 'yellow' },
+  ERROR: { label: 'Error', tone: 'red' },
+}
+
 export interface ProspectingResponse {
   job: JobState
   preview: ProspectPreview | null
   previewError: string | null
   recent: ProspectSearchLog[]
+  investigation: {
+    job: JobState
+    doubts: ProspectLead[]
+    results: ProspectLead[]
+  }
 }
 
 export const SKIP_LABEL: Record<string, string> = {

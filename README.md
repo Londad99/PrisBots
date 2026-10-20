@@ -4,6 +4,16 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
+**Fase 7b terminada (bot prospector: investigar, filtrar y clasificar):** en Prospección, «Investigar» procesa los negocios que importó el bot, de 10 en 10 por defecto:
+1. **Investigador:** analiza su enlace con «Investigar» del CRM (Drive, Linktree, redes, plataformas y búsqueda de redes en internet) y copia a la ficha los datos encontrados. Nunca pisa lo que ya tiene; de lo que salió de buscar en internet, solo copia lo que lleva el nombre del negocio.
+2. **Filtro:**
+   - Con reglas, descarta en el CRM con su motivo: cadenas y franquicias (Juan Valdez, Tostao…), webs propias en buen estado y negocios sin ningún contacto.
+   - Con el modelo local (Ollama, sin keys), decide si es del rubro. Si no está seguro, el negocio va a **Dudosos**.
+3. **Analista** (Groq, key A): escribe la investigación como un operador, solo con hechos de la ficha. **Supervisor** (otra familia, key B) más controles en código: nada de enlaces inventados, de «no aparece en Google» (salió de Google Maps), de «solo» ni de una web que no existe. Hasta 3 intentos; si no pasa, va a Dudosos.
+4. **Registro:** guarda la investigación y pasa el negocio a **«Listo para contactar»**, de donde lo toma el flujo de siempre.
+
+**Dudosos:** si no haces nada, no se contactan. Puedes «Seguir de todos modos» (se investiga sin el filtro) o «Descartar». Cada decisión queda en `prospect_lead` (migración 8) con sus pasos.
+
 **Fase 7a terminada (bot prospector: buscar e importar):** la pestaña **Prospección** busca negocios en Google Maps con Prospectar del CRM y los importa a nombre del bot, como hacía un operador.
 - **Qué busca:** los tipos de negocio y las zonas de «Qué buscar». Por defecto, cafeterías, panaderías, restaurantes, heladerías y comidas rápidas en Cúcuta y 18 barrios y municipios cercanos. Cada tipo se busca en la ciudad entera y en cada zona, siempre con la ciudad y el departamento («Los Caobos, Cúcuta, Norte de Santander»).
 - **Qué salta:** lo que el equipo buscó en el último mes (según el historial del CRM), lo que ya está en el CRM, lo marcado «no interesa» y los negocios cerrados. Lo agotado vuelve a la cola pasados 30 días.
@@ -81,7 +91,7 @@ Fase 0: pantalla de **Ajustes** (CRM, keys de Groq, Ollama y modo simulación), 
 | 5b · Respuesta con propuesta y precio (PDF o imagen) | ✅ |
 | 6 · APIs de Meta (Instagram y WhatsApp) | Aplazada |
 | 7a · Bot prospector: buscar e importar | ✅ |
-| 7b · Bot prospector: investigar, filtrar y clasificar | — |
+| 7b · Bot prospector: investigar, filtrar y clasificar | ✅ |
 | 7c · Bot prospector: panel y aprendizaje | — |
 
 ## Puesta en marcha
@@ -187,8 +197,8 @@ PrisBots/
     replies/             lector IMAP, rebotes, respuestas automáticas, clasificador local y acciones en el CRM
     sequence/            secuencia de toques (días 3, 7 y 14) y cierre sin respuesta
     proposal/            propuesta: contenido, imagen (Satori + resvg), PDF (PDFKit) y logos de los negocios
-    prospecting/         bot prospector: planificador (qué buscar hoy), cupos y búsqueda e importación en Prospectar del CRM
-    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run · GET /api/outbox · POST /api/outbox/compose · POST /api/outbox/{id}/sent · POST /api/outbox/{id}/send · POST /api/outbox/{id}/cancel · POST /api/outbox/{id}/crm-retry · POST /api/outbox/{id}/discard · POST /api/mail/test · GET /api/replies · POST /api/replies/check · POST /api/replies/manual · POST /api/replies/{id}/classify · GET /api/proposal/drafts/{id}/image · GET /api/proposal/drafts/{id}/pdf · GET y POST /api/proposal/logos/{leadId} · POST /api/proposal/logos/{leadId}/auto · POST /api/proposal/logos/{leadId}/remove · GET /api/prospecting · POST /api/prospecting/run
+    prospecting/         bot prospector: planificador y búsqueda en Prospectar (7a); investigación, filtro, ficha para la IA, controles y registro (7b)
+    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run · GET /api/outbox · POST /api/outbox/compose · POST /api/outbox/{id}/sent · POST /api/outbox/{id}/send · POST /api/outbox/{id}/cancel · POST /api/outbox/{id}/crm-retry · POST /api/outbox/{id}/discard · POST /api/mail/test · GET /api/replies · POST /api/replies/check · POST /api/replies/manual · POST /api/replies/{id}/classify · GET /api/proposal/drafts/{id}/image · GET /api/proposal/drafts/{id}/pdf · GET y POST /api/proposal/logos/{leadId} · POST /api/proposal/logos/{leadId}/auto · POST /api/proposal/logos/{leadId}/remove · GET /api/prospecting · POST /api/prospecting/run · POST /api/prospecting/investigate · POST /api/prospecting/doubts/{leadId}/continue · POST /api/prospecting/doubts/{leadId}/discard
     localOnly.ts         solo acepta peticiones de la propia interfaz local
     index.ts             servidor Hono, solo en 127.0.0.1
   web/src/

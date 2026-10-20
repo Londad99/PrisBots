@@ -2,6 +2,7 @@ import { Alert, Badge, Button, Card, Group, Loader, SimpleGrid, Stack, Table, Te
 import { CircleAlert, MapPinned } from 'lucide-react'
 import { JobProgress } from '@/components/JobProgress'
 import { useProspecting, useStartProspecting } from './prospectingApi'
+import { InvestigationSection } from './InvestigationSection'
 import { ProspectingSettings } from './ProspectingSettings'
 import { SKIP_LABEL, type ProspectPreview, type ProspectSearchLog } from './types'
 
@@ -30,7 +31,7 @@ export function ProspectingPage() {
             </Title>
             <Text size="sm" c="dimmed">
               El bot busca en Google Maps los tipos de negocio y las zonas de «Qué buscar», salta lo ya buscado en el último mes
-              y lo que ya está en el CRM, e importa los negocios nuevos a su nombre. Investigarlos es el siguiente paso.
+              y lo que ya está en el CRM, e importa los negocios nuevos a su nombre.
             </Text>
           </div>
           <Button
@@ -67,6 +68,7 @@ export function ProspectingPage() {
         {data.preview && <Overview preview={data.preview} />}
       </Card>
 
+      <InvestigationSection investigation={data.investigation} backlog={data.preview?.backlog ?? null} />
       {data.preview && data.preview.next.length > 0 && <NextSearches preview={data.preview} />}
       <RecentSearches recent={data.recent} />
       <ProspectingSettings />
