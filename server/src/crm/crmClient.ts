@@ -4,7 +4,8 @@ import type { CrmErrorBody, CrmLoginResponse, CrmUser } from './types.js'
 
 /** Margen para renovar el token antes de que caduque. */
 const TOKEN_RENEWAL_MARGIN_MS = 60_000
-const REQUEST_TIMEOUT_MS = 30_000
+/** Holgado: el primer pedido tras un arranque en frío del CRM puede tardar más de 30 s. */
+const REQUEST_TIMEOUT_MS = 60_000
 
 export class CrmError extends Error {
   readonly status: number
@@ -74,23 +75,14 @@ async function send<T>(method: HttpMethod, path: string, token: string | null, b
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`
 
-  let response: Response
-  try {
-    response = await fetch(`${crmApiUrl}${path}`, {
+  const response = await fetchWhileWaking(crmApiUrl, method, () =>
+    fetch(`${crmApiUrl}${path}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    })
-  } catch (cause) {
-    const timedOut = cause instanceof Error && cause.name === 'TimeoutError'
-    throw new CrmError(
-      timedOut
-        ? `El CRM en ${crmApiUrl} tardó más de ${REQUEST_TIMEOUT_MS / 1000} s en responder.`
-        : `No se pudo conectar con el CRM en ${crmApiUrl}. Revisa la URL y que la API esté encendida.`,
-      0,
-    )
-  }
+    }),
+  )
 
   // La página web del CRM (Vercel) devuelve HTML a todo: es el error típico de poner su URL en vez de la de la API.
   if (response.headers.get('content-type')?.includes('text/html')) {
@@ -106,6 +98,41 @@ async function send<T>(method: HttpMethod, path: string, token: string | null, b
     throw new CrmError(error.message ?? `El CRM respondió ${response.status}`, response.status, error.fieldErrors)
   }
   return data as T
+}
+
+/**
+ * El CRM vive en un plan gratuito: tras un rato sin uso se apaga y tarda en arrancar (y la base de
+ * datos también). Mientras despierta, la conexión falla o responde 502/503/504: se espera y se
+ * reintenta. Un tiempo de espera agotado solo se reintenta en lecturas, porque una escritura pudo
+ * haberse guardado.
+ */
+export const WAKE_UP_DELAYS_MS = [5_000, 10_000, 20_000, 30_000, 45_000]
+const WAKING_STATUSES = new Set([502, 503, 504])
+
+export function shouldRetryWhileWaking(method: HttpMethod, outcome: { status: number } | { failure: 'TIMEOUT' | 'CONNECTION' }): boolean {
+  if ('status' in outcome) return WAKING_STATUSES.has(outcome.status)
+  return outcome.failure === 'CONNECTION' || method === 'GET'
+}
+
+async function fetchWhileWaking(crmApiUrl: string, method: HttpMethod, request: () => Promise<Response>): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const delay = WAKE_UP_DELAYS_MS[attempt]
+    try {
+      const response = await request()
+      if (delay === undefined || !shouldRetryWhileWaking(method, { status: response.status })) return response
+    } catch (cause) {
+      const failure = cause instanceof Error && cause.name === 'TimeoutError' ? 'TIMEOUT' : 'CONNECTION'
+      if (delay === undefined || !shouldRetryWhileWaking(method, { failure })) {
+        throw new CrmError(
+          failure === 'TIMEOUT'
+            ? `El CRM en ${crmApiUrl} tardó más de ${REQUEST_TIMEOUT_MS / 1000} s en responder.`
+            : `No se pudo conectar con el CRM en ${crmApiUrl} (se esperó a que despertara unos 2 minutos). Revisa la URL y que la API esté encendida.`,
+          0,
+        )
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, delay))
+  }
 }
 
 /** Un proxy o un error del servidor pueden devolver HTML en vez de JSON. */

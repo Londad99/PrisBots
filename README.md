@@ -4,6 +4,10 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
+**Esperar a que el CRM despierte (2026-10-20):** el CRM está en un plan gratuito y, tras un rato sin uso, tarda en arrancar.
+- **Cliente del CRM:** si la conexión falla o responde 502/503/504, reintenta durante unos 2 minutos (5, 10, 20, 30 y 45 s). El tiempo de espera de cada petición sube a 60 s. Si una lectura agota el tiempo, se reintenta; si es una escritura, no, porque pudo haberse guardado.
+- **Piloto:** si aun así una vuelta no alcanza el CRM, vuelve a intentarlo a los 10 minutos, sin esperar la hora.
+
 **Google Maps por niveles (2026-10-20):** el mensaje cambia según la nota y las reseñas de Google Maps.
 - **Le va bien** (4★ o más y 100 reseñas o más): ver abajo.
 - **Bien encaminado** (4★ o más y entre 20 y 99 reseñas): se le reconoce la buena nota y se le ofrece crecer en reseñas; esos clientes contentos vuelven y traen a otros a la página de ventas que le hacemos.
