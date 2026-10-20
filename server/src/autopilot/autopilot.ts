@@ -1,0 +1,129 @@
+import { composeJob, startComposition } from '../composition/composeJob.js'
+import type { BackgroundJob, JobState } from '../jobs/backgroundJob.js'
+import { prioritizationJob, startPrioritization } from '../prioritization/prioritizationJob.js'
+import { investigateJob, startInvestigation } from '../prospecting/investigateJob.js'
+import { prospectJob, startProspecting } from '../prospecting/prospectJob.js'
+import { colombiaTime } from '../sending/rules.js'
+import { getSettings } from '../settings/settingsStore.js'
+
+/**
+ * Piloto automático: con PrisBots encendido, los agentes trabajan solos. Cada vuelta investiga
+ * lo pendiente, busca negocios nuevos si hace falta, prioriza y redacta los mensajes del día.
+ * Tú solo entras a «Para enviar». Los cupos de cada etapa siguen mandando.
+ */
+
+/** Horario de Colombia en que trabaja (de 7:00 a 21:00). */
+export const WORK_HOURS = { from: 7, to: 21 }
+const FIRST_RUN_DELAY_MS = 2 * 60_000
+const TICK_MS = 60_000
+const POLL_MS = 3_000
+/** Negocios por tanda de investigación dentro de una vuelta. */
+const INVESTIGATE_BATCH = 20
+
+export interface StepLog {
+  step: string
+  summary: string
+  ok: boolean
+}
+
+export interface CycleLog {
+  startedAt: string
+  finishedAt: string | null
+  steps: StepLog[]
+}
+
+export interface AutopilotState {
+  enabled: boolean
+  intervalMinutes: number
+  running: boolean
+  current: string | null
+  nextRunAt: string | null
+  lastCycle: CycleLog | null
+}
+
+const state: { running: boolean; current: string | null; lastRunAt: number | null; startedAt: number; lastCycle: CycleLog | null } = {
+  running: false, current: null, lastRunAt: null, startedAt: Date.now(), lastCycle: null,
+}
+let timer: NodeJS.Timeout | null = null
+
+export function withinWorkHours(now: Date): boolean {
+  const { hour } = colombiaTime(now)
+  return hour >= WORK_HOURS.from && hour < WORK_HOURS.to
+}
+
+/** Cuándo toca la próxima vuelta: 2 minutos después de encender, y luego cada intervalo. */
+export function nextRunAt(lastRunAt: number | null, startedAt: number, intervalMinutes: number): number {
+  return lastRunAt === null ? startedAt + FIRST_RUN_DELAY_MS : lastRunAt + intervalMinutes * 60_000
+}
+
+export function shouldRun(now: Date, input: { enabled: boolean; running: boolean; lastRunAt: number | null; startedAt: number; intervalMinutes: number }): boolean {
+  return input.enabled && !input.running && withinWorkHours(now) && now.getTime() >= nextRunAt(input.lastRunAt, input.startedAt, input.intervalMinutes)
+}
+
+export async function autopilotState(): Promise<AutopilotState> {
+  const settings = await getSettings()
+  return {
+    enabled: settings.autopilotEnabled,
+    intervalMinutes: settings.autopilotIntervalMinutes,
+    running: state.running,
+    current: state.current,
+    nextRunAt: settings.autopilotEnabled ? new Date(nextRunAt(state.lastRunAt, state.startedAt, settings.autopilotIntervalMinutes)).toISOString() : null,
+    lastCycle: state.lastCycle,
+  }
+}
+
+/** Una vuelta completa. Devuelve false si ya había una en marcha. */
+export function runCycle(): boolean {
+  if (state.running) return false
+  state.running = true
+  state.lastRunAt = Date.now()
+  const cycle: CycleLog = { startedAt: new Date().toISOString(), finishedAt: null, steps: [] }
+  state.lastCycle = cycle
+  void (async () => {
+    try {
+      cycle.steps.push(await step('Investigar lo pendiente', investigateJob, () => startInvestigation({ limit: INVESTIGATE_BATCH }), investigateSummary))
+      cycle.steps.push(await step('Buscar negocios nuevos', prospectJob, startProspecting, (job) => `${job.succeeded} importados`))
+      cycle.steps.push(await step('Investigar los nuevos', investigateJob, () => startInvestigation({ limit: INVESTIGATE_BATCH }), investigateSummary))
+      cycle.steps.push(await step('Priorizar', prioritizationJob, () => startPrioritization({ forceRescore: false }), (job) => `${job.succeeded} de ${job.total} puntuados`))
+      cycle.steps.push(await step('Redactar mensajes', composeJob, startComposition, (job) => `${job.succeeded} mensajes listos para enviar`))
+    } finally {
+      cycle.finishedAt = new Date().toISOString()
+      state.running = false
+      state.current = null
+    }
+  })()
+  return true
+}
+
+/** Avisos que sí son una falla (y no un «no hacía falta»). */
+const FAILURE = /no se pudo|error|cupo agotado|falta la key|no respondi|no existe/i
+
+const investigateSummary =(job: JobState) => `${job.succeeded} de ${job.total} listos para contactar`
+
+/** Arranca un trabajo (o espera al que ya está corriendo) y espera a que termine. */
+async function step(name: string, job: BackgroundJob, start: () => boolean, summarize: (job: JobState) => string): Promise<StepLog> {
+  state.current = name
+  // Si alguien lo lanzó a mano, se espera a que termine; si no, se lanza aquí.
+  await waitFor(job)
+  start()
+  await waitFor(job)
+  const result = job.snapshot()
+  // «Nada que hacer» (cupo del día lleno, reserva completa) llega como aviso, no es una falla.
+  if (result.error) return { step: name, summary: result.error, ok: !FAILURE.test(result.error) }
+  return { step: name, summary: result.total === 0 ? 'Nada pendiente' : summarize(result), ok: true }
+}
+
+async function waitFor(job: BackgroundJob): Promise<void> {
+  while (job.snapshot().running) await new Promise((resolve) => setTimeout(resolve, POLL_MS))
+}
+
+export function startAutopilot(): void {
+  if (timer) return
+  timer = setInterval(() => {
+    void getSettings().then((settings) => {
+      if (shouldRun(new Date(), { enabled: settings.autopilotEnabled, running: state.running, lastRunAt: state.lastRunAt, startedAt: state.startedAt, intervalMinutes: settings.autopilotIntervalMinutes })) {
+        runCycle()
+      }
+    })
+  }, TICK_MS)
+}

@@ -4,6 +4,17 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
+**Piloto automático (2026-10-20):** con PrisBots encendido (`npm run dev`), los agentes trabajan solos.
+- **Cuándo:** la primera vuelta es 2 minutos después de encender y luego una cada hora, entre las 7:00 y las 21:00 de Colombia.
+- **Qué hace cada vuelta:**
+  1. investiga los negocios pendientes;
+  2. busca negocios nuevos si hace falta reserva, y los investiga;
+  3. prioriza;
+  4. redacta los mensajes del día, incluidos los toques con propuesta y las respuestas con precio.
+- **Tú** solo entras a **«Para enviar»**, que ahora es la pestaña que abre la app.
+- **Barra de arriba:** tiene el interruptor, «Correr ahora» (también fuera de horario) y el resultado de cada paso de la última vuelta.
+- **Límites:** los cupos de siempre (importación diaria, correos por calentamiento, mensajes asistidos) siguen mandando, así que no se gasta más de lo configurado. Si apagas el piloto, cada etapa vuelve a esperar su botón.
+
 **Fase 7b terminada (bot prospector: investigar, filtrar y clasificar):** en Prospección, «Investigar» procesa los negocios que importó el bot, de 10 en 10 por defecto:
 1. **Investigador:** analiza su enlace con «Investigar» del CRM (Drive, Linktree, redes, plataformas y búsqueda de redes en internet) y copia a la ficha los datos encontrados. Nunca pisa lo que ya tiene; de lo que salió de buscar en internet, solo copia lo que lleva el nombre del negocio.
 2. **Filtro:**
@@ -197,8 +208,9 @@ PrisBots/
     replies/             lector IMAP, rebotes, respuestas automáticas, clasificador local y acciones en el CRM
     sequence/            secuencia de toques (días 3, 7 y 14) y cierre sin respuesta
     proposal/            propuesta: contenido, imagen (Satori + resvg), PDF (PDFKit) y logos de los negocios
+    autopilot/           piloto automático: encadena prospección, investigación, priorización y redacción cada hora
     prospecting/         bot prospector: planificador y búsqueda en Prospectar (7a); investigación, filtro, ficha para la IA, controles y registro (7b)
-    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run · GET /api/outbox · POST /api/outbox/compose · POST /api/outbox/{id}/sent · POST /api/outbox/{id}/send · POST /api/outbox/{id}/cancel · POST /api/outbox/{id}/crm-retry · POST /api/outbox/{id}/discard · POST /api/mail/test · GET /api/replies · POST /api/replies/check · POST /api/replies/manual · POST /api/replies/{id}/classify · GET /api/proposal/drafts/{id}/image · GET /api/proposal/drafts/{id}/pdf · GET y POST /api/proposal/logos/{leadId} · POST /api/proposal/logos/{leadId}/auto · POST /api/proposal/logos/{leadId}/remove · GET /api/prospecting · POST /api/prospecting/run · POST /api/prospecting/investigate · POST /api/prospecting/doubts/{leadId}/continue · POST /api/prospecting/doubts/{leadId}/discard
+    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run · GET /api/outbox · POST /api/outbox/compose · POST /api/outbox/{id}/sent · POST /api/outbox/{id}/send · POST /api/outbox/{id}/cancel · POST /api/outbox/{id}/crm-retry · POST /api/outbox/{id}/discard · POST /api/mail/test · GET /api/replies · POST /api/replies/check · POST /api/replies/manual · POST /api/replies/{id}/classify · GET /api/proposal/drafts/{id}/image · GET /api/proposal/drafts/{id}/pdf · GET y POST /api/proposal/logos/{leadId} · POST /api/proposal/logos/{leadId}/auto · POST /api/proposal/logos/{leadId}/remove · GET /api/prospecting · POST /api/prospecting/run · POST /api/prospecting/investigate · POST /api/prospecting/doubts/{leadId}/continue · POST /api/prospecting/doubts/{leadId}/discard · GET /api/autopilot · POST /api/autopilot/run
     localOnly.ts         solo acepta peticiones de la propia interfaz local
     index.ts             servidor Hono, solo en 127.0.0.1
   web/src/

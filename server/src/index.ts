@@ -1,5 +1,6 @@
 import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
+import { startAutopilot } from './autopilot/autopilot.js'
 import { recoverInterruptedComposition } from './composition/composeJob.js'
 import { env } from './config/env.js'
 import { localOnly } from './localOnly.js'
@@ -8,6 +9,7 @@ import { intakeRoutes } from './routes/intake.js'
 import { mailRoutes } from './routes/mail.js'
 import { outboxRoutes } from './routes/outbox.js'
 import { prioritizationRoutes } from './routes/prioritization.js'
+import { autopilotRoutes } from './routes/autopilot.js'
 import { proposalRoutes } from './routes/proposal.js'
 import { prospectingRoutes } from './routes/prospecting.js'
 import { repliesRoutes } from './routes/replies.js'
@@ -30,10 +32,12 @@ const app = new Hono()
   .route('/replies', repliesRoutes)
   .route('/proposal', proposalRoutes)
   .route('/prospecting', prospectingRoutes)
+  .route('/autopilot', autopilotRoutes)
 
 startEmailScheduler()
 startInboxPolling()
 startSequenceChecks()
+startAutopilot()
 const recovered = recoverInterruptedComposition()
 if (recovered > 0) console.info(`Se liberaron ${recovered} redacciones interrumpidas.`)
 

@@ -53,6 +53,9 @@ export interface Settings {
   prospectBacklogTarget: number
   /** Búsquedas de Google Places por tanda (cada una cuesta cuota; las de caché no). */
   prospectSearchesPerRun: number
+  /** Piloto automático: con PrisBots encendido, los agentes trabajan solos cada intervalo. */
+  autopilotEnabled: boolean
+  autopilotIntervalMinutes: number
 }
 
 export interface ProspectTerm {
@@ -98,6 +101,8 @@ const DEFAULTS: Settings = {
   prospectDailyImports: 30,
   prospectBacklogTarget: 40,
   prospectSearchesPerRun: 4,
+  autopilotEnabled: true,
+  autopilotIntervalMinutes: 60,
 }
 
 const storedSchema = z.object({
@@ -129,6 +134,8 @@ const storedSchema = z.object({
   prospectDailyImports: z.number().int().min(0),
   prospectBacklogTarget: z.number().int().min(0),
   prospectSearchesPerRun: z.number().int().min(0),
+  autopilotEnabled: z.boolean(),
+  autopilotIntervalMinutes: z.number().int().min(15),
 }).partial()
 
 export const DATA_DIR = fileURLToPath(new URL('../../../data/', import.meta.url))

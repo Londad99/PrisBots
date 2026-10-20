@@ -1,5 +1,6 @@
 import { Container, Group, Stack, Tabs, Text, Title } from '@mantine/core'
 import { Activity, Bot, Inbox, ListOrdered, MapPinned, MessagesSquare, Send, Settings } from 'lucide-react'
+import { AutopilotBar } from '@/features/autopilot/AutopilotBar'
 import { IntakePage } from '@/features/intake/IntakePage'
 import { OutboxPage } from '@/features/outbox/OutboxPage'
 import { PrioritizationPage } from '@/features/prioritization/PrioritizationPage'
@@ -24,7 +25,8 @@ export function App() {
           </div>
         </Group>
 
-        <Tabs defaultValue="intake" keepMounted={false}>
+        <AutopilotBar />
+        <Tabs defaultValue="outbox" keepMounted={false}>
           <Tabs.List mb="lg">
             <Tabs.Tab value="prospecting" leftSection={<MapPinned size={16} aria-hidden />}>
               Prospección

@@ -477,6 +477,14 @@ Se revisó la documentación de Meta (API de Instagram con inicio de sesión con
 - **Errores que afectarían a todos** (sin cupo de Groq, sin CRM) detienen la tanda. Un error de un solo negocio queda como ERROR y se reintenta en la siguiente.
 - **Prueba real (2 negocios):** Juan Valdez se descartó por regla, sin gastar Groq. Durania's Coffee quedó en «Listo para contactar» en 47 s, con la investigación aprobada al primer intento. Se corrigieron dos cosas que salieron ahí: decía «no aparece en Google» (es falso, salió de Google Maps) y el Instagram se copiaba con parámetros de rastreo (arreglado en el CRM).
 
+## 17 duodecies. Piloto automático (2026-10-20)
+
+- **El objetivo de todo el sistema:** encender PrisBots y solo entrar a enviar. Antes, cada etapa esperaba su botón.
+- **Una vuelta = las etapas en orden**, cada una esperando a la anterior: investigar lo pendiente → buscar → investigar lo nuevo → priorizar → redactar. Si alguien lanzó una etapa a mano, la vuelta espera a que termine.
+- **Cada hora, de 7:00 a 21:00 de Colombia;** la primera, 2 minutos después de encender. El horario evita gastar keys de noche, cuando nadie va a enviar.
+- **«Nada que hacer» no es una falla:** el cupo del día lleno o la reserva completa aparecen como resumen del paso, no como error.
+- **Los cupos de siempre siguen mandando.** El piloto no añade gasto: solo aprieta los botones por ti.
+
 ## 18. Decisiones pendientes
 
 1. **Precio de Tienda en Línea:** depende de la modalidad (Express, Plan mensual o Propia) y del alcance; mientras tanto, la propuesta dice que se define en la consulta.

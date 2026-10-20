@@ -31,6 +31,8 @@ export interface SettingsView {
   prospectDailyImports: number
   prospectBacklogTarget: number
   prospectSearchesPerRun: number
+  autopilotEnabled: boolean
+  autopilotIntervalMinutes: number
   crmBotPassword: SecretView
   groqKeyA: SecretView
   groqKeyB: SecretView
@@ -68,6 +70,8 @@ export interface SettingsUpdate {
   prospectDailyImports?: number
   prospectBacklogTarget?: number
   prospectSearchesPerRun?: number
+  autopilotEnabled?: boolean
+  autopilotIntervalMinutes?: number
   crmBotPassword?: string | null
   groqKeyA?: string | null
   groqKeyB?: string | null
