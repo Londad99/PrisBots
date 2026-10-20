@@ -1,12 +1,15 @@
 import type { z } from 'zod'
 import { logLlmCall } from '../db/leadState.js'
 import { getSettings, type Settings } from '../settings/settingsStore.js'
+import { exhaustedUntil, inLane, isExhausted, limitKind, markExhausted, tryAgainIn, updateFromHeaders } from './groqLimits.js'
 
 const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions'
 const TIMEOUT_MS = 120_000
-/** Vueltas por todas las keys cuando todas agotan su cupo por minuto. */
-const MAX_ROUNDS = 3
-const MAX_WAIT_MS = 60_000
+/** Esperas por el límite por minuto antes de pasar a la siguiente key. */
+const MAX_MINUTE_WAITS = 4
+const MAX_MINUTE_WAIT_MS = 65_000
+/** Si Groq no dice cuándo vuelve el cupo del día, la key se aparta una hora y se vuelve a probar. */
+const DAY_FALLBACK_MS = 3_600_000
 
 export type GroqKeyRole = 'A' | 'B' | 'C'
 
@@ -36,9 +39,24 @@ interface GroqBody {
   usage?: { prompt_tokens?: number; completion_tokens?: number }
 }
 
+/** Groq dice que esas keys no tienen cupo del día para el modelo hasta `until`. */
+export class GroqQuotaError extends GroqError {
+  readonly until: number
+
+  constructor(until: number) {
+    super(`Groq sin cupo del día (cupo agotado) hasta las ${colombiaClock(until)}; se retoma solo.`)
+    this.name = 'GroqQuotaError'
+    this.until = until
+  }
+}
+
+export const colombiaClock = (ms: number) =>
+  new Date(ms).toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: 'numeric', minute: '2-digit' })
+
 /**
  * Llama a Groq pidiendo JSON y lo valida con el esquema; si no lo cumple, reintenta una vez.
- * Si todas las keys agotan su cupo por minuto, espera lo que indica Groq y da otra vuelta.
+ * Límite por minuto: se espera y se reintenta (no es una falla). Cupo del día: esa key se
+ * aparta y se pasa a la siguiente; si no queda ninguna, GroqQuotaError con la hora de vuelta.
  */
 export async function groqChatJson<T>(options: ChatJsonOptions<T>): Promise<T> {
   const settings = await getSettings()
@@ -48,41 +66,57 @@ export async function groqChatJson<T>(options: ChatJsonOptions<T>): Promise<T> {
   if (keys.length === 0) throw new GroqError(`Falta la key de Groq ${options.keys.join(' o ')}. Configúrala en Ajustes.`)
 
   let lastError = 'sin respuesta'
-  for (let round = 0; round < MAX_ROUNDS; round++) {
-    let waitMs = 0
-    for (const { role, key } of keys) {
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const response = await callGroq(key, options)
-        if (response.status === 429) {
-          lastError = 'cupo agotado'
-          waitMs = Math.max(waitMs, retryAfterMs(response))
-          record(options, role, null, 'cupo agotado (429)')
-          break
-        }
-        if (!response.ok) {
-          const detail = await errorDetail(response)
-          record(options, role, null, `HTTP ${response.status}: ${detail.code}`)
-          // El modelo no logró producir JSON válido: se reintenta como cualquier formato malo.
-          if (detail.code === 'json_validate_failed') {
-            lastError = 'la respuesta no tenía el formato esperado'
-            continue
-          }
-          throw new GroqError(`Groq respondió ${response.status} (${detail.message}).`)
-        }
-        const body = (await response.json()) as GroqBody
-        const parsed = options.schema.safeParse(parseJson(body.choices?.[0]?.message?.content ?? ''))
-        if (parsed.success) {
-          record(options, role, body, null)
-          return parsed.data
-        }
-        lastError = 'la respuesta no tenía el formato esperado'
-        record(options, role, body, lastError)
-      }
-    }
-    if (lastError !== 'cupo agotado' || round === MAX_ROUNDS - 1) break
-    await new Promise((resolve) => setTimeout(resolve, Math.min(waitMs || 10_000, MAX_WAIT_MS)))
+  for (const { role, key } of keys) {
+    if (isExhausted(role, options.model)) continue
+    const result = await tryKey(role, key, options)
+    if (result.ok) return result.data
+    lastError = result.error
   }
+  const until = exhaustedUntil(keys.map(({ role }) => role), options.model)
+  if (until !== null) throw new GroqQuotaError(until)
   throw new GroqError(`Groq no pudo completar la tarea (${lastError}).`)
+}
+
+type KeyResult<T> = { ok: true; data: T } | { ok: false; error: string }
+
+/** Una key: hasta 2 intentos por formato y hasta 4 esperas por el límite por minuto. */
+async function tryKey<T>(role: GroqKeyRole, key: string, options: ChatJsonOptions<T>): Promise<KeyResult<T>> {
+  let error = 'sin respuesta'
+  let minuteWaits = 0
+  for (let attempt = 0; attempt < 2; ) {
+    const response = await inLane(role, options.model, () => callGroq(key, options))
+    updateFromHeaders(role, options.model, response.headers)
+    if (response.status === 429) {
+      const detail = await errorDetail(response)
+      if (limitKind(detail.message) === 'DAY') {
+        markExhausted(role, options.model, Date.now() + (tryAgainIn(detail.message) ?? Math.max(retryAfterMs(response), DAY_FALLBACK_MS)))
+        record(options, role, null, 'cupo del día agotado (429)')
+        return { ok: false, error: 'cupo agotado' }
+      }
+      record(options, role, null, 'límite por minuto (429): se espera')
+      if (++minuteWaits > MAX_MINUTE_WAITS) return { ok: false, error: 'límite por minuto' }
+      await new Promise((resolve) => setTimeout(resolve, Math.min(retryAfterMs(response), MAX_MINUTE_WAIT_MS)))
+      continue
+    }
+    attempt++
+    if (!response.ok) {
+      const detail = await errorDetail(response)
+      record(options, role, null, `HTTP ${response.status}: ${detail.code}`)
+      // El modelo no logró producir JSON válido: se reintenta como cualquier formato malo.
+      if (detail.code !== 'json_validate_failed') throw new GroqError(`Groq respondió ${response.status} (${detail.message}).`)
+      error = 'la respuesta no tenía el formato esperado'
+      continue
+    }
+    const body = (await response.json()) as GroqBody
+    const parsed = options.schema.safeParse(parseJson(body.choices?.[0]?.message?.content ?? ''))
+    if (parsed.success) {
+      record(options, role, body, null)
+      return { ok: true, data: parsed.data }
+    }
+    error = 'la respuesta no tenía el formato esperado'
+    record(options, role, body, error)
+  }
+  return { ok: false, error }
 }
 
 async function errorDetail(response: Response): Promise<{ code: string; message: string }> {

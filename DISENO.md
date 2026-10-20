@@ -485,6 +485,17 @@ Se revisó la documentación de Meta (API de Instagram con inicio de sesión con
 - **«Nada que hacer» no es una falla:** el cupo del día lleno o la reserva completa aparecen como resumen del paso, no como error.
 - **Los cupos de siempre siguen mandando.** El piloto no añade gasto: solo aprieta los botones por ti.
 
+## 17 terdecies. Canal y cupos de Groq (2026-10-20)
+
+- **Correo → Instagram → WhatsApp.** El WhatsApp de Google Maps suele ser la línea de pedidos, que atiende un empleado y no el dueño. Se usa solo si no hay correo ni Instagram. Al aplicar el cambio, 8 de los 11 mensajes de WhatsApp aprobados pasaron a Instagram con el mismo texto (el formato de chat es igual), y se corrigieron sus Instagram en el CRM.
+- **«Cupo agotado» era engañoso.** El 2026-10-20 la investigación, la priorización y la redacción corrieron a la vez y pasaron el límite de tokens por minuto de `gpt-oss-120b` (≈ 8.000 en la capa gratuita) con ~47.000 tokens en 5 minutos por key. El cupo del día estaba lejos.
+- **Protocolo:**
+  1. Las llamadas a cada key y modelo hacen fila, con pausa si no alcanzan los tokens del minuto.
+  2. Un 429 por minuto se espera y se reintenta, hasta 4 veces.
+  3. Un 429 por día aparta la key para ese modelo hasta «try again in…», o 1 hora si Groq no lo dice.
+  4. Sin ninguna key con cupo del día: `GroqQuotaError`. La tanda se detiene, lo pendiente queda para la siguiente vuelta, y el piloto salta los pasos con Groq hasta esa hora.
+- **El estado vive en memoria:** al reiniciar PrisBots se vuelve a aprender con la primera respuesta de Groq.
+
 ## 18. Decisiones pendientes
 
 1. **Precio de Tienda en Línea:** depende de la modalidad (Express, Plan mensual o Propia) y del alcance; mientras tanto, la propuesta dice que se define en la consulta.

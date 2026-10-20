@@ -16,6 +16,7 @@ interface AutopilotState {
   running: boolean
   current: string | null
   nextRunAt: string | null
+  groqPausedUntil: string | null
   lastCycle: { startedAt: string; finishedAt: string | null; steps: StepLog[] } | null
 }
 
@@ -76,6 +77,12 @@ export function AutopilotBar() {
           Correr ahora
         </Button>
       </Group>
+      {data.groqPausedUntil && (
+        <Text size="xs" c="orange.8" mt={6}>
+          Groq se quedó sin cupo del día en las keys principales hasta las {time(data.groqPausedUntil)}. Mientras tanto se siguen
+          buscando negocios; investigar y redactar se retoman solos.
+        </Text>
+      )}
       {(runNow.error ?? update.error) && (
         <Text size="xs" c="red" mt={6}>
           {(runNow.error ?? update.error)?.message}

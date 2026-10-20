@@ -5,7 +5,11 @@
  * - En "Facebook", la página de desarrolladores de Facebook en vez de la del negocio.
  */
 
-const RESERVED_INSTAGRAM_PATHS = new Set(['accounts', 'p', 'reel', 'reels', 'explore', 'stories', 'tv', 'direct'])
+/** Rutas de Instagram que no son un perfil, y las cuentas de Meta que a veces quedan pegadas por error. */
+const RESERVED_INSTAGRAM_PATHS = new Set([
+  'accounts', 'p', 'reel', 'reels', 'explore', 'stories', 'tv', 'direct', 'about', 'legal', 'developer',
+  'whatsapp', 'instagram', 'facebook', 'meta', 'threads',
+])
 const HANDLE = /^[a-z0-9._]{1,30}$/i
 
 function parseUrl(raw: string): URL | null {

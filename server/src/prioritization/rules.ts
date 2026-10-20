@@ -15,10 +15,14 @@ export function colombianMobile(raw: string | null): string | null {
 }
 
 /** Canal del primer contacto (DISENO.md, sección 10 bis): correo, WhatsApp asistido, Instagram asistido o ninguno. */
+/**
+ * Correo → Instagram → WhatsApp. El WhatsApp que sale en Google Maps suele ser la línea de
+ * pedidos, que atiende un empleado y no el dueño: va de último, solo si no hay otra vía.
+ */
 export function chooseChannel(dossier: Dossier): Channel {
   if (dossier.email) return 'EMAIL'
-  if (colombianMobile(dossier.whatsapp) ?? colombianMobile(dossier.phone)) return 'WHATSAPP'
   if (dossier.socials.instagramHandle) return 'INSTAGRAM'
+  if (colombianMobile(dossier.whatsapp) ?? colombianMobile(dossier.phone)) return 'WHATSAPP'
   return 'NONE'
 }
 

@@ -4,6 +4,14 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
+**Canal y cupos de Groq (2026-10-20):**
+- **Canal:** correo → **Instagram** → WhatsApp. El WhatsApp de Google Maps suele ser la línea de pedidos, que atiende un empleado; va de último. Las cuentas de Meta (`instagram.com/whatsapp`…) ya no cuentan como el Instagram de un negocio.
+- **Groq:**
+  - Las llamadas a una misma key y modelo hacen **fila**, y antes de cada una se mira cuántos tokens quedan en el minuto (Groq lo informa en cada respuesta).
+  - Un **429 por minuto** se espera y se reintenta.
+  - Un **429 por día** aparta esa key para ese modelo hasta la hora que da Groq.
+  - Si no queda ninguna, el piloto automático pone en pausa los pasos que usan Groq y sigue buscando negocios; la barra muestra hasta qué hora. Lo que quedó a medias se reintenta en la siguiente vuelta.
+
 **Piloto automático (2026-10-20):** con PrisBots encendido (`npm run dev`), los agentes trabajan solos.
 - **Cuándo:** la primera vuelta es 2 minutos después de encender y luego una cada hora, entre las 7:00 y las 21:00 de Colombia.
 - **Qué hace cada vuelta:**
@@ -192,7 +200,7 @@ PrisBots/
     format/              lote en TOON y ficha en Markdown (sin correos ni teléfonos)
     emailFinder/            buscador de correo: extracción de correos, descarga segura de páginas, verificación y trabajo en segundo plano
     search/              cliente de Brave Search (1 consulta por segundo)
-    llm/                 cliente de Groq con JSON validado y cambio de key si una agota su cupo
+    llm/                 cliente de Groq con JSON validado; groqLimits.ts: fila por key y modelo, ritmo por minuto y keys sin cupo del día
     config/models.ts     modelo de cada agente
     db/                  SQLite: estado de cada negocio, eventos y llamadas a LLM (migraciones en database.ts)
     packages/            lectura de paquetes/*.md

@@ -1,4 +1,7 @@
 import { composeJob, startComposition } from '../composition/composeJob.js'
+import { MODELS } from '../config/models.js'
+import { colombiaClock } from '../llm/groq.js'
+import { exhaustedUntil } from '../llm/groqLimits.js'
 import type { BackgroundJob, JobState } from '../jobs/backgroundJob.js'
 import { prioritizationJob, startPrioritization } from '../prioritization/prioritizationJob.js'
 import { investigateJob, startInvestigation } from '../prospecting/investigateJob.js'
@@ -38,6 +41,8 @@ export interface AutopilotState {
   running: boolean
   current: string | null
   nextRunAt: string | null
+  /** Hasta cuándo Groq no tiene cupo del día en ninguna key del modelo principal, o null. */
+  groqPausedUntil: string | null
   lastCycle: CycleLog | null
 }
 
@@ -68,6 +73,7 @@ export async function autopilotState(): Promise<AutopilotState> {
     running: state.running,
     current: state.current,
     nextRunAt: settings.autopilotEnabled ? new Date(nextRunAt(state.lastRunAt, state.startedAt, settings.autopilotIntervalMinutes)).toISOString() : null,
+    groqPausedUntil: groqPausedUntil() === null ? null : new Date(groqPausedUntil() ?? 0).toISOString(),
     lastCycle: state.lastCycle,
   }
 }
@@ -81,11 +87,12 @@ export function runCycle(): boolean {
   state.lastCycle = cycle
   void (async () => {
     try {
-      cycle.steps.push(await step('Investigar lo pendiente', investigateJob, () => startInvestigation({ limit: INVESTIGATE_BATCH }), investigateSummary))
+      // Buscar negocios no usa Groq: sigue aunque Groq esté sin cupo; los demás pasos esperan.
+      cycle.steps.push(await groqStep('Investigar lo pendiente', investigateJob, () => startInvestigation({ limit: INVESTIGATE_BATCH }), investigateSummary))
       cycle.steps.push(await step('Buscar negocios nuevos', prospectJob, startProspecting, (job) => `${job.succeeded} importados`))
-      cycle.steps.push(await step('Investigar los nuevos', investigateJob, () => startInvestigation({ limit: INVESTIGATE_BATCH }), investigateSummary))
-      cycle.steps.push(await step('Priorizar', prioritizationJob, () => startPrioritization({ forceRescore: false }), (job) => `${job.succeeded} de ${job.total} puntuados`))
-      cycle.steps.push(await step('Redactar mensajes', composeJob, startComposition, (job) => `${job.succeeded} mensajes listos para enviar`))
+      cycle.steps.push(await groqStep('Investigar los nuevos', investigateJob, () => startInvestigation({ limit: INVESTIGATE_BATCH }), investigateSummary))
+      cycle.steps.push(await groqStep('Priorizar', prioritizationJob, () => startPrioritization({ forceRescore: false }), (job) => `${job.succeeded} de ${job.total} puntuados`))
+      cycle.steps.push(await groqStep('Redactar mensajes', composeJob, startComposition, (job) => `${job.succeeded} mensajes listos para enviar`))
     } finally {
       cycle.finishedAt = new Date().toISOString()
       state.running = false
@@ -95,8 +102,20 @@ export function runCycle(): boolean {
   return true
 }
 
+/** El modelo principal (estratega, redactor, analistas) sin cupo del día en sus dos keys: hasta cuándo. */
+function groqPausedUntil(): number | null {
+  return exhaustedUntil(['A', 'C'], MODELS.researchAnalyst)
+}
+
+/** Un paso que usa Groq: si no hay cupo del día, se salta y lo retoma la siguiente vuelta. */
+async function groqStep(name: string, job: BackgroundJob, start: () => boolean, summarize: (job: JobState) => string): Promise<StepLog> {
+  const paused = groqPausedUntil()
+  if (paused !== null) return { step: name, summary: `En pausa: Groq sin cupo del día hasta las ${colombiaClock(paused)}. Se retoma solo.`, ok: true }
+  return step(name, job, start, summarize)
+}
+
 /** Avisos que sí son una falla (y no un «no hacía falta»). */
-const FAILURE = /no se pudo|error|cupo agotado|falta la key|no respondi|no existe/i
+const FAILURE = /no se pudo|error|falta la key|no respondi|no existe|límite por minuto/i
 
 const investigateSummary =(job: JobState) => `${job.succeeded} de ${job.total} listos para contactar`
 

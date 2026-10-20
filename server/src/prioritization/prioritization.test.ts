@@ -41,7 +41,9 @@ test('reconoce móviles colombianos con o sin prefijo', () => {
 
 test('elige el canal: correo, luego WhatsApp, luego Instagram, si no ninguno', () => {
   assert.equal(chooseChannel(dossier({ email: 'cafe@cafe.co', phone: '3001234567' })), 'EMAIL')
-  assert.equal(chooseChannel(dossier({ phone: '+57 300 123 4567', instagram: '@cafe' })), 'WHATSAPP')
+  // El WhatsApp de Google Maps suele ser la línea de pedidos: Instagram va antes.
+  assert.equal(chooseChannel(dossier({ phone: '+57 300 123 4567', instagram: '@cafe' })), 'INSTAGRAM')
+  assert.equal(chooseChannel(dossier({ phone: '+57 300 123 4567' })), 'WHATSAPP')
   assert.equal(chooseChannel(dossier({ phone: '6075712345', instagram: '@cafe' })), 'INSTAGRAM')
   assert.equal(chooseChannel(dossier({ phone: '6075712345' })), 'NONE')
 })
