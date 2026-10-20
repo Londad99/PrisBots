@@ -40,11 +40,21 @@ function presenceSection(dossier: Dossier): string {
   return list('Presencia digital', [
     // "no registrada" hacía que el redactor escribiera "no tienes página web registrada".
     ['Web propia', dossier.website ?? 'no tiene'],
+    ['Google Maps', googleMapsLine(dossier)],
     ['Instagram', instagram],
     ['Facebook', facebook],
     ['TikTok', tiktok],
     ['LinkedIn', linkedin],
   ])
+}
+
+function googleMapsLine(dossier: Dossier): string | null {
+  const { rating, reviews, strong } = dossier.googleMaps
+  if (rating === null) return null
+  const stats = `${rating} estrellas${reviews !== null ? `, ${reviews} reseñas` : ''}`
+  return strong
+    ? `${stats}. Ya le va bien en Google Maps: no le ofrezcas visibilidad ni su perfil de Maps; lo que le falta es convertir esas visitas en pedidos o reservas.`
+    : stats
 }
 
 function researchSection(research: DossierResearch): string {

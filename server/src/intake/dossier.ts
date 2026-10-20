@@ -29,8 +29,32 @@ export interface Dossier {
   description: string | null
   notes: string | null
   priority: LeadPriority | null
+  /** Valoración y reseñas de Google Maps (de la importación de Prospectar). */
+  googleMaps: GoogleMapsPresence
   readySince: string
   research: DossierResearch | null
+}
+
+export interface GoogleMapsPresence {
+  rating: number | null
+  reviews: number | null
+  /** Ya le va bien en Google Maps: venderle visibilidad ahí no tiene sentido. */
+  strong: boolean
+}
+
+/** Desde 4 estrellas y 100 reseñas, su perfil de Google Maps ya funciona. */
+export const STRONG_MAPS = { rating: 4, reviews: 100 }
+
+/** «Valoración: 4.5 (539 reseñas)», como lo escribe la importación de Google Maps del CRM. */
+export function parseGoogleMaps(text: string | null): GoogleMapsPresence {
+  const match = text?.match(/Valoraci[oó]n:\s*([\d.,]+)(?:\s*\((\d+)\s*reseñas?\))?/i)
+  const rating = match?.[1] ? Number(match[1].replace(',', '.')) : null
+  const reviews = match?.[2] ? Number(match[2]) : null
+  return {
+    rating: Number.isFinite(rating) ? rating : null,
+    reviews,
+    strong: rating !== null && reviews !== null && rating >= STRONG_MAPS.rating && reviews >= STRONG_MAPS.reviews,
+  }
 }
 
 export interface DossierResearch {
@@ -103,6 +127,7 @@ export function buildDossier(lead: CrmLead, research: CrmResearch | null): Dossi
     description: clean(lead.description),
     notes: clean(lead.notes),
     priority: lead.priority,
+    googleMaps: parseGoogleMaps([lead.notes, lead.description].filter(Boolean).join('\n')),
     readySince: lead.statusChangedAt,
     research: research && {
       hasWebsite: research.hasWebsite,

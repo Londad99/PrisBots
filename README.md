@@ -4,6 +4,12 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
+**A quien ya le va bien en Google Maps no se le vende Google Maps (2026-10-20):** con 4 estrellas o más y 100 reseñas o más (lo que escribe la importación de Google Maps en las notas), la ficha lo dice.
+- **Estratega:** el ángulo pasa a ser convertir esas visitas en pedidos o reservas con una web propia o una tienda.
+- **Datos de mercado:** no se cita el del perfil de Google Maps.
+- **QA:** rechaza el mensaje si igual le ofrece Maps o «que te encuentren en Google».
+- **Ya redactados:** se retiraron 4 (La Dolce Vita, Moka, Sexto Sentido y Frida Bistro) para redactarlos de nuevo. El caso salió de La Dolce Vita: el mensaje le decía «tienes 4,5 con 539 reseñas» y le ofrecía «tu negocio bien configurado en Google Maps».
+
 **Canal y cupos de Groq (2026-10-20):**
 - **Canal:** correo → **Instagram** → WhatsApp. El WhatsApp de Google Maps suele ser la línea de pedidos, que atiende un empleado; va de último. Las cuentas de Meta (`instagram.com/whatsapp`…) ya no cuentan como el Instagram de un negocio.
 - **Groq:**

@@ -496,6 +496,16 @@ Se revisó la documentación de Meta (API de Instagram con inicio de sesión con
   4. Sin ninguna key con cupo del día: `GroqQuotaError`. La tanda se detiene, lo pendiente queda para la siguiente vuelta, y el piloto salta los pasos con Groq hasta esa hora.
 - **El estado vive en memoria:** al reiniciar PrisBots se vuelve a aprender con la primera respuesta de Groq.
 
+## 17 quaterdecies. Buena presencia en Google Maps (2026-10-20)
+
+- **La señal sale del código, no del modelo:** `parseGoogleMaps` lee «Valoración: 4.5 (539 reseñas)» de las notas de la importación. Desde 4★ y 100 reseñas, la ficha dice «ya le va bien en Google Maps».
+- **Para esos negocios:**
+  - el estratega no vende visibilidad ni perfil de Maps;
+  - el dato del perfil de Google Maps sale de la lista, aunque sea el único del paquete;
+  - el QA rechaza la venta de Maps;
+  - el analista de la prospección no lo pone como problema.
+- **El ángulo es otro:** quien ya los encuentra en Maps no puede ver la carta ni pedir. Eso lo resuelven la web propia o la tienda.
+
 ## 18. Decisiones pendientes
 
 1. **Precio de Tienda en Línea:** depende de la modalidad (Express, Plan mensual o Propia) y del alcance; mientras tanto, la propuesta dice que se define en la consulta.

@@ -125,7 +125,7 @@ async function composeFor(dossier: Dossier, suggestedPackage: string | null, sha
   const record = createDraft(dossier.id, dossier.businessName, target.channel, target.recipient)
   const markdown = toMarkdownDossier(dossier)
 
-  const strategy = await planStrategy(markdown, shared.packages, shared.facts, suggestedPackage)
+  const strategy = await planStrategy(markdown, shared.packages, shared.facts, suggestedPackage, dossier.googleMaps.strong)
   const servicePackage = shared.packages.find((pack) => pack.id === strategy.packageId) ?? shared.packages[0]
   if (!servicePackage) throw new Error('No hay paquetes cargados.')
   const fact = shared.facts.find((item) => item.id === strategy.marketFactId) ?? null
@@ -238,6 +238,7 @@ async function runAttempts(context: AttemptContext): Promise<boolean> {
         factText: fact ? citedFact(fact, target.channel) : null,
         touch: touch?.number ?? 0,
         reply: reply !== null,
+        strongGoogleMaps: dossier.googleMaps.strong,
       }),
       ...(await checkFacts(draft, markdown, servicePackage, fact)),
     ]
