@@ -15,6 +15,16 @@ export async function loadMessageGuide(): Promise<string> {
   return (await readFile(`${CONTENT_DIR}mensaje.md`, 'utf8')).trim()
 }
 
+/** Ángulos de la guía, en orden. Si el dueño borra la lista, se usan estos. */
+export const DEFAULT_ANGLE_IDS = ['vitrina', 'empleado', 'busqueda', 'pedidos', 'clientes'] as const
+
+/** Los ids de la lista «Ángulos» de contenido/mensaje.md: líneas «- `id`: …». */
+export function parseAngleIds(guide: string): string[] {
+  const section = guide.match(/## Ángulos[^\n]*\n([\s\S]*?)(?=\n## |$)/i)?.[1] ?? ''
+  const ids = [...section.matchAll(/^\s*-\s*`([a-z0-9-]+)`/gim)].map((match) => match[1] ?? '')
+  return ids.filter(Boolean).length > 0 ? ids.filter(Boolean) : [...DEFAULT_ANGLE_IDS]
+}
+
 export async function loadFollowUpGuide(): Promise<string> {
   return (await readFile(`${CONTENT_DIR}seguimiento.md`, 'utf8')).trim()
 }

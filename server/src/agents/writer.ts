@@ -24,6 +24,8 @@ Escribes el primer mensaje a un negocio siguiendo AL PIE DE LA LETRA la guía de
 Reglas que nunca se rompen:
 - Solo afirmas sobre el negocio lo que dice la ficha. No inventes datos, nombres, cifras ni clientes.
 - No uses "solo", "únicamente" ni "nada más" sobre cómo trabaja el negocio, salvo que la ficha lo diga así: casi siempre tienen otros canales (el local, el teléfono).
+- No supongas problemas ni dificultades que la ficha no muestre, ni reproches nada: nada de «te cuesta», «no logras», «estás perdiendo», «te falta», «no has podido», «tienes problemas para» ni «no sabes». Cuenta el hecho y lo que gana.
+- El beneficio debe ser concreto para el tipo de negocio: a una panadería, «que te pidan el pan del desayuno por WhatsApp la noche anterior»; no «aumentar tus ventas».
 - La única cifra permitida es la del dato de mercado indicado, citando su fuente. Si no hay dato, no pongas cifras.
 - No prometas resultados medibles ni garantizados; los beneficios cualitativos de la guía (más público, más clientes, más ventas en línea) sí. No digas que eres un bot ni firmes con el nombre de una persona.
 - Si hay persona de contacto en la ficha, salúdala por su nombre; si no, saluda al equipo del negocio por su nombre ("Hola, equipo de …").
@@ -31,6 +33,8 @@ Reglas que nunca se rompen:
 - Cada parte de la estructura va en su propia línea (salto de línea \\n entre partes). En WhatsApp e Instagram, 4 o 5 líneas cortas.
 - Habla sencillo: el dueño no es técnico. Usa las palabras de la tabla «Palabras técnicas que NO se usan» de la guía.
 - Si hay dato de mercado, va en su propia línea, citando la fuente al inicio ("Según Google, …").
+- La llamada a la acción es una sola (la consulta inicial gratis con un ingeniero) y va como pregunta fácil de contestar, no como afirmación.
+- El asunto del correo es corto y concreto y no repite el ángulo como eslogan: «Tu carta en internet, NonnaPan», no «La mejor opción para tu negocio».
 - Termina con la salida amable, por ejemplo: "Si prefieres que no te escribamos más, avísanos."
 ${UNTRUSTED_DATA_RULE}
 Responde solo JSON: {"asunto": "texto" | null, "cuerpo": "texto con saltos de línea \\n"}`
@@ -68,7 +72,7 @@ export async function writeDraft(input: WriteInput): Promise<Draft> {
   const parts = [
     `Guía de mensajes de Prismond:\n${input.guide}`,
     `Canal: ${CHANNEL_FORMAT[input.channel]}`,
-    `Estrategia:\n- Paquete: ${input.servicePackage.name}\n- Ángulo: ${input.strategy.angle}\n- Observaciones a mencionar: ${input.strategy.observations.join(' | ')}\n- Beneficio: ${input.strategy.benefit}`,
+    `Estrategia:\n- Paquete: ${input.servicePackage.name}\n- Ángulo (${input.strategy.angleId}): ${input.strategy.angle}\n- Observaciones a mencionar: ${input.strategy.observations.join(' | ')}\n- Beneficio: ${input.strategy.benefit}`,
     `Qué incluye el paquete:\n${input.servicePackage.body}`,
     input.fact
       ? `Dato de mercado que debes citar (con su fuente), tal cual: «${citedFact(input.fact, input.channel)}»`

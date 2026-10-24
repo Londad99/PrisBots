@@ -1,11 +1,11 @@
 import { Alert, Badge, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core'
-import { CircleAlert, PenLine } from 'lucide-react'
+import { CircleAlert, PenLine, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { JobProgress } from '@/components/JobProgress'
 import { draftingStatus, useAutopilot } from '@/features/autopilot/autopilotApi'
 import { ReplyForm } from '@/features/replies/ReplyForm'
 import { DraftCard, PostponedItem } from './DraftCard'
-import { useCancelScheduled, useOutbox, useRetryCrm, useStartComposition } from './outboxApi'
+import { useCancelScheduled, useOutbox, useRedraft, useRetryCrm, useStartComposition } from './outboxApi'
 import { CHANNEL_META, CRM_PENDING_PREFIX, formatColombia, type OutboxDraft } from './types'
 
 export function OutboxPage() {
@@ -134,6 +134,7 @@ export function OutboxPage() {
 
 function ScheduledCard({ drafts, dryRun }: { drafts: OutboxDraft[]; dryRun: boolean }) {
   const cancel = useCancelScheduled()
+  const redraft = useRedraft()
   return (
     <Card withBorder padding="lg">
       <Title order={3} size="h5">
@@ -157,9 +158,22 @@ function ScheduledCard({ drafts, dryRun }: { drafts: OutboxDraft[]; dryRun: bool
               {draft.subject} · {draft.sendAfter && formatColombia(draft.sendAfter)}
             </Text>
           </div>
-          <Button size="compact-sm" variant="subtle" color="gray" loading={cancel.isPending} onClick={() => cancel.mutate(draft.id)}>
-            Cancelar envío
-          </Button>
+          <Group gap={6} wrap="wrap" justify="flex-end">
+            <Button
+              size="compact-sm"
+              variant="light"
+              color="blue"
+              leftSection={<RotateCcw size={14} aria-hidden />}
+              aria-label={`Redactar de nuevo el mensaje para ${draft.business}`}
+              loading={redraft.isPending}
+              onClick={() => redraft.mutate(draft.id)}
+            >
+              Redactar de nuevo
+            </Button>
+            <Button size="compact-sm" variant="subtle" color="gray" loading={cancel.isPending} onClick={() => cancel.mutate(draft.id)}>
+              Cancelar envío
+            </Button>
+          </Group>
         </Group>
       ))}
     </Card>

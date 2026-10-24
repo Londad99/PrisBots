@@ -1,4 +1,5 @@
 import { composeJob, startComposition } from '../composition/composeJob.js'
+import { retireStaleDrafts } from '../composition/staleDrafts.js'
 import { MODELS } from '../config/models.js'
 import { colombiaClock } from '../llm/groq.js'
 import { exhaustedUntil } from '../llm/groqLimits.js'
@@ -110,6 +111,8 @@ export function runCycle(): boolean {
       cycle.steps.push(await step('Buscar negocios nuevos', prospectJob, startProspecting, (job) => `${job.succeeded} importados`))
       cycle.steps.push(await groqStep('Investigar los nuevos', investigateJob, () => startInvestigation({ limit: INVESTIGATE_BATCH }), investigateSummary))
       cycle.steps.push(await groqStep('Priorizar', prioritizationJob, () => startPrioritization({ forceRescore: false }), (job) => `${job.succeeded} de ${job.total} puntuados`))
+      // Antes de redactar: lo que quedó en «Para enviar» con una guía anterior se retira y se rehace.
+      cycle.steps.push(retireOldMessages())
       cycle.steps.push(await groqStep('Redactar mensajes', composeJob, startComposition, (job) => `${job.succeeded} mensajes listos para enviar`))
     } finally {
       cycle.finishedAt = new Date().toISOString()
@@ -141,6 +144,16 @@ const FAILURE = /no se pudo|error|falta la key|no respondi|no existe|límite por
 const CRM_UNREACHABLE = /conectar con el CRM|tardó más de/i
 
 const investigateSummary = (job: JobState) => `${job.succeeded} de ${job.total} listos para contactar`
+
+/** Paso local (sin Groq): retira de «Para enviar» lo redactado con una versión anterior de la guía. */
+function retireOldMessages(): StepLog {
+  const retired = retireStaleDrafts()
+  return {
+    step: 'Actualizar mensajes anteriores',
+    summary: retired === 0 ? 'Nada pendiente' : `${retired} retirados para redactarlos de nuevo`,
+    ok: true,
+  }
+}
 
 /** Arranca un trabajo (o espera al que ya está corriendo) y espera a que termine. */
 async function step(name: string, job: BackgroundJob, start: () => boolean, summarize: (job: JobState) => string): Promise<StepLog> {

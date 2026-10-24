@@ -10,6 +10,8 @@ import type { Channel } from './leadState.js'
 export type DraftStatus = 'EN_CURSO' | 'APROBADO' | 'PROGRAMADO' | 'APLAZADO' | 'ENVIADO' | 'DESCARTADO'
 /** CONTACTO: primer mensaje o toque · RESPUESTA: contesta a quien mostró interés, con la propuesta y el precio. */
 export type DraftKind = 'CONTACTO' | 'RESPUESTA'
+/** Versión de las reglas de redacción. Súbela cuando cambie la guía: el piloto retira lo redactado con una anterior. */
+export const DRAFT_TEXT_VERSION = 2
 
 export interface AttemptLog {
   attempt: number
@@ -49,6 +51,8 @@ export interface DraftRecord {
   kind: DraftKind
   /** RESPUESTA: el mensaje del negocio que contesta. */
   inboxId: number | null
+  /** Versión de la guía con la que se redactó (DRAFT_TEXT_VERSION). */
+  textVersion: number
 }
 
 interface Row {
@@ -76,6 +80,7 @@ interface Row {
   parent_id: number | null
   kind: DraftKind
   inbox_id: number | null
+  text_version: number
 }
 
 function fromRow(row: Row): DraftRecord {
@@ -104,6 +109,7 @@ function fromRow(row: Row): DraftRecord {
     parentId: row.parent_id,
     kind: row.kind,
     inboxId: row.inbox_id,
+    textVersion: row.text_version,
   }
 }
 
@@ -117,10 +123,13 @@ export function createDraft(
   const now = new Date().toISOString()
   const result = db()
     .prepare(
-      `INSERT INTO draft (lead_id, business, channel, recipient, status, touch, parent_id, kind, inbox_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 'EN_CURSO', ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO draft (lead_id, business, channel, recipient, status, touch, parent_id, kind, inbox_id, text_version, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'EN_CURSO', ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(leadId, business, channel, recipient, thread.touch, thread.parentId, thread.kind ?? 'CONTACTO', thread.inboxId ?? null, now, now)
+    .run(
+      leadId, business, channel, recipient, thread.touch, thread.parentId, thread.kind ?? 'CONTACTO', thread.inboxId ?? null,
+      DRAFT_TEXT_VERSION, now, now,
+    )
   return getDraft(Number(result.lastInsertRowid)) as DraftRecord
 }
 
@@ -149,12 +158,13 @@ export function updateDraft(draft: DraftRecord): void {
   db()
     .prepare(
       `UPDATE draft SET status = ?, attempts = ?, package_id = ?, strategy = ?, subject = ?, body = ?, signature = ?,
-         review = ?, history = ?, error = ?, updated_at = ?, sent_at = ?, send_after = ?, message_id = ? WHERE id = ?`,
+         review = ?, history = ?, error = ?, updated_at = ?, sent_at = ?, send_after = ?, message_id = ?,
+         text_version = ? WHERE id = ?`,
     )
     .run(
       draft.status, draft.attempts, draft.packageId, draft.strategy ? JSON.stringify(draft.strategy) : null,
       draft.subject, draft.body, draft.signature, JSON.stringify(draft.reviews), JSON.stringify(draft.history),
-      draft.error, new Date().toISOString(), draft.sentAt, draft.sendAfter, draft.messageId, draft.id,
+      draft.error, new Date().toISOString(), draft.sentAt, draft.sendAfter, draft.messageId, draft.textVersion, draft.id,
     )
 }
 

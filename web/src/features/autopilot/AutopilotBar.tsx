@@ -33,7 +33,7 @@ export function AutopilotBar() {
   return (
     <Card withBorder padding="sm">
       <Group justify="space-between" wrap="wrap" gap="xs">
-        <Group gap="sm" wrap="nowrap">
+        <Group gap="sm" wrap="wrap">
           <Switch
             checked={data.enabled}
             onChange={(event) => toggle(event.currentTarget.checked)}

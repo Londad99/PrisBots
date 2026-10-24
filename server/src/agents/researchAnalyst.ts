@@ -35,7 +35,7 @@ Reglas que nunca se rompen:
 - Solo afirmas lo que dice la ficha o el análisis del enlace. No inventes seguidores, horarios, precios, años, cifras ni reseñas.
 - No sabes nada del Instagram por dentro (publicaciones, seguidores, biografía): no lo afirmes.
 - El negocio SÍ está en Google Maps (de ahí lo sacó el equipo): nunca digas que «no aparece en Google». Lo que le falta es web propia o un perfil completo; dilo así.
-- Si la ficha dice que ya le va bien en Google Maps, su perfil de Maps NO es un problema: lo que gana es convertir esas visitas en pedidos o reservas con una web propia.
+- Si la ficha dice que ya le va bien en Google Maps, su perfil de Maps NO es un problema: ya tiene la confianza del público, y con una web propia quien lo encuentra ve la carta, las fotos y cómo llegar, y termina yendo o pidiendo.
 - No uses «solo», «únicamente» ni «nada más» sobre cómo vende: casi siempre tiene también el local o el teléfono.
 - «tieneWeb» es true solo si el análisis dice que su enlace es una web propia; si es un Drive, Linktree, red social, WhatsApp o plataforma, es false.
 - fortalezasWeb y debilidadesWeb solo si tiene web propia; si no, null.

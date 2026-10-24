@@ -50,8 +50,8 @@ function presenceSection(dossier: Dossier): string {
 
 /** La nota de Google Maps y qué hacer con ella: la decide el código, no el modelo. */
 const MAPS_GUIDANCE: Record<GoogleMapsLevel, string> = {
-  FUERTE: 'Ya le va bien en Google Maps: no le ofrezcas visibilidad ni su perfil de Maps; lo que le falta es convertir esas visitas en pedidos o reservas con su propia página.',
-  EN_CAMINO: 'Va bien encaminado en Google Maps (buena nota, pocas reseñas): reconócelo y ofrécele crecer en reseñas; esos clientes contentos vuelven y traen a otros a la página de ventas que le haremos.',
+  FUERTE: 'Ya le va bien en Google Maps: no le ofrezcas visibilidad ni su perfil de Maps. Tiene la confianza del público; su página ayuda a que quien lo encuentra (en Google, en Instagram o por recomendación) vea la carta, las fotos y cómo llegar, y termine yendo o pidiendo.',
+  EN_CAMINO: 'Va bien encaminado en Google Maps (buena nota, pocas reseñas): reconoce su buena nota y ofrécele crecer en reseñas para que los clientes contentos vuelvan y traigan a otros a la página.',
   BAJO: 'Pocas reseñas en Google Maps: hay margen para que lo encuentren más.',
   NOTA_BAJA: 'No menciones su calificación ni sus reseñas: abrir con una nota baja no ayuda.',
 }

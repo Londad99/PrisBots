@@ -27,7 +27,7 @@ export function App() {
 
         <AutopilotBar />
         <Tabs defaultValue="outbox" keepMounted={false}>
-          <Tabs.List mb="lg">
+          <Tabs.List mb="lg" style={{ overflowX: 'auto' }}>
             <Tabs.Tab value="prospecting" leftSection={<MapPinned size={16} aria-hidden />}>
               Prospección
             </Tabs.Tab>

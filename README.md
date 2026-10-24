@@ -4,22 +4,30 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
+**Mensajes más persuasivos y con ángulo propio (2026-10-24):** el dueño encontró mensajes aprobados con 5/5 pero mal planteados.
+- **Negocios FUERTE:** ya no se les dice «convertir esas visitas en pedidos o reservas». Se reconoce su buena nota y se muestra que su página es la vitrina para quien ya lo está decidiendo: ve la carta, las fotos, el horario y cómo llegar, y pide o reserva. También ayuda a que lo encuentren por su nombre y por lo que vende.
+- **Sin suposiciones ni reproches:** el QA rechaza «te cuesta», «no logras», «estás perdiendo», «te falta», «no has podido», «tienes problemas para», «no sabes» y «convertir visitas». El supervisor de marca tiene un punto nuevo (13) para lo mismo.
+- **Ángulos:** el estratega elige uno de `vitrina`, `empleado`, `busqueda`, `pedidos` y `clientes`, definidos en `contenido/mensaje.md`; el id se guarda con el mensaje para medir después cuál responde mejor.
+- **Cierre:** la consulta inicial gratis se pide como pregunta fácil de contestar («¿Te parece si agendamos una llamada corta?»), no como una afirmación.
+- **«Redactar de nuevo»:** en «Para enviar» (y en programados y aplazados) retira el mensaje y devuelve el negocio a la cola para que el piloto lo rehaga; `POST /api/outbox/{id}/redraft`. Es distinto de «No contactar», que saca al negocio.
+- **Versión de texto 2:** al arrancar, el piloto retira los mensajes sin enviar redactados con la guía anterior y los rehace. No toca los enviados ni las respuestas. Los que ya estaban en «Para enviar» se pueden rehacer a mano con el botón.
+
 **Esperar a que el CRM despierte (2026-10-20):** el CRM está en un plan gratuito y, tras un rato sin uso, tarda en arrancar.
 - **Cliente del CRM:** si la conexión falla o responde 502/503/504, reintenta durante unos 2 minutos (5, 10, 20, 30 y 45 s). El tiempo de espera de cada petición sube a 60 s. Si una lectura agota el tiempo, se reintenta; si es una escritura, no, porque pudo haberse guardado.
 - **Piloto:** si aun así una vuelta no alcanza el CRM, vuelve a intentarlo a los 10 minutos, sin esperar la hora.
 
 **Google Maps por niveles (2026-10-20):** el mensaje cambia según la nota y las reseñas de Google Maps.
 - **Le va bien** (4★ o más y 100 reseñas o más): ver abajo.
-- **Bien encaminado** (4★ o más y entre 20 y 99 reseñas): se le reconoce la buena nota y se le ofrece crecer en reseñas; esos clientes contentos vuelven y traen a otros a la página de ventas que le hacemos.
+- **Bien encaminado** (4★ o más y entre 20 y 99 reseñas): se le reconoce la buena nota y se le ofrece crecer en reseñas; esos clientes contentos vuelven y traen a otros.
 - **Nota baja** (menos de 4★): no se menciona la calificación; el QA lo controla.
 - **Le falta** (menos de 20 reseñas): visibilidad en Maps, como antes.
 
 Se retiraron 7 mensajes de negocios bien encaminados para redactarlos de nuevo.
 
 **A quien ya le va bien en Google Maps no se le vende Google Maps (2026-10-20):** con 4 estrellas o más y 100 reseñas o más (lo que escribe la importación de Google Maps en las notas), la ficha lo dice.
-- **Estratega:** el ángulo pasa a ser convertir esas visitas en pedidos o reservas con una web propia o una tienda.
+- **Estratega:** el ángulo pasa a ser que su página haga que quien lo encuentra vea la carta, las fotos, el horario y cómo llegar, y termine yendo o pidiendo.
 - **Datos de mercado:** no se cita el del perfil de Google Maps.
-- **QA:** rechaza el mensaje si igual le ofrece Maps o «que te encuentren en Google».
+- **QA:** rechaza el mensaje si igual le ofrece su perfil de Google Maps o «visible en Google».
 - **Ya redactados:** se retiraron 4 (La Dolce Vita, Moka, Sexto Sentido y Frida Bistro) para redactarlos de nuevo. El caso salió de La Dolce Vita: el mensaje le decía «tienes 4,5 con 539 reseñas» y le ofrecía «tu negocio bien configurado en Google Maps».
 
 **Canal y cupos de Groq (2026-10-20):**
@@ -36,7 +44,8 @@ Se retiraron 7 mensajes de negocios bien encaminados para redactarlos de nuevo.
   1. investiga los negocios pendientes;
   2. busca negocios nuevos si hace falta reserva, y los investiga;
   3. prioriza;
-  4. redacta los mensajes del día, incluidos los toques con propuesta y las respuestas con precio.
+  4. retira los mensajes sin enviar redactados con una versión anterior de la guía;
+  5. redacta los mensajes del día, incluidos los toques con propuesta y las respuestas con precio.
 - **Tú** solo entras a **«Para enviar»**, que ahora es la pestaña que abre la app.
 - **Barra de arriba:** tiene el interruptor, «Correr ahora» (también fuera de horario) y el resultado de cada paso de la última vuelta.
 - **Límites:** los cupos de siempre (importación diaria, correos por calentamiento, mensajes asistidos) siguen mandando, así que no se gasta más de lo configurado. Si apagas el piloto, cada etapa vuelve a esperar su botón.
@@ -102,7 +111,7 @@ Lo que el modelo no pueda clasificar queda en «Para revisar». Las respuestas d
 - **corrector** local (Ollama `qwen3:14b`, con `qwen3:8b` de respaldo);
 - **QA** en código: longitud, líneas, jerga técnica, «solo», mezcla de tú y ustedes, llamada a la acción, enlaces, precios y salida amable;
 - **verificador de hechos** (`qwen/qwen3.8-27b`, key C): lo que se dice del negocio sale de la ficha y las cifras, de `contenido/datos-de-mercado.md`;
-- **supervisor comercial** (`gpt-oss-120b`, key B) y **de marca y riesgo** (`qwen3.8-27b`, key C), con 12 puntos: se aprueba si todos tienen 4 o más.
+- **supervisor comercial** (`gpt-oss-120b`, key B) y **de marca y riesgo** (`qwen3.8-27b`, key C), con 13 puntos: se aprueba si todos tienen 4 o más.
 
 Hay hasta 4 intentos; el redactor recibe todos los errores anteriores. Si no se aprueba, el negocio queda **aplazado** al final de la cola. En WhatsApp, «Abrir WhatsApp con el mensaje» abre el chat con el texto escrito; en Instagram y en el correo, se copia. Al pulsar **«Ya lo envié»**, el bot toma el negocio en el CRM, lo pasa a Contactado, guarda el mensaje como interacción y crea el seguimiento del día 3. La guía de los mensajes (`contenido/mensaje.md`) y los datos con fuente (`contenido/datos-de-mercado.md`) se editan sin reiniciar. El priorizador no selecciona negocios con probabilidad de respuesta por debajo de 40 (configurable).
 
@@ -229,7 +238,7 @@ PrisBots/
     jobs/                trabajo en segundo plano con progreso (buscador, priorizador y redacción)
     content/             lectura de la guía, los datos de mercado y la firma
     agents/              estratega, redactor, corrector, QA, verificador de hechos y supervisores
-    composition/         orquestación de la redacción (hasta 4 intentos) y destinatario de cada mensaje
+    composition/         orquestación de la redacción (hasta 4 intentos), retiro por versión de la guía y destinatario de cada mensaje
     execution/           «Ya lo envié»: registro en el CRM y seguimiento del día 3 (con reintento si el CRM falla)
     mail/                SMTP (Nodemailer), correo en texto + HTML ligero y comprobación de SPF/DKIM/DMARC
     sending/             reglas de envío (horario, separación, cupo, calentamiento) y programador de correos
@@ -238,7 +247,7 @@ PrisBots/
     proposal/            propuesta: contenido, imagen (Satori + resvg), PDF (PDFKit) y logos de los negocios
     autopilot/           piloto automático: encadena prospección, investigación, priorización y redacción cada hora
     prospecting/         bot prospector: planificador y búsqueda en Prospectar (7a); investigación, filtro, ficha para la IA, controles y registro (7b)
-    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run · GET /api/outbox · POST /api/outbox/compose · POST /api/outbox/{id}/sent · POST /api/outbox/{id}/send · POST /api/outbox/{id}/cancel · POST /api/outbox/{id}/crm-retry · POST /api/outbox/{id}/discard · POST /api/mail/test · GET /api/replies · POST /api/replies/check · POST /api/replies/manual · POST /api/replies/{id}/classify · GET /api/proposal/drafts/{id}/image · GET /api/proposal/drafts/{id}/pdf · GET y POST /api/proposal/logos/{leadId} · POST /api/proposal/logos/{leadId}/auto · POST /api/proposal/logos/{leadId}/remove · GET /api/prospecting · POST /api/prospecting/run · POST /api/prospecting/investigate · POST /api/prospecting/doubts/{leadId}/continue · POST /api/prospecting/doubts/{leadId}/discard · GET /api/autopilot · POST /api/autopilot/run
+    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run · GET /api/outbox · POST /api/outbox/compose · POST /api/outbox/{id}/sent · POST /api/outbox/{id}/send · POST /api/outbox/{id}/cancel · POST /api/outbox/{id}/crm-retry · POST /api/outbox/{id}/redraft · POST /api/outbox/{id}/discard · POST /api/mail/test · GET /api/replies · POST /api/replies/check · POST /api/replies/manual · POST /api/replies/{id}/classify · GET /api/proposal/drafts/{id}/image · GET /api/proposal/drafts/{id}/pdf · GET y POST /api/proposal/logos/{leadId} · POST /api/proposal/logos/{leadId}/auto · POST /api/proposal/logos/{leadId}/remove · GET /api/prospecting · POST /api/prospecting/run · POST /api/prospecting/investigate · POST /api/prospecting/doubts/{leadId}/continue · POST /api/prospecting/doubts/{leadId}/discard · GET /api/autopilot · POST /api/autopilot/run
     localOnly.ts         solo acepta peticiones de la propia interfaz local
     index.ts             servidor Hono, solo en 127.0.0.1
   web/src/

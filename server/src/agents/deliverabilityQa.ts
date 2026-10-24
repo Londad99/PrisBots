@@ -44,8 +44,22 @@ const USTEDES_PATTERN = words(
 const TU_PATTERN = words('tienes|tendrás|tendrías|recibes|puedes|podrás|tu|tus|te')
 /** Llamada a la acción de contenido/mensaje.md: consulta gratis con un ingeniero. */
 const CTA_PATTERN = /consulta[^.\n]{0,30}gratis[^.\n]{0,40}ingenier/i
-/** Venderle Google Maps o «que te encuentren en Google» a quien ya le va bien ahí. */
-const MAPS_PITCH = /(configurad\w*|completo|optimizad\w*|perfil)[^.\n]{0,25}google maps|visible en google|(que te encuentren|aparecer|aparezcas)[^.\n]{0,25}google|m[aá]s posibilidades de que los clientes lo visiten/i
+/** El cierre invita a responder con una pregunta corta, no con una afirmación. */
+const QUESTION_PATTERN = /¿[^?\n]{3,}\?/
+/** Venderle su perfil de Google Maps a quien ya le va bien ahí. */
+const MAPS_PITCH = /(configurad\w*|completo|optimizad\w*|perfil)[^.\n]{0,25}google|visible en google|m[aá]s posibilidades de que los clientes lo visiten/i
+/** Supone un problema que la ficha no muestra, o reprocha: «te cuesta», «no logras», «estás perdiendo»… */
+const ASSUMPTION_PATTERN = new RegExp(
+  [
+    /\b(?:te|le|les)\s+(?:cuesta|cuesta\s+mucho|falta)\b/.source,
+    /\bno\s+(?:logras|has\s+podido|has\s+logrado|sabes)\b/.source,
+    /\b(?:est[aá]s|est[aá]n)\s+perdiendo\b/.source,
+    /\btienes\s+(?:problemas|dificultades)\s+para\b/.source,
+  ].join('|'),
+  'iu',
+)
+/** «Convertir esas visitas en pedidos»: no se entiende de qué visitas habla. */
+const VISITS_PATTERN = /\b(?:convertir|conviertas?|convertimos)\b[^.\n]{0,30}\bvisitas\b|\bvisitas\b[^.\n]{0,30}\b(?:en|a)\s+(?:pedidos|reservas|clientes)\b/i
 const RATING_MENTION = /estrellas|calificaci[oó]n|valoraci[oó]n|rese[ñn]as|\b[1-3][.,]\d\b/i
 const BOT_PATTERN = /\b(soy un bot|somos bots|inteligencia artificial|asistente virtual|chatgpt)\b/i
 const OPT_OUT_PATTERN = new RegExp(
@@ -129,19 +143,28 @@ export function checkDeliverability(draft: Draft, channel: Exclude<Channel, 'NON
     problems.push(`Lenguaje técnico que el dueño puede no entender: ${jargon.join(', ')}. Usa las palabras sencillas de la guía.`)
   }
   if (ONLY_PATTERN.test(draft.body)) problems.push('Quita «solo» / «únicamente»: el negocio casi siempre tiene otros canales (el local, el teléfono).')
+  if (ASSUMPTION_PATTERN.test(draft.body)) {
+    problems.push('No supongas problemas ni reproches («te cuesta», «no logras», «estás perdiendo»…): la ficha no lo dice. Cuenta el hecho y lo que gana.')
+  }
+  if (VISITS_PATTERN.test(draft.body)) {
+    problems.push('No hables de «convertir visitas» en pedidos o reservas: no se entiende. Di qué ve quien te encuentra y cómo pide o reserva.')
+  }
   const ownWords = context?.factText ? draft.body.replace(context.factText, '') : draft.body
   if (USTEDES_PATTERN.test(ownWords) && TU_PATTERN.test(ownWords)) {
     problems.push('Mezcla «tú» con «ustedes» (p. ej. «tienen»… «tendrás»): tutea en todo el mensaje.')
   }
   if (context?.strongGoogleMaps && MAPS_PITCH.test(draft.body)) {
-    problems.push('Ya le va bien en Google Maps (buena valoración y muchas reseñas): no le ofrezcas Google Maps ni que lo encuentren. Ofrécele convertir esas visitas en pedidos o reservas con su propia web.')
+    problems.push('Ya le va bien en Google Maps (buena valoración y muchas reseñas): no le ofrezcas configurar su perfil ni visibilidad en Maps. Su página debe hacer que quien lo encuentra termine yendo o pidiendo.')
   }
   if (context?.lowGoogleRating && RATING_MENTION.test(draft.body)) {
     problems.push('No menciones su calificación ni sus reseñas de Google: es baja, y abrir con eso no ayuda.')
   }
   if (BOT_PATTERN.test(draft.body)) problems.push('No se menciona que el mensaje lo escribe un bot o una IA.')
   if ((reply || touch !== FAREWELL_TOUCH) && !CTA_PATTERN.test(draft.body)) {
-    problems.push('La llamada a la acción debe decir: «Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros».')
+    problems.push('La llamada a la acción debe ofrecer la consulta inicial gratis con uno de nuestros ingenieros.')
+  }
+  if ((reply || touch !== FAREWELL_TOUCH) && !QUESTION_PATTERN.test(draft.body)) {
+    problems.push('El cierre debe ser una pregunta fácil de contestar («¿Te parece si agendamos una llamada corta?»), no una afirmación.')
   }
   if (!reply && !OPT_OUT_PATTERN.test(draft.body)) {
     problems.push(`Falta la salida amable al final, por ejemplo ${OPT_OUT_EXAMPLE}`)

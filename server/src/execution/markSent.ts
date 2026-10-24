@@ -1,6 +1,6 @@
 import { crm } from '../crm/crmClient.js'
-import { getDraft, updateDraft, type DraftRecord } from '../db/drafts.js'
-import { getLeadState, logLeadEvent, saveLeadState } from '../db/leadState.js'
+import { getDraft, sentThread, updateDraft, type DraftRecord } from '../db/drafts.js'
+import { getLeadState, logLeadEvent, saveLeadState, type LeadStage } from '../db/leadState.js'
 
 /**
  * Agente 13 (código): registra en el CRM un mensaje que ya enviaste.
@@ -125,6 +125,29 @@ async function registerProposalReply(draft: DraftRecord): Promise<void> {
     dueDate: colombiaDatePlusDays(PROPOSAL_FOLLOW_UP_DAYS),
     priority: 'ALTA',
   })
+}
+
+/** A qué etapa vuelve el negocio para que se redacte otra vez, sin tocar lo ya enviado. */
+function stageAfterRedraft(draft: DraftRecord): LeadStage {
+  if (draft.kind === 'RESPUESTA') return 'POR_RESPONDER'
+  return draft.touch > 0 || sentThread(draft.leadId).length > 0 ? 'SEGUIMIENTO_PENDIENTE' : 'SELECCIONADO'
+}
+
+/**
+ * Retira un mensaje no enviado y devuelve el negocio a la cola para redactarlo otra vez.
+ * Es distinto de «No contactar»: aquí el negocio sigue vivo.
+ */
+export function redraftDraft(draftId: number): DraftRecord {
+  const draft = getDraft(draftId)
+  if (!draft) throw new SendError('El mensaje no existe.', 404)
+  if (draft.status === 'ENVIADO') throw new SendError('Ese mensaje ya se envió.', 409)
+  if (draft.status === 'EN_CURSO') throw new SendError('Ese mensaje se está redactando.', 409)
+  const redrafted: DraftRecord = { ...draft, status: 'DESCARTADO', error: null, sendAfter: null }
+  updateDraft(redrafted)
+  const state = getLeadState(draft.leadId)
+  if (state) saveLeadState({ ...state, stage: stageAfterRedraft(draft), updatedAt: new Date().toISOString() })
+  logLeadEvent(draft.leadId, 'tú', 'REDACTAR_DE_NUEVO', { draftId })
+  return redrafted
 }
 
 /** No contactar este negocio (lo decides tú en la bandeja). Solo cambia PrisBots, no el CRM. */

@@ -17,7 +17,7 @@ export const CHECKLIST = [
   'El paquete encaja con los problemas de la ficha.',
   'Se dirige al negocio (o a su contacto) por su nombre y menciona algo concreto suyo.',
   'Tono profesional y cercano, sin exageraciones ni resultados garantizados o medibles. Los beneficios cualitativos que pide la guía (más público, más clientes, más ventas en línea) SÍ están permitidos.',
-  'Una sola llamada a la acción: la consulta inicial gratis con un ingeniero.',
+  'Una sola llamada a la acción: la consulta inicial gratis con un ingeniero, como pregunta fácil de contestar.',
   'Se lee natural en el canal (las palabras y las líneas ya las verificó el código: no las penalices).',
   'Ortografía, tildes y puntuación perfectas en español de Colombia.',
   'Sin precios.',
@@ -25,12 +25,13 @@ export const CHECKLIST = [
   'Sigue la estructura de la guía: presentación, observación, mejora con el paquete, llamada a la acción.',
   'No dice ser un bot ni firma con el nombre de una persona.',
   'Si hay cifras, son solo las del dato de mercado aprobado y citan su fuente.',
+  'No supone problemas ni dificultades que la ficha no muestre, y no reprocha nada al negocio.',
 ] as const
 
 /** Puntos en los que se fija cada supervisor (1-based). Los dos califican todos. */
-const FOCUS = {
+export const FOCUS = {
   commercial: [2, 3, 5, 6, 10],
-  brand: [1, 4, 7, 8, 9, 11, 12],
+  brand: [1, 4, 7, 8, 9, 11, 12, 13],
 }
 
 export interface Review {
@@ -44,7 +45,7 @@ export interface Review {
 /** Nota mínima en cualquier punto para aprobar (DISENO.md, sección 9). */
 export const MIN_SCORE = 4
 
-const reviewSchema = z.object({
+export const reviewSchema = z.object({
   aprobado: z.boolean(),
   notas: z.array(z.number().int().min(1).max(5)).length(CHECKLIST.length),
   comentarios: z.array(z.string()).default([]),

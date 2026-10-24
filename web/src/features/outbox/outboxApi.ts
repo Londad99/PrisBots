@@ -30,4 +30,5 @@ export const useMarkSent = () => useOutboxMutation<number, OutboxDraft>((id) => 
 export const useScheduleEmail = () => useOutboxMutation<number, OutboxDraft>((id) => api.post<OutboxDraft>(`/outbox/${id}/send`))
 export const useCancelScheduled = () => useOutboxMutation<number, OutboxDraft>((id) => api.post<OutboxDraft>(`/outbox/${id}/cancel`))
 export const useRetryCrm = () => useOutboxMutation<number, OutboxDraft>((id) => api.post<OutboxDraft>(`/outbox/${id}/crm-retry`))
+export const useRedraft = () => useOutboxMutation<number, OutboxDraft>((id) => api.post<OutboxDraft>(`/outbox/${id}/redraft`))
 export const useDiscardDraft = () => useOutboxMutation<number, OutboxDraft>((id) => api.post<OutboxDraft>(`/outbox/${id}/discard`))

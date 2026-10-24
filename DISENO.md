@@ -517,14 +517,18 @@ Se revisó la documentación de Meta (API de Instagram con inicio de sesión con
 - **Las escrituras que agotan el tiempo no se reintentan:** pudieron haberse guardado, y repetirlas duplicaría datos.
 - **Si aun así una vuelta no llega al CRM,** el piloto la repite a los 10 minutos.
 
-## 17 octodecies. Calidad de los mensajes, pendiente (2026-10-24)
+## 17 octodecies. Mensajes más persuasivos (2026-10-24)
 
-El dueño encontró mensajes aprobados con 5/5 pero mal planteados.
-- **Negocios FUERTE:** se les ofrecía «convertir esas visitas en pedidos y reservas», que no tiene sentido para un negocio que ya recibe clientes.
-- **Suposiciones:** «te cuesta convertir…» supone un problema que la ficha no muestra y suena a reproche.
-- **Cierre:** genérico y sin invitación clara.
+El dueño encontró mensajes aprobados con 5/5 pero mal planteados. Se corrigieron el ángulo, las suposiciones, la variedad y el cierre, y se añadió una forma de rehacer lo ya redactado.
 
-La tarea está en `docs/tareas/mensajes-mas-persuasivos.md`.
+- **Negocios FUERTE:** se quitó «convertir esas visitas en pedidos o reservas» de la ficha, el estratega, el analista de prospección y el QA. El ángulo nuevo reconoce, sin adular, que el negocio ya tiene la confianza del público; su página es la vitrina para quien ya lo está decidiendo: ve la carta, las fotos, el horario y cómo llegar, y pide por WhatsApp o reserva. También ayuda a que lo encuentren por su nombre y por lo que vende. La metáfora del «empleado que hace publicidad todo el día, todos los días del año, sin pagarle sueldo» es uno de los ángulos, no la plantilla de todos los mensajes.
+- **EN_CAMINO:** se simplificó a reconocer la buena nota y a crecer en reseñas, sin la frase forzada de «la página de ventas».
+- **Sin suposiciones ni reproches:** el QA rechaza con expresiones regulares «te cuesta», «no logras», «estás perdiendo», «te falta», «no has podido», «tienes problemas para», «no sabes» y «convertir visitas». «No encontramos tu página» sigue siendo un hecho válido. El `CHECKLIST` de los supervisores tiene el punto 13 y el foco de marca lo incluye; una prueba comprueba que `FOCUS` y el esquema siguen cuadrando.
+- **Ángulos:** la lista vive en `contenido/mensaje.md` (`vitrina`, `empleado`, `busqueda`, `pedidos`, `clientes`) y se lee en cada uso. El estratega devuelve `angleId`; el código lo normaliza contra la lista y lo guarda en la estrategia del mensaje para medir después cuál responde mejor (fase 7c).
+- **Beneficio concreto:** la guía y el estratega piden un beneficio para el tipo de negocio, no «aumentar tus ventas». El asunto del correo es corto y concreto, sin repetir el ángulo como eslogan.
+- **Cierre:** se mantiene una sola llamada a la acción, la consulta inicial gratis con un ingeniero, pero como pregunta fácil de contestar. El QA exige una pregunta donde antes exigía la afirmación; los toques 1 y 2 siguen la misma regla y el toque 3 sigue sin llamada a la acción.
+- **«Redactar de nuevo»:** `POST /api/outbox/{id}/redraft` marca el mensaje como `DESCARTADO` y devuelve el negocio a la cola (`SELECCIONADO`, `SEGUIMIENTO_PENDIENTE` o `POR_RESPONDER`, según el caso). Es distinto de «No contactar», que saca al negocio. El botón está en «Para enviar», en los programados y en los aplazados.
+- **Versión de texto:** `DRAFT_TEXT_VERSION = 2` y la migración 9 añaden `draft.text_version` (por defecto 1). Los mensajes nuevos nacen con 2. Al arrancar, el piloto retira los `APROBADO`/`PROGRAMADO` de tipo `CONTACTO` con versión anterior y los rehace; nunca toca los enviados ni las respuestas. Así el piloto rehace solo lo que está en «Para enviar», sin borrar conversaciones.
 
 ## 18. Decisiones pendientes
 

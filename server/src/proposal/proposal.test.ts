@@ -22,6 +22,7 @@ const servicePackage: ServicePackage = {
 }
 const strategy: Strategy = {
   packageId: 'presencia-digital',
+  angleId: 'vitrina',
   angle: 'Sin web',
   observations: ['No tiene página web', 'Tiene 120 reseñas en Google', 'Publica poco en Instagram'],
   benefit: 'Que lo encuentren',

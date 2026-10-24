@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { checkDeliverability, countWords, greetsByName } from '../agents/deliverabilityQa.js'
-import { feedbackFrom, MIN_SCORE, type Review } from '../agents/supervisors.js'
-import { parseMarketFacts } from '../content/content.js'
+import { CHECKLIST, FOCUS, feedbackFrom, MIN_SCORE, reviewSchema, type Review } from '../agents/supervisors.js'
+import { loadMessageGuide, parseAngleIds, parseMarketFacts } from '../content/content.js'
 import { open, useDatabase } from '../db/database.js'
 import { activeDraftFor, createDraft, listDrafts, updateDraft } from '../db/drafts.js'
 import type { LeadState } from '../db/leadState.js'
@@ -15,7 +15,7 @@ const OPT_OUT = 'Si no es de tu interés, no te volvemos a escribir.'
 /** Un mensaje de chat válido en 4 líneas con la salida amable dada. */
 const chat = (optOut: string, wordCount = 60) => `Hola, equipo de La Espiga.
 ${words(wordCount - 15)}.
-Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros.
+¿Te parece si agendamos una llamada corta? Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros.
 ${optOut}`
 
 test('QA: aprueba un WhatsApp correcto y señala cada regla rota', () => {
@@ -78,7 +78,7 @@ test('el priorizador no gasta el cupo en negocios con respuesta muy baja', () =>
 })
 
 test('QA: el asunto del correo es corto y sin palabras de spam', () => {
-  const body = `Hola, Marta. ${words(100)}. Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros. ${OPT_OUT}`
+  const body = `Hola, Marta. ${words(100)}. ¿Te parece si agendamos una llamada corta? Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros. ${OPT_OUT}`
   assert.deepEqual(checkDeliverability({ subject: 'Una idea para La Espiga', body }, 'EMAIL'), [])
   const problems = checkDeliverability({ subject: 'OFERTA GRATIS para tu negocio hoy mismo ya', body }, 'EMAIL')
   assert.ok(problems.some((problem) => problem.includes('Asunto largo')))
@@ -86,15 +86,45 @@ test('QA: el asunto del correo es corto y sin palabras de spam', () => {
   assert.equal(countWords('  dos   palabras '), 2)
 })
 
+test('QA: el cierre debe ser una pregunta fácil de contestar', () => {
+  const withoutQuestion = `Hola, equipo de La Espiga.
+${words(40)}.
+Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros.
+${OPT_OUT}`
+  const problems = checkDeliverability(
+    { subject: null, body: withoutQuestion },
+    'WHATSAPP',
+    { businessName: 'La Espiga', contactName: null },
+  )
+  assert.ok(problems.some((problem) => problem.includes('pregunta')))
+  assert.deepEqual(checkDeliverability({ subject: null, body: chat(OPT_OUT) }, 'WHATSAPP', { businessName: 'La Espiga', contactName: null }), [])
+})
+
 test('los supervisores: un rechazo se convierte en correcciones concretas', () => {
   const reviews: Review[] = [
-    { supervisor: 'comercial', approved: true, scores: Array(12).fill(5), comments: [] },
-    { supervisor: 'marca', approved: false, scores: [5, 5, 5, MIN_SCORE - 1, 5, 5, 5, 5, 5, 5, 5, 5], comments: ['Quita «el mejor de Cúcuta».'] },
+    { supervisor: 'comercial', approved: true, scores: Array(13).fill(5), comments: [] },
+    { supervisor: 'marca', approved: false, scores: [5, 5, 5, MIN_SCORE - 1, 5, 5, 5, 5, 5, 5, 5, 5, 5], comments: ['Quita «el mejor de Cúcuta».'] },
   ]
   const feedback = feedbackFrom(reviews)
   assert.equal(feedback.length, 2)
   assert.ok(feedback[0]?.includes('nota 3'))
   assert.ok(feedback[1]?.includes('el mejor de Cúcuta'))
+})
+
+test('la lista de supervisores incluye las suposiciones y el esquema cuadra con ella', () => {
+  const assumption = CHECKLIST.findIndex((item) => item.includes('No supone problemas')) + 1
+  assert.ok(assumption > 0)
+  assert.ok(FOCUS.brand.includes(assumption))
+  assert.ok(CHECKLIST[4]?.includes('pregunta fácil de contestar'))
+  for (const index of [...FOCUS.commercial, ...FOCUS.brand]) assert.ok(index >= 1 && index <= CHECKLIST.length)
+  const scores = Array(CHECKLIST.length).fill(5)
+  assert.equal(reviewSchema.safeParse({ aprobado: true, notas: scores, comentarios: [] }).success, true)
+  assert.equal(reviewSchema.safeParse({ aprobado: true, notas: scores.slice(0, -1), comentarios: [] }).success, false)
+})
+
+test('la guía define los ángulos y el estratega lee sus ids', async () => {
+  assert.deepEqual(parseAngleIds(await loadMessageGuide()), ['vitrina', 'empleado', 'busqueda', 'pedidos', 'clientes'])
+  assert.deepEqual(parseAngleIds('# Guía sin ángulos'), ['vitrina', 'empleado', 'busqueda', 'pedidos', 'clientes'])
 })
 
 test('datos de mercado: lista vacía por defecto y error claro si el formato es malo', () => {

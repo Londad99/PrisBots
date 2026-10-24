@@ -3,7 +3,7 @@ import { composeJob, pendingToCompose, startComposition } from '../composition/c
 import { assistedLink } from '../composition/recipient.js'
 import { listDrafts, type DraftRecord } from '../db/drafts.js'
 import { getInboxMessage } from '../db/inbox.js'
-import { discardDraft, markSent, retryCrmRegistration, SendError } from '../execution/markSent.js'
+import { discardDraft, markSent, redraftDraft, retryCrmRegistration, SendError } from '../execution/markSent.js'
 import type { JobState } from '../jobs/backgroundJob.js'
 import { cancelScheduled, scheduleEmail } from '../sending/emailScheduler.js'
 import { getSettings } from '../settings/settingsStore.js'
@@ -66,6 +66,7 @@ export const outboxRoutes = new Hono()
   .post('/:id/send', (c) => handle(c.req.param('id'), scheduleEmail))
   .post('/:id/cancel', (c) => handle(c.req.param('id'), cancelScheduled))
   .post('/:id/crm-retry', (c) => handle(c.req.param('id'), retryCrmRegistration))
+  .post('/:id/redraft', (c) => handle(c.req.param('id'), redraftDraft))
   .post('/:id/discard', (c) => handle(c.req.param('id'), discardDraft))
 
 type DraftAction = (id: number) => DraftRecord | Promise<DraftRecord>

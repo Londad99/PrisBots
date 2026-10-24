@@ -41,6 +41,8 @@ export interface OutboxDraft {
   /** RESPUESTA: contesta a quien mostró interés, con la propuesta y el precio. */
   kind: 'CONTACTO' | 'RESPUESTA'
   inboxId: number | null
+  /** Versión de la guía con la que se redactó. */
+  textVersion: number
   link: string | null
   theirMessage: string | null
 }

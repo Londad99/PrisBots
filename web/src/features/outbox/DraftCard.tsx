@@ -1,6 +1,6 @@
 import { Alert, Badge, Button, Card, CopyButton, Group, Stack, Text } from '@mantine/core'
-import { Check, CircleAlert, Copy, ExternalLink, Send, X } from 'lucide-react'
-import { useDiscardDraft, useMarkSent, useScheduleEmail } from './outboxApi'
+import { Check, CircleAlert, Copy, ExternalLink, RotateCcw, Send, X } from 'lucide-react'
+import { useDiscardDraft, useMarkSent, useRedraft, useScheduleEmail } from './outboxApi'
 import { ProposalImage } from './ProposalImage'
 import { CHANNEL_META, type OutboxDraft } from './types'
 
@@ -17,9 +17,10 @@ function badgeLabel(draft: OutboxDraft): string | null {
 export function DraftCard({ draft, dryRun }: { draft: OutboxDraft; dryRun: boolean }) {
   const markSent = useMarkSent()
   const discard = useDiscardDraft()
+  const redraft = useRedraft()
   const schedule = useScheduleEmail()
   const fullText = [draft.body, draft.signature].filter(Boolean).join('\n\n')
-  const error = markSent.error ?? discard.error ?? schedule.error
+  const error = markSent.error ?? discard.error ?? redraft.error ?? schedule.error
 
   return (
     <Card withBorder padding="lg">
@@ -116,6 +117,16 @@ export function DraftCard({ draft, dryRun }: { draft: OutboxDraft; dryRun: boole
           {draft.channel === 'EMAIL' ? 'Ya lo envié a mano' : 'Ya lo envié'}
         </Button>
         <Button
+          variant="light"
+          color="blue"
+          leftSection={<RotateCcw size={16} aria-hidden />}
+          aria-label={`Redactar de nuevo el mensaje para ${draft.business}`}
+          loading={redraft.isPending}
+          onClick={() => redraft.mutate(draft.id)}
+        >
+          Redactar de nuevo
+        </Button>
+        <Button
           variant="subtle"
           color="gray"
           leftSection={<X size={16} aria-hidden />}
@@ -170,16 +181,30 @@ function average(scores: number[]): string {
 /** Lo último que impidió aprobarlo, para entender por qué se aplazó. */
 export function PostponedItem({ draft }: { draft: OutboxDraft }) {
   const discard = useDiscardDraft()
+  const redraft = useRedraft()
   const last = draft.history[draft.history.length - 1]
   return (
     <Stack gap={4} py="xs" style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}>
-      <Group justify="space-between" wrap="nowrap">
+      <Group justify="space-between" wrap="wrap">
         <Text size="sm" fw={500}>
           {draft.business}
         </Text>
-        <Button size="compact-xs" variant="subtle" color="gray" loading={discard.isPending} onClick={() => discard.mutate(draft.id)}>
-          No contactar
-        </Button>
+        <Group gap={6} wrap="wrap" justify="flex-end">
+          <Button
+            size="compact-xs"
+            variant="light"
+            color="blue"
+            leftSection={<RotateCcw size={14} aria-hidden />}
+            aria-label={`Redactar de nuevo el mensaje para ${draft.business}`}
+            loading={redraft.isPending}
+            onClick={() => redraft.mutate(draft.id)}
+          >
+            Redactar de nuevo
+          </Button>
+          <Button size="compact-xs" variant="subtle" color="gray" loading={discard.isPending} onClick={() => discard.mutate(draft.id)}>
+            No contactar
+          </Button>
+        </Group>
       </Group>
       {last?.problems.slice(0, 3).map((problem) => (
         <Text key={problem} size="xs" c="dimmed">

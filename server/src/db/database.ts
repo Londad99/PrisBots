@@ -149,6 +149,10 @@ const MIGRATIONS: string[] = [
      updated_at  TEXT    NOT NULL
    );
    CREATE INDEX idx_prospect_lead_outcome ON prospect_lead (outcome, updated_at);`,
+
+  // Versión de la guía con la que se redactó cada mensaje: el piloto retira de «Para enviar» lo viejo.
+  `ALTER TABLE draft ADD COLUMN text_version INTEGER NOT NULL DEFAULT 1;
+   CREATE INDEX idx_draft_text_version ON draft(status, text_version);`,
 ]
 
 let database: DatabaseSync | null = null

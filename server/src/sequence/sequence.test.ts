@@ -10,7 +10,7 @@ const words = (count: number) => Array.from({ length: count }, (_, index) => `pa
 const context = (touch: number) => ({ businessName: 'La Espiga', contactName: null, touch })
 
 test('QA de los toques: más cortos, y la despedida no necesita llamada a la acción', () => {
-  const reminder = `Hola, equipo de La Espiga. ${words(25)}. Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros. Si prefieres que no te escribamos más, avísanos.`
+  const reminder = `Hola, equipo de La Espiga. ${words(18)}. ¿Pudiste verlo? Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros. Si prefieres que no te escribamos más, avísanos.`
   assert.deepEqual(checkDeliverability({ subject: null, body: reminder }, 'WHATSAPP', context(1)), [])
   // El mismo texto es demasiado corto para un primer mensaje.
   assert.ok(checkDeliverability({ subject: null, body: reminder }, 'WHATSAPP', context(0)).some((p) => p.startsWith('Muy corto')))
