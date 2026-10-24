@@ -321,29 +321,18 @@ Para los negocios sin correo. Los bots hacen todo el trabajo y **tú solo envía
 
 ## 14. Stack
 
-- **Servidor:** Node 22, TypeScript, Hono, Zod, `better-sqlite3`, Nodemailer (SMTP), ImapFlow (IMAP) y `node-cron`.
-- **LLM:** SDK de Groq (compatible con OpenAI) y Ollama local.
-- **Interfaz:** React, Vite, Mantine (el mismo estilo que el CRM) y TanStack Query.
+- **Servidor:** Node 24, TypeScript 6, Hono, Zod 4, SQLite con `node:sqlite` (sin dependencias nativas), Nodemailer (SMTP), ImapFlow y mailparser (IMAP). Los trabajos periódicos son `setInterval` propios (programador de correos y piloto automático), sin `node-cron`.
+- **LLM:** API de Groq (compatible con OpenAI, con `fetch`) y Ollama local.
+- **Interfaz:** React 19, Vite 8, Mantine 8 (el mismo estilo que el CRM) y TanStack Query 5.
 - **Formato:** librería oficial de TOON.
-- **Correo:** React Email.
+- **Correo:** texto + HTML ligero armado a mano (`server/src/mail/emailContent.ts`); se descartó React Email.
+- **Propuesta:** Satori + resvg (imagen) y PDFKit (PDF).
+
+*(Actualizado el 2026-10-24: la primera versión de esta sección era el plan inicial).*
 
 ## 15. Estructura de carpetas
 
-```
-PrisBots/
-  DISENO.md
-  data/                settings.json (ajustes y secretos; fuera de git)
-  paquetes/            presencia-digital.md, ventas-en-linea.md
-  server/
-    crm/               cliente de la API (lista blanca), mapeo a TOON/MD
-    agents/            receptor, estratega, redactor, verificador, corrector, supervisores, seguimiento
-    pipeline/          máquina de estados y orquestador
-    llm/               proveedores (Groq A/B/C, Ollama), reintentos, registro
-    mail/              plantillas React Email, SMTP, IMAP
-    db/                esquema SQLite y migraciones
-    config/            modelos.ts, límites.ts
-  web/                 interfaz React (bandeja, detalle, ajustes)
-```
+La estructura real y al día está en «Estructura» del [README](README.md). Las reglas para trabajar en el código están en [AGENTS.md](AGENTS.md), y las tareas pendientes, en `docs/tareas/`.
 
 ## 16. Fases de implementación
 
@@ -520,6 +509,22 @@ Se revisó la documentación de Meta (API de Instagram con inicio de sesión con
 - **Ahora todo agente usa las tres keys:** primero la de su rol y luego las otras dos como respaldo. El piloto solo pausa cuando no queda ninguna.
 - **El piloto retoma apenas vuelve el cupo,** sin esperar a la siguiente hora.
 - **«Para enviar» con el piloto encendido:** dice cuántos faltan y cuándo los redacta el piloto; el botón queda como «Redactar ahora», para adelantarse.
+
+## 17 septendecies. El CRM duerme (2026-10-20)
+
+- **El CRM está en un plan gratuito de Cloud Run:** tras un rato sin uso se apaga, y el primer pedido lo despierta, con la base de datos incluida. El 2026-10-20 una vuelta del piloto falló con «No se pudo conectar con el CRM» y no redactó nada.
+- **El cliente del CRM espera:** si la conexión falla o responde 502/503/504, reintenta durante unos 2 minutos. Cada petición tiene 60 s de tiempo de espera.
+- **Las escrituras que agotan el tiempo no se reintentan:** pudieron haberse guardado, y repetirlas duplicaría datos.
+- **Si aun así una vuelta no llega al CRM,** el piloto la repite a los 10 minutos.
+
+## 17 octodecies. Calidad de los mensajes, pendiente (2026-10-24)
+
+El dueño encontró mensajes aprobados con 5/5 pero mal planteados.
+- **Negocios FUERTE:** se les ofrecía «convertir esas visitas en pedidos y reservas», que no tiene sentido para un negocio que ya recibe clientes.
+- **Suposiciones:** «te cuesta convertir…» supone un problema que la ficha no muestra y suena a reproche.
+- **Cierre:** genérico y sin invitación clara.
+
+La tarea está en `docs/tareas/mensajes-mas-persuasivos.md`.
 
 ## 18. Decisiones pendientes
 

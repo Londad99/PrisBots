@@ -205,7 +205,9 @@ El puerto del servidor se puede cambiar con la variable `PRISBOTS_PORT` (y el pr
 
 ```
 PrisBots/
-  DISENO.md              diseño completo (agentes, flujo, límites, fases)
+  AGENTS.md              reglas para los agentes de código (OpenCode, Claude Code): léelo antes de tocar nada
+  DISENO.md              diseño completo (agentes, flujo, límites, fases) y todas las decisiones con fecha
+  docs/tareas/           tareas pendientes (una por archivo) y sus entregas (ENTREGA-*.md)
   paquetes/              un archivo por paquete (cabecera YAML + qué incluye); edítalos sin reiniciar
   contenido/marca/       logo de Prismond para la imagen y el PDF
   contenido/             mensaje.md (primer mensaje), seguimiento.md (toques), respuesta.md (respuesta con propuesta) y datos-de-mercado.md (cifras con fuente)
@@ -240,6 +242,8 @@ PrisBots/
     localOnly.ts         solo acepta peticiones de la propia interfaz local
     index.ts             servidor Hono, solo en 127.0.0.1
   web/src/
+    features/autopilot/  barra del piloto automático (interruptor, «Correr ahora», última vuelta)
+    features/prospecting/ pestaña Prospección (qué buscar, registro, investigación y Dudosos)
     features/intake/     pestaña Negocios (carriles, fichas y lote TOON)
     features/emailFinder/ tarjeta del buscador de correo
     features/prioritization/ pestaña Priorización
