@@ -56,6 +56,8 @@ export interface OutboxResponse {
   postponed: OutboxDraft[]
   sentRecently: OutboxDraft[]
   dryRun: boolean
+  /** Mensajes retirados por la versión nueva de la guía que el piloto está rehaciendo. */
+  retiredForRedraft: number
 }
 
 /** Mismo prefijo que server/src/execution/markSent.ts. */

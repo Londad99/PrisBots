@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { composeJob, pendingToCompose, startComposition } from '../composition/composeJob.js'
 import { assistedLink } from '../composition/recipient.js'
-import { listDrafts, type DraftRecord } from '../db/drafts.js'
+import { listDrafts, retiredPendingCount, type DraftRecord } from '../db/drafts.js'
 import { getInboxMessage } from '../db/inbox.js'
 import { discardDraft, markSent, redraftDraft, retryCrmRegistration, SendError } from '../execution/markSent.js'
 import type { JobState } from '../jobs/backgroundJob.js'
@@ -27,6 +27,8 @@ export interface OutboxResponse {
   sentRecently: OutboxDraft[]
   /** En simulación no sale ningún correo, ni siquiera los programados. */
   dryRun: boolean
+  /** Mensajes retirados por la versión nueva de la guía que el piloto está rehaciendo. */
+  retiredForRedraft: number
 }
 
 function withLink(draft: DraftRecord): OutboxDraft {
@@ -53,6 +55,7 @@ export const outboxRoutes = new Hono()
       postponed: listDrafts(['APLAZADO']).map(withLink),
       sentRecently: listDrafts(['ENVIADO']).slice(0, RECENT_SENT).map(withLink),
       dryRun: (await getSettings()).dryRun,
+      retiredForRedraft: retiredPendingCount(),
     }
     return c.json(body)
   })

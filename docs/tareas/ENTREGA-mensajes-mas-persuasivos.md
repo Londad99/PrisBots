@@ -63,8 +63,9 @@
 - `DRAFT_TEXT_VERSION = 2` en `server/src/db/drafts.ts`.
 - Migración 9 en `server/src/db/database.ts`: `draft.text_version INTEGER NOT NULL DEFAULT 1`.
 - Los mensajes nuevos nacen con 2.
-- `server/src/composition/staleDrafts.ts` retira solo los `APROBADO`/`PROGRAMADO` de tipo `CONTACTO` con versión anterior. Nunca toca enviados ni respuestas.
-- El piloto ejecuta «Actualizar mensajes anteriores» antes de redactar. Así rehace los mensajes de contacto que aún no se han enviado (aprobados o programados), sin borrar conversaciones.
+- `server/src/composition/staleDrafts.ts` retira los `APROBADO`, `PROGRAMADO` y `APLAZADO` de tipo `CONTACTO` con versión anterior. Nunca toca enviados ni respuestas. Un programado se cancela antes con `cancelScheduled`.
+- El piloto ejecuta «Actualizar mensajes anteriores» antes de redactar. Así rehace los mensajes de contacto que aún no se han enviado, sin borrar conversaciones.
+- `retiredPendingCount()` en `db/drafts.ts` cuenta los retirados que todavía esperan su mensaje nuevo (el negocio sigue en la cola y no hay borrador posterior). «Para enviar» lo muestra en un aviso: «Se están rehaciendo N mensajes con las reglas nuevas».
 - El dueño también puede rehacer cualquier mensaje con el botón, sin tocar la base de datos a mano.
 
 ## 2. Decisiones y porqué
@@ -73,7 +74,8 @@
 - **La lista de ángulos se lee de `contenido/mensaje.md`:** el dueño puede editarla sin tocar código. El código solo normaliza el id y guarda el que devolvió el estratega.
 - **El cierre se exige con pregunta en el QA:** es una regla comprobable con código, no solo una recomendación del prompt. Se aplica también a toques 1 y 2, porque la tarea lo pedía; el toque 3 se queda como despedida.
 - **«Redactar de nuevo» no reutiliza `discardDraft`:** descartar saca al negocio; rehacer lo devuelve a la cola. Son dos acciones distintas y debían tener estados distintos.
-- **La versión de texto solo retira `CONTACTO` sin enviar:** una respuesta o un mensaje ya enviado son parte de una conversación; rehacerlos borraría contexto. Los `APLAZADO` tampoco se tocan: ya están fuera de «Para enviar» y el piloto los reintenta por su cuenta.
+- **La versión de texto solo retira `CONTACTO` sin enviar:** una respuesta o un mensaje ya enviado son parte de una conversación; rehacerlos borraría contexto. Los `APLAZADO` sí se retiran: fallaron el QA con la guía anterior y el piloto los vuelve a intentar con la nueva; si vuelven a fallar, quedan aplazados con la versión actual y no se reintentan en bucle.
+- **El aviso se calcula, no se guarda:** no hacía falta otra columna. Se cuentan los `DESCARTADO` con el motivo de versión que no tienen un borrador posterior y cuyo negocio sigue en la cola; al redactarse el mensaje nuevo, el número baja solo.
 - **La migración 9 es nueva y no edita anteriores:** sigue la regla de `database.ts`.
 - **Ajustes menores de 375 px:** al revisar la interfaz, los grupos de acciones de programados y aplazados no envolvían y la barra del piloto y las pestañas podían desbordar. Se cambiaron a `wrap` y la lista de pestañas a desplazamiento horizontal. Son cambios de una línea, sin tocar la lógica.
 
@@ -81,16 +83,16 @@
 
 | Verificación | Resultado |
 |---|---|
-| `npm test` | **117 pruebas, 117 pasan, 0 fallan** |
+| `npm test` | **118 pruebas, 118 pasan, 0 fallan** |
 | `npm run typecheck` | Sin errores (servidor e interfaz) |
 | `npm run lint` | Sin errores ni advertencias |
-| Interfaz a 375 px | Revisada en Chrome con viewport real de 375 px (`Emulation.setDeviceMetricsOverride`): `scrollWidth = 375`, sin desbordamiento. El botón «Redactar de nuevo» se ve y se envuelve bien en listos, programados y aplazados. |
+| Interfaz a 375 px | Revisada en Chrome con viewport real de 375 px (`Emulation.setDeviceMetricsOverride`): `innerWidth = 375` y `scrollWidth = 375`, sin desbordamiento. El botón «Redactar de nuevo» se ve y se envuelve bien en listos, programados y aplazados; el aviso de mensajes que se están rehaciendo se ve completo. |
 | Interfaz de escritorio | Revisada en el navegador de la sesión (1000 px): el botón aparece con su `aria-label` en cada mensaje. |
 
 Pruebas nuevas o actualizadas relevantes:
 
 - `composition/googleMaps.test.ts`: rechazo de VIVANT y NonnaPan, y un mensaje bueno de FUERTE que pasa.
-- `composition/redraft.test.ts`: cambio de estado del mensaje y del negocio, y retiro por versión.
+- `composition/redraft.test.ts`: cambio de estado del mensaje y del negocio; retiro por versión de aprobados, programados y aplazados (sin tocar respuestas ni enviados); y el conteo del aviso, que baja al aparecer el mensaje nuevo o al descartar el negocio.
 - `composition/composition.test.ts`: punto 13, `FOCUS`, longitud del esquema y lectura de los ids de ángulos.
 - `sequence.test.ts`, `composition.test.ts` y `proposal.test.ts`: cierres con pregunta para no romper las pruebas existentes.
 

@@ -60,6 +60,13 @@ export function OutboxPage() {
             Modo simulación: los correos programados no salen hasta que lo desactives en Ajustes.
           </Alert>
         )}
+        {data.retiredForRedraft > 0 && (
+          <Alert color="brand" variant="light" mb="md" icon={<RotateCcw size={16} aria-hidden />}>
+            {data.retiredForRedraft === 1
+              ? 'Se está rehaciendo 1 mensaje con las reglas nuevas.'
+              : `Se están rehaciendo ${data.retiredForRedraft} mensajes con las reglas nuevas.`}
+          </Alert>
+        )}
         {compose.error && (
           <Alert color="red" icon={<CircleAlert size={16} />} mb="md">
             {compose.error.message}

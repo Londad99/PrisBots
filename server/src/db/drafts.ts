@@ -12,6 +12,8 @@ export type DraftStatus = 'EN_CURSO' | 'APROBADO' | 'PROGRAMADO' | 'APLAZADO' | 
 export type DraftKind = 'CONTACTO' | 'RESPUESTA'
 /** Versión de las reglas de redacción. Súbela cuando cambie la guía: el piloto retira lo redactado con una anterior. */
 export const DRAFT_TEXT_VERSION = 2
+/** Motivo con el que queda un mensaje retirado por versión: sirve para avisar en «Para enviar». */
+export const RETIRED_REASON = 'Versión anterior de la redacción'
 
 export interface AttemptLog {
   attempt: number
@@ -152,6 +154,23 @@ export function listDrafts(statuses: DraftStatus[]): DraftRecord[] {
     .prepare(`SELECT * FROM draft WHERE status IN (${placeholders}) ORDER BY updated_at DESC`)
     .all(...statuses) as unknown as Row[]
   return rows.map(fromRow)
+}
+
+/**
+ * Mensajes retirados por versión que todavía esperan su redacción nueva: el negocio volvió a la
+ * cola y aún no tiene un borrador posterior.
+ */
+export function retiredPendingCount(): number {
+  const row = db()
+    .prepare(
+      `SELECT COUNT(*) AS total FROM draft d
+       JOIN lead_state l ON l.lead_id = d.lead_id
+       WHERE d.status = 'DESCARTADO' AND d.error = ?
+         AND l.stage IN ('SELECCIONADO', 'SEGUIMIENTO_PENDIENTE', 'POR_RESPONDER')
+         AND NOT EXISTS (SELECT 1 FROM draft newer WHERE newer.lead_id = d.lead_id AND newer.id > d.id)`,
+    )
+    .get(RETIRED_REASON) as { total: number }
+  return row.total
 }
 
 export function updateDraft(draft: DraftRecord): void {

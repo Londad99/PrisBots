@@ -10,7 +10,7 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 - **Ángulos:** el estratega elige uno de `vitrina`, `empleado`, `busqueda`, `pedidos` y `clientes`, definidos en `contenido/mensaje.md`; el id se guarda con el mensaje para medir después cuál responde mejor.
 - **Cierre:** la consulta inicial gratis se pide como pregunta fácil de contestar («¿Te parece si agendamos una llamada corta?»), no como una afirmación.
 - **«Redactar de nuevo»:** en «Para enviar» (y en programados y aplazados) retira el mensaje y devuelve el negocio a la cola para que el piloto lo rehaga; `POST /api/outbox/{id}/redraft`. Es distinto de «No contactar», que saca al negocio.
-- **Versión de texto 2:** al arrancar, el piloto retira los mensajes sin enviar redactados con la guía anterior y los rehace. No toca los enviados ni las respuestas. Los que ya estaban en «Para enviar» se pueden rehacer a mano con el botón.
+- **Versión de texto 2:** al arrancar, el piloto retira los mensajes sin enviar (en «Para enviar», programados y aplazados) redactados con la guía anterior y los rehace. No toca los enviados ni las respuestas. Mientras los rehace, «Para enviar» avisa cuántos van; los que ya estaban se pueden rehacer a mano con el botón.
 
 **Esperar a que el CRM despierte (2026-10-20):** el CRM está en un plan gratuito y, tras un rato sin uso, tarda en arrancar.
 - **Cliente del CRM:** si la conexión falla o responde 502/503/504, reintenta durante unos 2 minutos (5, 10, 20, 30 y 45 s). El tiempo de espera de cada petición sube a 60 s. Si una lectura agota el tiempo, se reintenta; si es una escritura, no, porque pudo haberse guardado.

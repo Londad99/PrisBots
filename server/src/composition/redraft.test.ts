@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { open, useDatabase } from '../db/database.js'
-import { createDraft, DRAFT_TEXT_VERSION, getDraft, updateDraft, type DraftRecord } from '../db/drafts.js'
+import { createDraft, DRAFT_TEXT_VERSION, getDraft, retiredPendingCount, updateDraft, type DraftRecord } from '../db/drafts.js'
 import { getLeadState, saveLeadState, type LeadStage } from '../db/leadState.js'
 import { redraftDraft } from '../execution/markSent.js'
 import { retireStaleDrafts, staleDrafts } from './staleDrafts.js'
@@ -45,7 +45,7 @@ test('no se puede redactar de nuevo un mensaje ya enviado', () => {
   assert.throws(() => redraftDraft(sent.id), /ya se envió/)
 })
 
-test('la versión nueva retira solo los mensajes de «Para enviar» de la guía anterior', () => {
+test('la versión nueva retira solo los mensajes sin enviar de la guía anterior', () => {
   useDatabase(open(':memory:'))
   lead(10, 'LISTO_PARA_ENVIAR')
   const oldFirst = approved(createDraft(10, 'Viejo primero', 'WHATSAPP', '573001234567'))
@@ -60,13 +60,36 @@ test('la versión nueva retira solo los mensajes de «Para enviar» de la guía 
   const oldReply = approved(createDraft(14, 'Vieja respuesta', 'WHATSAPP', '573001234567', { touch: 0, parentId: null, kind: 'RESPUESTA', inboxId: 1 }))
   lead(15, 'LISTO_PARA_ENVIAR')
   const current = approved(createDraft(15, 'Actual', 'WHATSAPP', '573001234567'), { textVersion: DRAFT_TEXT_VERSION })
+  // Aplazados: si fallaron el QA con la guía anterior, también se rehacen.
+  lead(16, 'APLAZADO')
+  const oldPostponed = approved(createDraft(16, 'Viejo aplazado', 'WHATSAPP', '573001234567'), { status: 'APLAZADO' })
+  lead(17, 'APLAZADO')
+  const currentPostponed = approved(createDraft(17, 'Aplazado actual', 'WHATSAPP', '573001234567'), { status: 'APLAZADO', textVersion: DRAFT_TEXT_VERSION })
+  lead(18, 'POR_RESPONDER')
+  const oldPostponedReply = approved(createDraft(18, 'Vieja respuesta aplazada', 'WHATSAPP', '573001234567', { touch: 0, parentId: null, kind: 'RESPUESTA', inboxId: 1 }), { status: 'APLAZADO' })
 
-  assert.deepEqual(staleDrafts().map((draft) => draft.id).sort(), [oldFirst.id, oldTouch.id, oldScheduled.id].sort())
-  assert.equal(retireStaleDrafts(), 3)
+  assert.deepEqual(
+    staleDrafts().map((draft) => draft.id).sort(),
+    [oldFirst.id, oldTouch.id, oldScheduled.id, oldPostponed.id].sort(),
+  )
+  assert.equal(retiredPendingCount(), 0)
+  assert.equal(retireStaleDrafts(), 4)
   assert.equal(getDraft(oldFirst.id)?.status, 'DESCARTADO')
   assert.equal(getLeadState(10)?.stage, 'SELECCIONADO')
   assert.equal(getLeadState(11)?.stage, 'SEGUIMIENTO_PENDIENTE')
+  assert.equal(getDraft(oldScheduled.id)?.status, 'DESCARTADO')
+  assert.equal(getDraft(oldScheduled.id)?.sendAfter, null)
+  assert.equal(getDraft(oldPostponed.id)?.status, 'DESCARTADO')
+  assert.equal(getLeadState(16)?.stage, 'SELECCIONADO')
   assert.equal(getDraft(oldSent.id)?.status, 'ENVIADO')
   assert.equal(getDraft(oldReply.id)?.status, 'APROBADO')
   assert.equal(getDraft(current.id)?.status, 'APROBADO')
+  assert.equal(getDraft(currentPostponed.id)?.status, 'APLAZADO')
+  assert.equal(getDraft(oldPostponedReply.id)?.status, 'APLAZADO')
+  // Aviso en «Para enviar»: cuenta los retirados que aún no tienen mensaje nuevo.
+  assert.equal(retiredPendingCount(), 4)
+  createDraft(10, 'Nuevo primero', 'WHATSAPP', '573001234567')
+  assert.equal(retiredPendingCount(), 3)
+  lead(11, 'DESCARTADO')
+  assert.equal(retiredPendingCount(), 2)
 })
