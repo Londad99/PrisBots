@@ -16,6 +16,7 @@ export interface StatusResponse {
   dryRun: boolean
   crm: CrmCheck
   groq: { A: CheckResult; B: CheckResult; C: CheckResult }
+  groqBackups: Array<{ role: string; check: CheckResult }>
   brave: CheckResult
   ollama: CheckResult
   smtp: CheckResult

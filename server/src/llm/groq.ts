@@ -11,9 +11,25 @@ const MAX_MINUTE_WAIT_MS = 65_000
 /** Si Groq no dice cuándo vuelve el cupo del día, la key se aparta una hora y se vuelve a probar. */
 const DAY_FALLBACK_MS = 3_600_000
 
-export type GroqKeyRole = 'A' | 'B' | 'C'
+export type GroqKeyRole = 'A' | 'B' | 'C' | 'D' | 'E' | 'F'
+/** Las keys de respaldo, de otras cuentas: entran cuando las de cada agente no pueden. */
+export const BACKUP_ROLES = ['D', 'E', 'F'] as const satisfies readonly GroqKeyRole[]
 
-const KEY_FIELD: Record<GroqKeyRole, keyof Settings> = { A: 'groqKeyA', B: 'groqKeyB', C: 'groqKeyC' }
+const KEY_FIELD: Record<GroqKeyRole, keyof Settings> = {
+  A: 'groqKeyA',
+  B: 'groqKeyB',
+  C: 'groqKeyC',
+  D: 'groqKeyD',
+  E: 'groqKeyE',
+  F: 'groqKeyF',
+}
+
+let backupTurn = 0
+/** Las de respaldo, empezando cada vez por una distinta: así se gastan parejo. */
+export function backupOrder(): GroqKeyRole[] {
+  const start = backupTurn++ % BACKUP_ROLES.length
+  return [...BACKUP_ROLES.slice(start), ...BACKUP_ROLES.slice(0, start)]
+}
 
 export class GroqError extends Error {
   constructor(message: string) {
@@ -25,7 +41,7 @@ export class GroqError extends Error {
 export interface ChatJsonOptions<T> {
   /** Nombre del agente, para el registro de llamadas. */
   agent: string
-  /** Keys en orden de preferencia: si una agota su cupo (429) se pasa a la siguiente. */
+  /** Keys en orden de preferencia: si una agota su cupo (429) se pasa a la siguiente; al final, las de respaldo. */
   keys: GroqKeyRole[]
   model: string
   system: string
@@ -60,7 +76,8 @@ export const colombiaClock = (ms: number) =>
  */
 export async function groqChatJson<T>(options: ChatJsonOptions<T>): Promise<T> {
   const settings = await getSettings()
-  const keys = options.keys
+  const roles = [...options.keys, ...backupOrder().filter((role) => !options.keys.includes(role))]
+  const keys = roles
     .map((role) => ({ role, key: String(settings[KEY_FIELD[role]]) }))
     .filter(({ key }) => key)
   if (keys.length === 0) throw new GroqError(`Falta la key de Groq ${options.keys.join(' o ')}. Configúrala en Ajustes.`)

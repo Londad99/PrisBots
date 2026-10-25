@@ -2,7 +2,7 @@ import { composeJob, startComposition } from '../composition/composeJob.js'
 import { retireStaleDrafts } from '../composition/staleDrafts.js'
 import { MODELS } from '../config/models.js'
 import { colombiaClock } from '../llm/groq.js'
-import { budgetPausedUntil, COST, usageReport, type KeyUsage } from '../llm/dailyBudget.js'
+import { budgetPausedUntil, COST, keyRoles, usageReport, type KeyUsage } from '../llm/dailyBudget.js'
 import { exhaustedUntil } from '../llm/groqLimits.js'
 import type { BackgroundJob, JobState } from '../jobs/backgroundJob.js'
 import { prioritizationJob, startPrioritization } from '../prioritization/prioritizationJob.js'
@@ -134,7 +134,7 @@ export function runCycle(): boolean {
  * Groq (429 en las tres keys) como nuestras cuentas: si no alcanza para un mensaje completo, se espera.
  */
 function groqPausedUntil(): number | null {
-  return exhaustedUntil(['A', 'C', 'B'], MODELS.researchAnalyst) ?? budgetPausedUntil(COST.message)
+  return exhaustedUntil(keyRoles(), MODELS.researchAnalyst) ?? budgetPausedUntil(COST.message)
 }
 
 /** Un paso que usa Groq: si no hay cupo del día, se salta y lo retoma la siguiente vuelta. */

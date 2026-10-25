@@ -18,10 +18,13 @@ export interface OllamaJsonOptions<T> {
 
 export type OllamaResult<T> = { ok: true; data: T; model: string } | { ok: false; reason: string }
 
+/** Ollama apagado o sin el modelo (no es un error del modelo): ahí entra Groq de respaldo. */
+export const OLLAMA_UNAVAILABLE = 'Ollama no está disponible o no tiene el modelo.'
+
 export async function ollamaChatJson<T>(options: OllamaJsonOptions<T>): Promise<OllamaResult<T>> {
   const { ollamaUrl } = await getSettings()
   const model = await firstAvailable(ollamaUrl, options.models)
-  if (!model) return { ok: false, reason: 'Ollama no está disponible o no tiene el modelo.' }
+  if (!model) return { ok: false, reason: OLLAMA_UNAVAILABLE }
   try {
     const response = await fetch(`${ollamaUrl}/api/chat`, {
       method: 'POST',

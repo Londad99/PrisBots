@@ -1,5 +1,7 @@
 import { MODELS } from '../config/models.js'
 import { tokenUseSince, type TokenUse } from '../db/leadState.js'
+import { settingsSnapshot } from '../settings/settingsStore.js'
+import { BACKUP_ROLES } from './groq.js'
 import { isExhausted } from './groqLimits.js'
 
 /**
@@ -10,7 +12,13 @@ import { isExhausted } from './groqLimits.js'
 
 /** Tokens por día y por key de la capa gratuita, para los modelos que se agotan (el principal). */
 export const DAILY_TOKENS: Record<string, number> = { [MODELS.writer]: 200_000 }
-const KEY_ROLES = ['A', 'B', 'C'] as const
+const PRIMARY_ROLES = ['A', 'B', 'C'] as const
+
+/** A, B y C, más las de respaldo que estén configuradas: todas suman al cupo del día. */
+export function keyRoles(): string[] {
+  const settings = settingsSnapshot()
+  return [...PRIMARY_ROLES, ...BACKUP_ROLES.filter((role) => settings?.[`groqKey${role}`])]
+}
 const WINDOW_MS = 24 * 3_600_000
 
 /** Lo que gasta, más o menos, cada unidad de trabajo en el modelo principal (medido el 2026-10-25). */
@@ -19,18 +27,18 @@ export const COST = { message: 12_000, investigation: 8_000 }
 const MAX_COMPOSE_RESERVE = 0.6
 
 function usedByKey(uses: TokenUse[]): Record<string, number> {
-  const used: Record<string, number> = Object.fromEntries(KEY_ROLES.map((role) => [role, 0]))
+  const used: Record<string, number> = Object.fromEntries(keyRoles().map((role) => [role, 0]))
   for (const use of uses) used[use.keyRole] = (used[use.keyRole] ?? 0) + use.tokens
   return used
 }
 
 const totalLeft = (used: Record<string, number>, limit: number) =>
-  KEY_ROLES.reduce((sum, role) => sum + Math.max(0, limit - (used[role] ?? 0)), 0)
+  keyRoles().reduce((sum, role) => sum + Math.max(0, limit - (used[role] ?? 0)), 0)
 
 /** Tokens que le quedan a cada key en la ventana (sin bajar de cero). */
 export function remainingByKey(uses: TokenUse[], limit: number): Record<string, number> {
   const used = usedByKey(uses)
-  return Object.fromEntries(KEY_ROLES.map((role) => [role, Math.max(0, limit - (used[role] ?? 0))]))
+  return Object.fromEntries(keyRoles().map((role) => [role, Math.max(0, limit - (used[role] ?? 0))]))
 }
 
 /** Cuándo vuelven a sumar `needed` tokens las keys, a medida que las llamadas salen de la ventana. */
@@ -45,7 +53,7 @@ export function freesAt(uses: TokenUse[], limit: number, needed: number): number
 
 /** Lo que se aparta para redactar lo pendiente antes de seguir investigando. */
 export function composeReserve(pendingMessages: number, limit: number): number {
-  return Math.min(pendingMessages * COST.message, MAX_COMPOSE_RESERVE * limit * KEY_ROLES.length)
+  return Math.min(pendingMessages * COST.message, MAX_COMPOSE_RESERVE * limit * keyRoles().length)
 }
 
 function usesInWindow(model: string, now: number): TokenUse[] {
@@ -58,7 +66,7 @@ export function dailyRemaining(model: string = MODELS.writer, now = Date.now()):
   if (limit === undefined) return null
   const remaining = remainingByKey(usesInWindow(model, now), limit)
   // Si Groq ya apartó una key (429 del día), no cuenta aunque nuestras cuentas digan otra cosa.
-  return KEY_ROLES.reduce((sum, role) => sum + (isExhausted(role, model, now) ? 0 : (remaining[role] ?? 0)), 0)
+  return keyRoles().reduce((sum, role) => sum + (isExhausted(role, model, now) ? 0 : (remaining[role] ?? 0)), 0)
 }
 
 /** Si no alcanzan `needed` tokens, hasta cuándo esperar; null si alcanzan. */
@@ -93,7 +101,7 @@ export function usageReport(now = Date.now()): KeyUsage[] {
   const limit = DAILY_TOKENS[MODELS.writer] ?? 0
   const main = usedByKey(usesInWindow(MODELS.writer, now))
   const reviewer = usedByKey(usesInWindow(MODELS.reviewer, now))
-  return KEY_ROLES.map((key) => ({
+  return keyRoles().map((key) => ({
     key,
     used: main[key] ?? 0,
     limit,

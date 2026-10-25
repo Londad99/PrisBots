@@ -103,6 +103,8 @@ web/src/features/<pestaña>/   una carpeta por pestaña, con su <x>Api.ts (hooks
 - **El día de Groq es una ventana móvil de 24 h, no desde la medianoche.** Está comprobado con el registro: el 2026-10-21 rechazó una key con 52.000 tokens desde la medianoche y 311.000 en las 24 h anteriores. `llm/dailyBudget.ts` lleva esa cuenta con la tabla `llm_call`:
   - no se empieza un mensaje si no alcanza para terminarlo;
   - investigar no se come lo que hace falta para redactar lo pendiente.
+- **Keys de respaldo D, E y F** (opcionales, de otras cuentas): `groqChatJson` las añade al final de cualquier lista de keys, turnándose (`backupOrder`). `dailyBudget.keyRoles()` las cuenta si están configuradas.
+- **Ollama apagado:** `llm/localOrGroq.ts` hace lo mismo con `MODELS.ollamaFallback` en Groq. Úsalo en lugar de `ollamaChatJson` en agentes nuevos.
 - **Antes de añadir una llamada a un LLM, pregúntate si la puede hacer el código.** Cada agente nuevo multiplica el gasto por cada negocio y por cada intento. El 2026-10-25 se pasó de 4 llamadas por intento (estratega, redactor, verificador y 2 supervisores) a 2 (redactor y revisor), con 2 intentos como máximo.
 - **Las pruebas automáticas (`npm test`) no llaman a Groq, Ollama, Brave, al CRM ni al correo.** Prueba funciones puras: reglas, QA, parseo, armado de prompts.
 - **Prueba real, como mucho con 1 o 2 negocios**, y solo si la tarea lo pide. Anota en la entrega qué negocios usaste y el resultado.

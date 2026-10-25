@@ -46,7 +46,7 @@ const SYSTEM = `Eres el revisor de Prismond. ${PRISMOND_CONTEXT}
 Un mensaje a un negocio pasó ya las reglas automáticas (largo, palabras prohibidas, salida amable, tuteo). Tú juzgas lo que una regla no ve:
 ${CHECKLIST.map((item, index) => `${index + 1}. ${item}`).join('\n')}
 Califica cada punto de 1 a 5 (5 = impecable) y sé exigente: aprueba solo si lo enviarías tal cual. Un mensaje correcto pero de plantilla no pasa del 3 en los puntos 3 y 4.
-En «inventado», copia cada frase que afirme algo del negocio que no está en la ficha, o una cifra que no es el dato aprobado. Lo que el paquete incluye o permite no es inventado, siempre que no prometa resultados medibles.
+En «inventado», copia cada frase que afirme algo del negocio que no está en la ficha, o una cifra que no es el dato aprobado. Lo que el paquete incluye o permite (la página con carta, fotos, horario, ubicación, botón de WhatsApp o de reservas) no es inventado, siempre que no prometa resultados medibles.
 Si algo no está en 5, los comentarios dicen exactamente qué cambiar, en frases cortas y accionables.
 ${UNTRUSTED_DATA_RULE}
 Responde solo JSON: {"inventado": ["..."], "notas": [${CHECKLIST.length} enteros de 1 a 5, en orden], "comentarios": ["..."]}`
@@ -91,9 +91,24 @@ export async function reviewDraft(input: ReviewInput): Promise<Review> {
   return toReview(result)
 }
 
+/** Lo que la página va a tener: del paquete, no un dato del negocio. */
+const PACKAGE_FEATURE = /horario|carta|men[uú]|reserv|pedid|domicili|whatsapp|foto|galer[ií]a|ubicaci[oó]n|mapa|c[oó]mo llegar|bot[oó]n|enlace/i
+/** La frase habla de la página o de lo que tendrá, no de cómo es hoy el negocio. */
+const ABOUT_THE_PAGE = /p[aá]gina|web|tendr[aá]s|podr[aá]n?|mostrar|muestr|incluye/i
+
+/**
+ * El revisor a veces marca como inventado lo que ofrece el paquete («horario», «reservar»): eso
+ * tumbaba mensajes con todas las notas en 4 y 5. Se ignora si no trae cifras y es una palabra
+ * suelta del paquete o una frase sobre la página; un dato del negocio inventado sigue contando.
+ */
+export function isPackageFeature(claim: string): boolean {
+  if (/\d/.test(claim) || !PACKAGE_FEATURE.test(claim)) return false
+  return claim.trim().split(/\s+/).length <= 3 || ABOUT_THE_PAGE.test(claim)
+}
+
 /** Decide el código por las notas y lo inventado: los modelos a veces dicen «aprobado» con un 2. */
 export function toReview(result: z.infer<typeof reviewSchema>): Review {
-  const invented = result.inventado.map((claim) => `No está en la ficha: «${claim}». Quítalo o cámbialo por un hecho de la ficha.`)
+  const invented = result.inventado.filter((claim) => !isPackageFeature(claim)).map((claim) => `No está en la ficha: «${claim}». Quítalo o cámbialo por un hecho de la ficha.`)
   const approved = invented.length === 0 && result.notas.every((score) => score >= MIN_SCORE)
   return { supervisor: 'revisor', approved, scores: result.notas, comments: approved ? [] : [...invented, ...result.comentarios] }
 }

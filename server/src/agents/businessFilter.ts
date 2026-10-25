@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { MODELS } from '../config/models.js'
-import { ollamaChatJson } from '../llm/ollama.js'
+import { localOrGroqJson } from '../llm/localOrGroq.js'
 import { PRISMOND_CONTEXT, tagged, UNTRUSTED_DATA_RULE } from './prompts.js'
 
 /**
@@ -34,7 +34,8 @@ Responde solo JSON: {"califica": "SI" | "NO" | "DUDOSO", "cadena": true | false,
 
 /** null si Ollama no está disponible: entonces se sigue con las reglas del código. */
 export async function filterBusiness(fichaMarkdown: string): Promise<FilterResult | null> {
-  const result = await ollamaChatJson({
+  const result = await localOrGroqJson({
+    agent: 'filtro-negocios',
     models: [MODELS.businessFilter, MODELS.businessFilterFallback],
     system: SYSTEM,
     user: tagged('ficha', fichaMarkdown),

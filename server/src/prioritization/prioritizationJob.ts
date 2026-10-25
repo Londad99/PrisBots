@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { analyzeResponse, analyzeValue } from '../agents/analysts.js'
+import { analyzeResponse, analyzeValue, type ValueScore } from '../agents/analysts.js'
 import { getLeadState, listLeadStates, logLeadEvent, saveLeadState, type LeadState } from '../db/leadState.js'
 import { toMarkdownDossier } from '../format/markdownDossier.js'
 import type { Dossier } from '../intake/dossier.js'
@@ -92,8 +92,13 @@ async function scoreLead(
 ): Promise<void> {
   const channel = chooseChannel(dossier)
   const markdown = toMarkdownDossier(dossier)
-  const dossierHash = createHash('sha256').update(`${channel}\n${markdown}`).digest('hex').slice(0, 16)
-  const previous = getLeadState(dossier.id)
+  // «ficha:canal»: el valor del negocio depende solo de la ficha; la respuesta, también del canal.
+  const contentHash = createHash('sha256').update(markdown).digest('hex').slice(0, 16)
+  const dossierHash = `${contentHash}:${channel}`
+  const stored = getLeadState(dossier.id)
+  // Las puntuadas antes del 2026-10-25 guardan el hash viejo (canal + ficha juntos): si coincide, es lo mismo.
+  const legacyHash = createHash('sha256').update(`${channel}\n${markdown}`).digest('hex').slice(0, 16)
+  const previous = stored?.dossierHash === legacyHash ? { ...stored, dossierHash } : stored
   const now = new Date()
   const base = { leadId: dossier.id, businessName: dossier.businessName, channel, dossierHash, updatedAt: now.toISOString() }
 
@@ -108,7 +113,8 @@ async function scoreLead(
     return
   }
 
-  const [value, response] = await Promise.all([analyzeValue(markdown, packages), analyzeResponse(markdown, channel)])
+  const keptValue = !forceRescore && previous ? valueIfOnlyChannelChanged(previous, contentHash, now) : null
+  const [value, response] = await Promise.all([keptValue ?? analyzeValue(markdown, packages), analyzeResponse(markdown, channel)])
   const state: LeadState = {
     ...base,
     // Un aplazado sigue marcado como tal: así espera al final de la cola.
@@ -125,6 +131,13 @@ async function scoreLead(
   logLeadEvent(dossier.id, 'priorizador', 'PUNTUADO', {
     canal: channel, valor: value.score, respuesta: response.score, prioridad: state.priorityScore, paquete: value.likelyPackage,
   })
+}
+
+/** Si la ficha es la misma y solo cambió el canal, el valor no se vuelve a pedir a Groq. */
+function valueIfOnlyChannelChanged(previous: LeadState, contentHash: string, now: Date): ValueScore | null {
+  if (previous.valueScore === null || !previous.dossierHash.startsWith(`${contentHash}:`)) return null
+  if (needsScoring(previous, previous.dossierHash, now)) return null
+  return { score: previous.valueScore, reason: previous.valueReason ?? '', likelyPackage: previous.likelyPackage }
 }
 
 function emptyScores() {

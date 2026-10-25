@@ -15,6 +15,8 @@ export interface StatusResponse {
   dryRun: boolean
   crm: CrmCheck
   groq: { A: CheckResult; B: CheckResult; C: CheckResult }
+  /** Keys de respaldo: solo las que están configuradas. */
+  groqBackups: Array<{ role: string; check: CheckResult }>
   brave: CheckResult
   ollama: CheckResult
   smtp: CheckResult
@@ -25,7 +27,8 @@ export interface StatusResponse {
 export const statusRoutes = new Hono().get('/', async (c) => {
   const settings = await getSettings()
   const domain = settings.smtpUser.split('@')[1] ?? null
-  const [crm, groqA, groqB, groqC, brave, ollama, smtp, dnsChecks] = await Promise.all([
+  const backups = (['D', 'E', 'F'] as const).filter((role) => settings[`groqKey${role}`])
+  const [crm, groqA, groqB, groqC, brave, ollama, smtp, dnsChecks, backupChecks] = await Promise.all([
     checkCrm(settings),
     checkGroqKey(settings.groqKeyA),
     checkGroqKey(settings.groqKeyB),
@@ -34,11 +37,13 @@ export const statusRoutes = new Hono().get('/', async (c) => {
     checkOllama(settings.ollamaUrl),
     checkSmtp(settings),
     domain ? checkDomainDns(domain) : Promise.resolve(null),
+    Promise.all(backups.map((role) => checkGroqKey(settings[`groqKey${role}`]))),
   ])
   const body: StatusResponse = {
     dryRun: settings.dryRun,
     crm,
     groq: { A: groqA, B: groqB, C: groqC },
+    groqBackups: backups.map((role, index) => ({ role, check: backupChecks[index] ?? { state: 'error', detail: 'Sin respuesta.' } })),
     brave,
     ollama,
     smtp,

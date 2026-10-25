@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { z } from 'zod'
 import { researchSchema } from '../agents/researchAnalyst.js'
 import { composeReserve, COST, freesAt, remainingByKey } from './dailyBudget.js'
-import { formatIssues } from './groq.js'
+import { backupOrder, formatIssues } from './groq.js'
 
 const LIMIT = 200_000
 const at = (hour: number) => `2026-10-24T${String(hour).padStart(2, '0')}:00:00.000Z`
@@ -54,4 +54,10 @@ test('un JSON que no cumple el esquema se explica en una línea, para el reinten
   const result = z.object({ nivel: z.enum(['BAJO', 'ALTO']), notas: z.array(z.number()) }).safeParse({ nivel: 'x', notas: 'y' })
   assert.equal(result.success, false)
   if (!result.success) assert.match(formatIssues(result.error), /nivel: .+; notas: .+/)
+})
+
+test('las keys de respaldo se turnan: cada llamada empieza por una distinta', () => {
+  const firsts = [backupOrder(), backupOrder(), backupOrder()].map((order) => order[0])
+  assert.deepEqual([...firsts].sort(), ['D', 'E', 'F'])
+  assert.deepEqual([...backupOrder()].sort(), ['D', 'E', 'F'])
 })

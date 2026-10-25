@@ -4,6 +4,13 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
+**Keys de respaldo y menos gasto de Groq (2026-10-25):**
+- **Keys D, E y F** (Ajustes → «Groq · keys de respaldo», de otras cuentas): entran repartidas cuando A, B y C no pueden, y suman al cupo del día y a la barra de uso.
+- **Sin Ollama:** clasificar respuestas, filtrar cadenas y corregir usan `openai/gpt-oss-20b` en Groq (primero las keys de respaldo).
+- **Revisor:** lo que trae el paquete (horario, reservas, carta…) ya no cuenta como «inventado».
+- **Priorizar:** si solo cambia el canal, el valor del negocio no se vuelve a pedir a Groq; solo la respuesta.
+- **Piloto:** redacta lo ya investigado antes de investigar; los correos atrasados por un apagado se reprograman sin salir en ráfaga.
+
 **«Para enviar» más simple, tarjeta con logo, PDF para el operador, consulta y demos (2026-10-25):**
 - **Pestañas:** a la vista solo Para enviar, Respuestas, Demos y Prospección; Negocios, Priorización, Estado y Ajustes van en «Más».
 - **«Para enviar»:** cada mensaje es una tarjeta limpia con a quién va, el mensaje, la imagen y tres botones: abrir el chat, copiar el mensaje y «Ya lo envié». Lo técnico (enfoque, nota del revisor, intentos) está en «⋯ → Ver detalles», junto con «Redactar de nuevo» y «No contactar».

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { MODELS } from '../config/models.js'
 import type { ReplyClass } from '../db/inbox.js'
-import { ollamaChatJson } from '../llm/ollama.js'
+import { localOrGroqJson } from '../llm/localOrGroq.js'
 
 /**
  * Agente 14 (local, Ollama): clasifica lo que respondió el negocio. No gasta keys de Groq.
@@ -37,7 +37,8 @@ export interface ReplyClassification {
 }
 
 export async function classifyReply(text: string, today: string): Promise<ReplyClassification | null> {
-  const result = await ollamaChatJson({
+  const result = await localOrGroqJson({
+    agent: 'clasificador-respuestas',
     models: [MODELS.replyClassifier, MODELS.replyClassifierFallback],
     system: SYSTEM,
     user: `Hoy es ${today}.\n<respuesta>\n${text.slice(0, MAX_CHARS)}\n</respuesta>`,

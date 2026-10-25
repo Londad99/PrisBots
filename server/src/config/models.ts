@@ -23,4 +23,6 @@ export const MODELS = {
   businessFilterFallback: 'qwen3:14b',
   researchAnalyst: 'openai/gpt-oss-120b',
   researchSupervisor: 'qwen/qwen3.8-27b',
+  /** Hace el trabajo de Ollama cuando está apagado: pequeño y con su propio cupo en Groq. */
+  ollamaFallback: 'openai/gpt-oss-20b',
 } as const

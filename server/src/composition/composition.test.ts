@@ -1,8 +1,8 @@
-import { spaceBlocks } from '../agents/writer.js'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { spaceBlocks } from '../agents/writer.js'
 import { checkDeliverability, countWords, greetsByName } from '../agents/deliverabilityQa.js'
-import { CHECKLIST, feedbackFrom, MIN_SCORE, reviewSchema, toReview } from '../agents/reviewer.js'
+import { CHECKLIST, feedbackFrom, isPackageFeature, MIN_SCORE, reviewSchema, toReview } from '../agents/reviewer.js'
 import { loadMessageGuide, parseAngleIds, parseMarketFacts } from '../content/content.js'
 import { open, useDatabase } from '../db/database.js'
 import { activeDraftFor, createDraft, listDrafts, updateDraft } from '../db/drafts.js'
@@ -183,4 +183,16 @@ test('borradores: uno activo por negocio y se listan por estado', () => {
 
 test('el mensaje lleva una línea en blanco entre cada parte', () => {
   assert.equal(spaceBlocks('Hola, equipo:\nSomos Prismond.\r\n\n\n  ¿Hablamos?  '), 'Hola, equipo:\n\nSomos Prismond.\n\n¿Hablamos?')
+})
+
+test('revisor: lo que trae el paquete no cuenta como inventado; un dato del negocio sí', () => {
+  assert.equal(isPackageFeature('horario'), true)
+  assert.equal(isPackageFeature('reservar'), true)
+  assert.equal(isPackageFeature('una página que muestra tu carta y tu horario'), true)
+  assert.equal(isPackageFeature('abren de 8 a 5'), false)
+  assert.equal(isPackageFeature('tu carta de postres caseros de la abuela'), false)
+  assert.equal(isPackageFeature('tienen 3 sedes'), false)
+  const perfect = CHECKLIST.map(() => 5)
+  assert.equal(toReview({ inventado: ['horario', 'reservar'], notas: perfect, comentarios: [] }).approved, true)
+  assert.equal(toReview({ inventado: ['tienen 3 sedes'], notas: perfect, comentarios: [] }).approved, false)
 })

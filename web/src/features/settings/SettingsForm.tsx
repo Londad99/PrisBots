@@ -97,6 +97,15 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
         </Section>
 
         <Section
+          title="Groq · keys de respaldo"
+          description="Opcionales, de otras cuentas de Groq. Se usan repartidas cuando A, B y C se quedan sin cupo del día, y hacen el trabajo de Ollama (clasificar respuestas, filtrar cadenas y corregir) cuando está apagado."
+        >
+          <SecretInput label="Key D" {...secretProps('groqKeyD')} />
+          <SecretInput label="Key E" {...secretProps('groqKeyE')} />
+          <SecretInput label="Key F" {...secretProps('groqKeyF')} />
+        </Section>
+
+        <Section
           title="Brave Search"
           description="La usa el buscador de correo para encontrar el correo de los negocios que no lo tienen. Cada búsqueda gasta una consulta de tu plan."
         >

@@ -51,6 +51,9 @@ export function StatusPanel() {
             <CheckRow label="Groq · key A" check={data.groq.A} />
             <CheckRow label="Groq · key B" check={data.groq.B} />
             <CheckRow label="Groq · key C" check={data.groq.C} />
+            {data.groqBackups.map(({ role, check }) => (
+              <CheckRow key={role} label={`Groq · key ${role} (respaldo)`} check={check} />
+            ))}
             <CheckRow label="Brave Search" check={data.brave} />
             <CheckRow label="Ollama (modelos locales)" check={data.ollama} />
             <CheckRow label="Correo saliente (SMTP)" check={data.smtp} />

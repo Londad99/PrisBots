@@ -309,7 +309,8 @@ Para los negocios sin correo. Los bots hacen todo el trabajo y **tú solo envía
 | **A** (tuya) | Analista de valor, estratega y redactor | Pasa a C, luego espera |
 | **B** (de tu novia, con su permiso) | Analista de respuesta y supervisor comercial | Espera y reintenta (no se cambia de supervisor) |
 | **C** (tercera) | Verificador de hechos, supervisor de marca y riesgo, y Director | Espera y reintenta |
-| **Ollama** | Auditor de datos, corrector y clasificador de respuestas | — |
+| **Ollama** | Auditor de datos, corrector y clasificador de respuestas | Groq `gpt-oss-20b`, primero en D, E y F |
+| **D, E, F** (respaldo, otras cuentas, desde el 2026-10-25) | Ninguno fijo | Entran turnándose cuando las de un agente no pueden; suman al cupo del día |
 
 - Los dos supervisores nunca comparten key ni familia de modelo.
 - Sin la key C, el verificador y el Director usan la key A, y el supervisor de marca usa la key A con un modelo de otra familia.

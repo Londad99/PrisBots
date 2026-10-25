@@ -8,7 +8,7 @@ import { z } from 'zod'
  * todo es local y el servidor solo escucha en 127.0.0.1.
  */
 
-export const SECRET_FIELDS = ['crmBotPassword', 'groqKeyA', 'groqKeyB', 'groqKeyC', 'braveApiKey', 'smtpPassword'] as const
+export const SECRET_FIELDS = ['crmBotPassword', 'groqKeyA', 'groqKeyB', 'groqKeyC', 'groqKeyD', 'groqKeyE', 'groqKeyF', 'braveApiKey', 'smtpPassword'] as const
 export type SecretField = (typeof SECRET_FIELDS)[number]
 
 export interface Settings {
@@ -18,6 +18,10 @@ export interface Settings {
   groqKeyA: string
   groqKeyB: string
   groqKeyC: string
+  /** Keys de respaldo (otras cuentas): se usan cuando A, B y C se quedan sin cupo, y en lugar de Ollama si está apagado. */
+  groqKeyD: string
+  groqKeyE: string
+  groqKeyF: string
   braveApiKey: string
   ollamaUrl: string
   /** true = no se envía nada real. */
@@ -79,6 +83,9 @@ const DEFAULTS: Settings = {
   groqKeyA: '',
   groqKeyB: '',
   groqKeyC: '',
+  groqKeyD: '',
+  groqKeyE: '',
+  groqKeyF: '',
   braveApiKey: '',
   ollamaUrl: 'http://127.0.0.1:11434',
   dryRun: true,
@@ -112,6 +119,9 @@ const storedSchema = z.object({
   groqKeyA: z.string(),
   groqKeyB: z.string(),
   groqKeyC: z.string(),
+  groqKeyD: z.string(),
+  groqKeyE: z.string(),
+  groqKeyF: z.string(),
   braveApiKey: z.string(),
   ollamaUrl: z.string(),
   dryRun: z.boolean(),
@@ -143,6 +153,11 @@ const SETTINGS_FILE = `${DATA_DIR}settings.json`
 
 let cache: Settings | null = null
 const listeners = new Set<(previous: Settings, next: Settings) => void>()
+
+/** Los ajustes ya cargados, sin esperar (null antes de la primera lectura). */
+export function settingsSnapshot(): Settings | null {
+  return cache
+}
 
 export async function getSettings(): Promise<Settings> {
   if (cache) return cache

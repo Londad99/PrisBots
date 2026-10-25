@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { MODELS } from '../config/models.js'
-import { ollamaChatJson } from '../llm/ollama.js'
+import { localOrGroqJson } from '../llm/localOrGroq.js'
 import { spaceBlocks, type Draft } from './writer.js'
 
 /**
@@ -31,7 +31,8 @@ export interface CorrectionResult {
 }
 
 export async function correctDraft(draft: Draft): Promise<CorrectionResult> {
-  const result = await ollamaChatJson({
+  const result = await localOrGroqJson({
+    agent: 'corrector',
     models: [MODELS.localCorrector, MODELS.localCorrectorFallback],
     system: SYSTEM,
     user: JSON.stringify({ asunto: draft.subject, cuerpo: draft.body }),
