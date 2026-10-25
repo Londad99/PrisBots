@@ -1,5 +1,5 @@
 import { Alert, Badge, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core'
-import { CircleAlert, FileDown, ListChecks, PenLine, RotateCcw } from 'lucide-react'
+import { CircleAlert, Eye, EyeOff, FileDown, ListChecks, PenLine, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { JobProgress } from '@/components/JobProgress'
 import { draftingStatus, useAutopilot } from '@/features/autopilot/autopilotApi'
@@ -160,7 +160,6 @@ export function OutboxPage() {
 
 function ScheduledCard({ drafts, dryRun }: { drafts: OutboxDraft[]; dryRun: boolean }) {
   const cancel = useCancelScheduled()
-  const redraft = useRedraft()
   return (
     <Card withBorder padding="lg">
       <Title order={3} size="h5">
@@ -175,34 +174,63 @@ function ScheduledCard({ drafts, dryRun }: { drafts: OutboxDraft[]; dryRun: bool
         </Alert>
       )}
       {drafts.map((draft) => (
-        <Group key={draft.id} justify="space-between" py={6} wrap="wrap" style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}>
-          <div>
-            <Text size="sm" fw={500}>
-              {draft.business}
-            </Text>
-            <Text size="xs" c="dimmed">
-              {draft.subject} · {draft.sendAfter && formatColombia(draft.sendAfter)}
-            </Text>
-          </div>
-          <Group gap={6} wrap="wrap" justify="flex-end">
-            <Button
-              size="compact-sm"
-              variant="light"
-              color="blue"
-              leftSection={<RotateCcw size={14} aria-hidden />}
-              aria-label={`Redactar de nuevo el mensaje para ${draft.business}`}
-              loading={redraft.isPending}
-              onClick={() => redraft.mutate(draft.id)}
-            >
-              Redactar de nuevo
-            </Button>
-            <Button size="compact-sm" variant="subtle" color="gray" loading={cancel.isPending} onClick={() => cancel.mutate(draft.id)}>
-              Cancelar envío
-            </Button>
-          </Group>
-        </Group>
+        <ScheduledRow key={draft.id} draft={draft} cancelling={cancel.isPending} onCancel={() => cancel.mutate(draft.id)} />
       ))}
     </Card>
+  )
+}
+
+/** Un correo programado: cuándo sale y, al abrirlo, el correo tal cual se enviará. */
+function ScheduledRow({ draft, cancelling, onCancel }: { draft: OutboxDraft; cancelling: boolean; onCancel: () => void }) {
+  const redraft = useRedraft()
+  const [open, setOpen] = useState(false)
+  return (
+    <Stack gap="xs" py={6} style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}>
+      <Group justify="space-between" wrap="wrap">
+        <div>
+          <Text size="sm" fw={500}>
+            {draft.business}
+          </Text>
+          <Text size="xs" c="dimmed">
+            Para {draft.recipient} · sale el {draft.sendAfter && formatColombia(draft.sendAfter)}
+          </Text>
+        </div>
+        <Group gap={6} wrap="wrap" justify="flex-end">
+          <Button size="compact-sm" variant="default" leftSection={open ? <EyeOff size={14} aria-hidden /> : <Eye size={14} aria-hidden />} onClick={() => setOpen(!open)}>
+            {open ? 'Ocultar' : 'Ver correo'}
+          </Button>
+          <Button
+            size="compact-sm"
+            variant="light"
+            color="blue"
+            leftSection={<RotateCcw size={14} aria-hidden />}
+            aria-label={`Redactar de nuevo el mensaje para ${draft.business}`}
+            loading={redraft.isPending}
+            onClick={() => redraft.mutate(draft.id)}
+          >
+            Redactar de nuevo
+          </Button>
+          <Button size="compact-sm" variant="subtle" color="gray" loading={cancelling} onClick={onCancel}>
+            Cancelar envío
+          </Button>
+        </Group>
+      </Group>
+      {open && (
+        <Card bg="gray.0" padding="md" radius="md">
+          <Text size="sm" mb="xs">
+            <b>Asunto:</b> {draft.subject}
+          </Text>
+          <Text size="sm" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>
+            {draft.body}
+          </Text>
+          {draft.signature && (
+            <Text size="sm" c="dimmed" mt="sm" style={{ whiteSpace: 'pre-wrap' }}>
+              {draft.signature}
+            </Text>
+          )}
+        </Card>
+      )}
+    </Stack>
   )
 }
 

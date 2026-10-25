@@ -39,18 +39,18 @@ test('reconoce móviles colombianos con o sin prefijo', () => {
   assert.equal(colombianMobile(null), null)
 })
 
-test('elige el canal: correo, luego WhatsApp, Instagram de último y nunca la línea de pedidos', () => {
+test('elige el canal: correo, WhatsApp, Instagram y la línea de pedidos solo como último recurso', () => {
   const boutique = { businessName: 'Moda Alba', category: { id: 2, name: 'Tienda de ropa' } }
   assert.equal(chooseChannel(dossier({ email: 'cafe@cafe.co', phone: '3001234567' })), 'EMAIL')
   assert.equal(chooseChannel(dossier({ ...boutique, phone: '+57 300 123 4567', instagram: '@alba' })), 'WHATSAPP')
   assert.equal(chooseChannel(dossier({ ...boutique, phone: '6075712345', instagram: '@alba' })), 'INSTAGRAM')
   assert.equal(chooseChannel(dossier({ ...boutique, phone: '6075712345' })), 'NONE')
-  // Un negocio de comida recibe los pedidos por WhatsApp: se va a Instagram o a ninguno.
+  // Un negocio de comida recibe los pedidos por WhatsApp: primero Instagram; si no tiene, su WhatsApp.
   assert.equal(chooseChannel(dossier({ phone: '+57 300 123 4567', instagram: '@cafe' })), 'INSTAGRAM')
-  assert.equal(chooseChannel(dossier({ phone: '+57 300 123 4567' })), 'NONE')
-  // Fuera de la comida, si la ficha dice que los pedidos llegan por WhatsApp o por Instagram, tampoco.
-  assert.equal(chooseChannel(dossier({ ...boutique, phone: '3001234567', description: 'Pedidos y domicilios por WhatsApp.' })), 'NONE')
-  assert.equal(chooseChannel(dossier({ ...boutique, instagram: '@alba', description: 'Haz tu pedido por Instagram.' })), 'NONE')
+  assert.equal(chooseChannel(dossier({ phone: '+57 300 123 4567' })), 'WHATSAPP')
+  // Instagram va aunque reciba pedidos por ahí.
+  assert.equal(chooseChannel(dossier({ ...boutique, phone: '3001234567', description: 'Pedidos y domicilios por WhatsApp.', instagram: '@alba' })), 'INSTAGRAM')
+  assert.equal(chooseChannel(dossier({ ...boutique, instagram: '@alba', description: 'Haz tu pedido por Instagram.' })), 'INSTAGRAM')
 })
 
 test('pondera la prioridad con el peso de respuesta', () => {

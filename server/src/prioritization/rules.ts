@@ -36,13 +36,15 @@ export function isFoodBusiness(dossier: Pick<Dossier, 'category' | 'businessName
 
 /**
  * Canal del primer contacto (DISENO.md, sección 10 bis), decidido con el dueño el 2026-10-25:
- * correo → WhatsApp → Instagram, de último. Ni WhatsApp ni Instagram si son la línea de pedidos.
+ * correo → WhatsApp que no sea de pedidos → Instagram (aunque reciba pedidos) → el WhatsApp de
+ * pedidos, como último recurso. Nadie que tenga por dónde escribirle se queda sin canal.
  */
 export function chooseChannel(dossier: Dossier): Channel {
   if (dossier.email) return 'EMAIL'
-  if ((colombianMobile(dossier.whatsapp) ?? colombianMobile(dossier.phone)) && !isOrderLine(dossier, 'WHATSAPP')) return 'WHATSAPP'
-  if (dossier.socials.instagramHandle && !isOrderLine(dossier, 'INSTAGRAM')) return 'INSTAGRAM'
-  return 'NONE'
+  const mobile = colombianMobile(dossier.whatsapp) ?? colombianMobile(dossier.phone)
+  if (mobile && !isOrderLine(dossier, 'WHATSAPP')) return 'WHATSAPP'
+  if (dossier.socials.instagramHandle) return 'INSTAGRAM'
+  return mobile ? 'WHATSAPP' : 'NONE'
 }
 
 /** Prioridad 0–100: media ponderada; responseWeight es el % que pesa la respuesta. */

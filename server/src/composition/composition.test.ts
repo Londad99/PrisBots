@@ -1,3 +1,4 @@
+import { spaceBlocks } from '../agents/writer.js'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { checkDeliverability, countWords, greetsByName } from '../agents/deliverabilityQa.js'
@@ -178,4 +179,8 @@ test('borradores: uno activo por negocio y se listan por estado', () => {
   assert.equal(listDrafts(['APROBADO'])[0]?.body, 'Hola')
   updateDraft({ ...draft, status: 'ENVIADO', sentAt: new Date().toISOString() })
   assert.equal(activeDraftFor(5), null)
+})
+
+test('el mensaje lleva una línea en blanco entre cada parte', () => {
+  assert.equal(spaceBlocks('Hola, equipo:\nSomos Prismond.\r\n\n\n  ¿Hablamos?  '), 'Hola, equipo:\n\nSomos Prismond.\n\n¿Hablamos?')
 })

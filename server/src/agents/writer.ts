@@ -29,7 +29,7 @@ export const WRITING_RULES = `Reglas que nunca se rompen:
 - No prometas resultados medibles ni garantizados; los beneficios cualitativos de la guía (más público, más clientes, más ventas en línea) sí. No digas que eres un bot ni firmes con el nombre de una persona.
 - Si hay persona de contacto en la ficha, salúdala por su nombre; si no, saluda al equipo del negocio por su nombre ("Hola, equipo de …").
 - Tutea siempre ("tu negocio", "te ofrecemos"); nunca mezcles "tú" con "usted" o "ustedes".
-- Cada parte de la estructura va en su propia línea (salto de línea \\n entre partes). En WhatsApp e Instagram, 4 o 5 líneas cortas.
+- Cada parte de la estructura va en su propia línea (salto de línea \\n entre partes; el sistema deja una línea en blanco entre ellas). En WhatsApp e Instagram, 4 o 5 líneas cortas.
 - Habla sencillo: el dueño no es técnico. Usa las palabras de la tabla «Palabras técnicas que NO se usan» de la guía.
 - Si hay dato de mercado, va en su propia línea, citando la fuente al inicio ("Según Google, …").
 - La llamada a la acción es una sola (la consulta inicial gratis con un ingeniero) y va como pregunta fácil de contestar, no como afirmación.
@@ -120,6 +120,16 @@ export async function writeDraft(input: WriteInput): Promise<Draft> {
 export function toDraft(result: { asunto: string | null; cuerpo: string }, channel: Exclude<Channel, 'NONE'>, businessName: string): Draft {
   return {
     subject: channel === 'EMAIL' ? (result.asunto?.trim() || `Una idea para ${businessName}`) : null,
-    body: result.cuerpo.replace(/\r\n/g, '\n').trim(),
+    body: spaceBlocks(result.cuerpo),
   }
+}
+
+/** Una línea en blanco entre cada parte del mensaje: pegado en un solo bloque cuesta leerlo. */
+export function spaceBlocks(body: string): string {
+  return body
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join('\n\n')
 }

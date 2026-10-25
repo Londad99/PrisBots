@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { MODELS } from '../config/models.js'
 import { ollamaChatJson } from '../llm/ollama.js'
-import type { Draft } from './writer.js'
+import { spaceBlocks, type Draft } from './writer.js'
 
 /**
  * Agente 9 (local, Ollama): corrige ortografía, tildes y puntuación sin cambiar el sentido.
@@ -42,7 +42,7 @@ export async function correctDraft(draft: Draft): Promise<CorrectionResult> {
 
   const corrected: Draft = {
     subject: draft.subject === null ? null : (result.data.asunto ?? draft.subject),
-    body: result.data.cuerpo.trim(),
+    body: spaceBlocks(result.data.cuerpo),
   }
   const lengthChange = Math.abs(corrected.body.length - draft.body.length) / draft.body.length
   if (lengthChange > MAX_LENGTH_CHANGE) {
