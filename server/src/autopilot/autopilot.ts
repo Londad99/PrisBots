@@ -107,14 +107,16 @@ export function runCycle(): boolean {
   state.lastCycle = cycle
   void (async () => {
     try {
-      // Buscar negocios no usa Groq: sigue aunque Groq esté sin cupo; los demás pasos esperan.
-      cycle.steps.push(await groqStep('Investigar lo pendiente', investigateJob, () => startInvestigation({ limit: INVESTIGATE_BATCH }), investigateSummary))
-      cycle.steps.push(await step('Buscar negocios nuevos', prospectJob, startProspecting, (job) => `${job.succeeded} importados`))
-      cycle.steps.push(await groqStep('Investigar los nuevos', investigateJob, () => startInvestigation({ limit: INVESTIGATE_BATCH }), investigateSummary))
+      // Primero se redacta lo que ya está investigado; lo que falta investigar y los negocios nuevos
+      // van al final y se redactan en la vuelta siguiente. Así «Para enviar» se llena antes de
+      // gastar cupo en investigar. Buscar negocios no usa Groq: sigue aunque Groq esté sin cupo.
       cycle.steps.push(await groqStep('Priorizar', prioritizationJob, () => startPrioritization({ forceRescore: false }), (job) => `${job.succeeded} de ${job.total} puntuados`))
       // Antes de redactar: lo que quedó en «Para enviar» con una guía anterior se retira y se rehace.
       cycle.steps.push(retireOldMessages())
       cycle.steps.push(await groqStep('Redactar mensajes', composeJob, startComposition, (job) => `${job.succeeded} mensajes listos para enviar`))
+      cycle.steps.push(await groqStep('Investigar lo pendiente', investigateJob, () => startInvestigation({ limit: INVESTIGATE_BATCH }), investigateSummary))
+      cycle.steps.push(await step('Buscar negocios nuevos', prospectJob, startProspecting, (job) => `${job.succeeded} importados`))
+      cycle.steps.push(await groqStep('Investigar los nuevos', investigateJob, () => startInvestigation({ limit: INVESTIGATE_BATCH }), investigateSummary))
     } finally {
       cycle.finishedAt = new Date().toISOString()
       state.running = false

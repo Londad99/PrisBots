@@ -13,8 +13,8 @@ const requestSchema = z.object({
   colors: z.array(z.string().regex(/^#[0-9a-fA-F]{6}$/)).max(2),
 })
 
-/** Primero quien ya respondió; después a quien ya le escribimos o le vamos a escribir. */
-const DEMO_STAGES: LeadStage[] = ['LISTO_PARA_ENVIAR', 'CONTACTADO', 'SEGUIMIENTO_PENDIENTE']
+/** Primero quien ya respondió; después a quien ya le escribimos o le vamos a escribir (aunque su mensaje se esté rehaciendo). */
+const DEMO_STAGES: LeadStage[] = ['LISTO_PARA_ENVIAR', 'CONTACTADO', 'SEGUIMIENTO_PENDIENTE', 'SELECCIONADO', 'EN_REDACCION', 'EN_ESPERA']
 
 function demoCandidates(): Array<{ leadId: number; business: string; replied: boolean }> {
   const replied = consultationCandidates().map((lead) => ({ ...lead, replied: true }))

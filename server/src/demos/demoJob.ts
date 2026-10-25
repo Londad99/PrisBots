@@ -59,13 +59,17 @@ export async function listDemos(): Promise<Demo[]> {
   return loaded
 }
 
-/** Al arrancar PrisBots, una demo que estaba en marcha ya no tiene quién la termine. */
+/**
+ * Al arrancar PrisBots, una demo que estaba en marcha ya no tiene quién la termine. OpenCode
+ * sigue solo aunque PrisBots se reinicie: si alcanzó a dejar DEMO-LISTA.md, la demo está lista.
+ */
 export function markInterrupted(list: Demo[]): Demo[] {
-  return list.map((demo) =>
-    demo.status === 'LISTA' || demo.status === 'ERROR'
-      ? demo
-      : { ...demo, status: 'ERROR', error: 'Se interrumpió porque PrisBots se reinició. Genérala de nuevo.', finishedAt: demo.finishedAt ?? demo.startedAt },
-  )
+  return list.map((demo) => {
+    if (demo.status === 'LISTA' || demo.status === 'ERROR') return demo
+    const finishedAt = demo.finishedAt ?? demo.startedAt
+    if (existsSync(`${demo.dir}/DEMO-LISTA.md`)) return { ...demo, status: 'LISTA', finishedAt }
+    return { ...demo, status: 'ERROR', error: 'Se interrumpió porque PrisBots se reinició. Genérala de nuevo.', finishedAt }
+  })
 }
 
 async function save(demo: Demo, changes: Partial<Demo>): Promise<void> {
