@@ -11,23 +11,36 @@ import { PRISMOND_CONTEXT, tagged, UNTRUSTED_DATA_RULE } from './prompts.js'
 
 const ORDER_CHANNELS = ['PEDIDOS', 'ORDENES', 'CITAS', 'RESERVAS', 'DELIVERY', 'OTRO'] as const
 
-const schema = z.object({
-  tieneWeb: z.boolean().nullable(),
-  fortalezasWeb: z.string().nullable(),
-  debilidadesWeb: z.string().nullable(),
-  canales: z.array(z.enum(ORDER_CHANNELS)).max(6),
-  notasCanales: z.string().nullable(),
-  problemas: z.string().min(10),
-  oportunidades: z.string().min(10),
-  solucion: z.string().min(10),
-  observaciones: z.string().nullable(),
-  nivel: z.enum(['BAJO', 'MEDIO', 'ALTO']),
+/*
+ * Esquema tolerante: el 39 % de las respuestas fallaba por forma, no por fondo (viñetas como lista,
+ * «medio» en minúscula, un canal inventado, un campo opcional sin poner). Se arregla aquí sin gastar otra llamada.
+ */
+const bullets = (value: unknown) =>
+  Array.isArray(value) ? value.map((item) => `• ${String(item).replace(/^\s*[•\-*]\s*/, '')}`).join('\n') : value
+const text = z.preprocess(bullets, z.string())
+const optionalText = z.preprocess((value) => (value === undefined || value === '' ? null : bullets(value)), z.string().nullable())
+const upper = (value: unknown) => (typeof value === 'string' ? value.trim().toUpperCase() : value)
+
+export const researchSchema = z.object({
+  tieneWeb: z.boolean().nullable().default(null),
+  fortalezasWeb: optionalText,
+  debilidadesWeb: optionalText,
+  canales: z.preprocess(
+    (value) => (Array.isArray(value) ? value.map(upper).filter((item) => ORDER_CHANNELS.includes(item as never)).slice(0, 6) : []),
+    z.array(z.enum(ORDER_CHANNELS)),
+  ),
+  notasCanales: optionalText,
+  problemas: text.pipe(z.string().min(10)),
+  oportunidades: text.pipe(z.string().min(10)),
+  solucion: text.pipe(z.string().min(10)),
+  observaciones: optionalText,
+  nivel: z.preprocess(upper, z.enum(['BAJO', 'MEDIO', 'ALTO'])),
   paquete: z.string(),
-  dudoso: z.boolean(),
-  motivoDuda: z.string().nullable(),
+  dudoso: z.boolean().default(false),
+  motivoDuda: optionalText,
 })
 
-export type ResearchDraft = z.infer<typeof schema>
+export type ResearchDraft = z.infer<typeof researchSchema>
 
 const SYSTEM = `Eres analista comercial de Prismond. ${PRISMOND_CONTEXT}
 Escribes la investigación de un negocio, como la registraría una persona del equipo en el CRM antes de contactarlo.
@@ -70,7 +83,7 @@ export async function draftResearch(input: AnalystInput): Promise<ResearchDraft>
     model: MODELS.researchAnalyst,
     system: SYSTEM,
     user: parts.join('\n\n'),
-    schema,
+    schema: researchSchema,
     reasoningEffort: 'medium',
   })
 }

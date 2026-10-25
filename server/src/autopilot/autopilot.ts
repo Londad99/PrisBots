@@ -2,6 +2,7 @@ import { composeJob, startComposition } from '../composition/composeJob.js'
 import { retireStaleDrafts } from '../composition/staleDrafts.js'
 import { MODELS } from '../config/models.js'
 import { colombiaClock } from '../llm/groq.js'
+import { budgetPausedUntil, COST } from '../llm/dailyBudget.js'
 import { exhaustedUntil } from '../llm/groqLimits.js'
 import type { BackgroundJob, JobState } from '../jobs/backgroundJob.js'
 import { prioritizationJob, startPrioritization } from '../prioritization/prioritizationJob.js'
@@ -123,9 +124,12 @@ export function runCycle(): boolean {
   return true
 }
 
-/** El modelo principal (estratega, redactor, analistas) sin cupo del día en las tres keys: hasta cuándo. */
+/**
+ * El modelo principal (redactor, analistas) sin cupo del día: hasta cuándo. Cuenta tanto lo que dijo
+ * Groq (429 en las tres keys) como nuestras cuentas: si no alcanza para un mensaje completo, se espera.
+ */
 function groqPausedUntil(): number | null {
-  return exhaustedUntil(['A', 'C', 'B'], MODELS.researchAnalyst)
+  return exhaustedUntil(['A', 'C', 'B'], MODELS.researchAnalyst) ?? budgetPausedUntil(COST.message)
 }
 
 /** Un paso que usa Groq: si no hay cupo del día, se salta y lo retoma la siguiente vuelta. */
@@ -165,6 +169,8 @@ async function step(name: string, job: BackgroundJob, start: () => boolean, summ
   const result = job.snapshot()
   // «Nada que hacer» (cupo del día lleno, reserva completa) llega como aviso, no es una falla.
   if (result.error) {
+    // Una etapa que se detuvo por el cupo del día se retoma apenas vuelva, como si la hubiera saltado.
+    if (/cupo del día/i.test(result.error)) state.waitingForGroq = true
     if (CRM_UNREACHABLE.test(result.error)) state.crmUnreachable = true
     return { step: name, summary: result.error, ok: !FAILURE.test(result.error) }
   }

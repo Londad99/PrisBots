@@ -10,6 +10,8 @@ import { mailRoutes } from './routes/mail.js'
 import { outboxRoutes } from './routes/outbox.js'
 import { prioritizationRoutes } from './routes/prioritization.js'
 import { autopilotRoutes } from './routes/autopilot.js'
+import { consultationRoutes } from './routes/consultation.js'
+import { demoRoutes } from './routes/demos.js'
 import { proposalRoutes } from './routes/proposal.js'
 import { prospectingRoutes } from './routes/prospecting.js'
 import { repliesRoutes } from './routes/replies.js'
@@ -33,6 +35,8 @@ const app = new Hono()
   .route('/proposal', proposalRoutes)
   .route('/prospecting', prospectingRoutes)
   .route('/autopilot', autopilotRoutes)
+  .route('/consultation', consultationRoutes)
+  .route('/demos', demoRoutes)
 
 startEmailScheduler()
 startInboxPolling()

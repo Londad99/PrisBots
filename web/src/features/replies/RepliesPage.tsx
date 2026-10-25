@@ -1,6 +1,7 @@
 import { Alert, Badge, Button, Card, Group, Loader, Select, Stack, Text, Title } from '@mantine/core'
 import { CircleAlert, MailSearch } from 'lucide-react'
 import { useState } from 'react'
+import { ConsultationSection } from '@/features/consultation/ConsultationSection'
 import { CHANNEL_META } from '@/features/outbox/types'
 import { useCheckInbox, useClassifyReply, useReplies } from './repliesApi'
 import { MANUAL_CLASSES, REPLY_CLASS_META, type InboxMessage, type ReplyClass } from './types'
@@ -57,6 +58,8 @@ export function RepliesPage() {
           </Alert>
         )}
       </Card>
+
+      <ConsultationSection />
 
       {toReview.length > 0 && (
         <Card withBorder padding="lg">

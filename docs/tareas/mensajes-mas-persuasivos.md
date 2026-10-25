@@ -82,6 +82,28 @@ El dueño revisó «Para enviar» y encontró mensajes que los dos supervisores 
 - **Botón** con icono y `aria-label` en `web/src/features/outbox/`.
 - **Con ese botón, el dueño retira lo que quiera.** No retires mensajes en la base de datos a mano.
 
+### 2.6 Que el piloto rehaga solo los mensajes viejos (versión de la redacción)
+Los mensajes de «Para enviar» se guardan como texto ya escrito. Si solo se cambian las reglas, los que ya existen **siguen igual**, y el dueño quiere que se rehagan solos.
+- **Versión de la redacción.** Añade una constante `COMPOSITION_VERSION` (por ejemplo, en `server/src/composition/`) que se sube a mano cada vez que cambian las reglas de redacción. Súbela en esta tarea.
+- **Cada mensaje guarda la versión con que se redactó.**
+  - Hace falta una columna nueva en `draft`, con una migración nueva al final de `db/database.ts`.
+  - Los mensajes que ya existen quedan con versión 0 (o null).
+- **Al empezar cada vuelta del piloto,** antes de «Redactar mensajes» (y también al pulsar «Redactar ahora»), se retiran los mensajes viejos. Un mensaje se retira si cumple todo esto:
+  - es de tipo `CONTACTO`, es decir, primer mensaje o toque. Las `RESPUESTA` a quien nos escribió **no se tocan**: ya las está esperando una persona;
+  - está en `APROBADO` o `APLAZADO`. `PROGRAMADO` también, si el correo todavía no salió: cancélalo primero con `cancelScheduled`;
+  - nunca `ENVIADO` ni `EN_CURSO`;
+  - su versión es menor que `COMPOSITION_VERSION`.
+- **Retirar** significa:
+  - el mensaje pasa a `DESCARTADO`;
+  - el negocio vuelve a la etapa desde la que se redactó: `SELECCIONADO` si es el primer mensaje, `SEGUIMIENTO_PENDIENTE` si es un toque. Reutiliza la lógica de `retryStage` de `composeJob.ts`;
+  - se registra el evento `REDACTAR_DE_NUEVO` con el motivo «versión vieja».
+- **El piloto ya redacta todo lo que esté en esas etapas sin mensaje activo** (`pendingToCompose`), así que los vuelve a escribir solo en la misma vuelta. Respeta el cupo de Groq: si no alcanza, sigue en la vuelta siguiente, como siempre.
+- **No gastes cupo de más.** Retirar no llama a Groq. No redactes en esta tarea más de 1 o 2 negocios a mano: el resto lo hace el piloto en su horario.
+- **En «Para enviar»,** un aviso cuando haya mensajes retirados por versión, por ejemplo: «Se están rehaciendo 21 mensajes con las reglas nuevas».
+- **Pruebas** (funciones puras, sin Groq):
+  - qué mensajes se retiran y cuáles no: por estado, por tipo y por versión;
+  - a qué etapa vuelve cada negocio.
+
 ## 3. Criterios de aceptación
 
 - [ ] Ninguno de los 4 archivos dice ya «convertir esas visitas en pedidos o reservas».
@@ -92,6 +114,7 @@ El dueño revisó «Para enviar» y encontró mensajes que los dos supervisores 
 - [ ] `CHECKLIST` tiene el punto nuevo; `FOCUS` y el esquema siguen cuadrando, con una prueba que lo verifique.
 - [ ] La guía tiene la lista de ángulos y el cierre en forma de pregunta; el estratega devuelve el id del ángulo y se guarda.
 - [ ] «Redactar de nuevo» funciona y tiene su prueba (cambio de estado del mensaje y del negocio).
+- [ ] Con `COMPOSITION_VERSION` subida, los mensajes ya hechos se retiran solos y el piloto los rehace. Las respuestas y los enviados no se tocan.
 - [ ] **Prueba real con 1 o 2 negocios FUERTE como mucho** (por ejemplo, VIVANT y NonnaPan, después de «Redactar de nuevo»). Pega los dos mensajes nuevos en la entrega.
 - [ ] Definición de «terminado» de `AGENTS.md` §10: pruebas, tipos, lint, README, DISENO y entrega en `docs/tareas/ENTREGA-mensajes-mas-persuasivos.md`.
 

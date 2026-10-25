@@ -1,5 +1,5 @@
 import { crm } from '../crm/crmClient.js'
-import { getDraft, sentThread, updateDraft, type DraftRecord } from '../db/drafts.js'
+import { getDraft, listDrafts, sentThread, updateDraft, type DraftRecord } from '../db/drafts.js'
 import { getLeadState, logLeadEvent, saveLeadState, type LeadStage } from '../db/leadState.js'
 
 /**
@@ -161,4 +161,29 @@ export function discardDraft(draftId: number): DraftRecord {
   if (state) saveLeadState({ ...state, stage: 'DESCARTADO', updatedAt: new Date().toISOString() })
   logLeadEvent(draft.leadId, 'tú', 'DESCARTADO', { draftId })
   return discarded
+}
+
+/** «Redactar de nuevo todos»: lo que está en «Para enviar» y lo aplazado vuelve a la cola del piloto. */
+export function redraftAll(): number {
+  const pending = listDrafts(['APROBADO', 'PROGRAMADO', 'APLAZADO'])
+  for (const draft of pending) redraftDraft(draft.id)
+  return pending.length
+}
+
+/**
+ * «Marcar tanda como enviada»: solo los que dejaste marcados (desmarcas los que el operador no
+ * envió). Uno que falle no detiene a los demás.
+ */
+export async function markSentBatch(draftIds: number[]): Promise<{ sent: number; failed: string[] }> {
+  let sent = 0
+  const failed: string[] = []
+  for (const id of draftIds) {
+    try {
+      await markSent(id)
+      sent++
+    } catch (error) {
+      failed.push(`${getDraft(id)?.business ?? `#${id}`}: ${error instanceof Error ? error.message : 'error'}`)
+    }
+  }
+  return { sent, failed }
 }

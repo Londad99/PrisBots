@@ -1,9 +1,13 @@
 import { Hono } from 'hono'
+import { z } from 'zod'
 import { composeJob, pendingToCompose, startComposition } from '../composition/composeJob.js'
 import { assistedLink } from '../composition/recipient.js'
 import { listDrafts, retiredPendingCount, type DraftRecord } from '../db/drafts.js'
 import { getInboxMessage } from '../db/inbox.js'
-import { discardDraft, markSent, redraftDraft, retryCrmRegistration, SendError } from '../execution/markSent.js'
+import { colombiaDatePlusDays, discardDraft, markSent, markSentBatch, redraftAll, redraftDraft, retryCrmRegistration, SendError } from '../execution/markSent.js'
+import { renderOperatorPdf } from '../execution/operatorPdf.js'
+import { formatProposalDate } from '../proposal/forDraft.js'
+import { getLogo } from '../proposal/logos.js'
 import type { JobState } from '../jobs/backgroundJob.js'
 import { cancelScheduled, scheduleEmail } from '../sending/emailScheduler.js'
 import { getSettings } from '../settings/settingsStore.js'
@@ -13,6 +17,8 @@ export interface OutboxDraft extends DraftRecord {
   link: string | null
   /** Respuesta: lo que nos escribió el negocio. */
   theirMessage: string | null
+  /** Hay logo del negocio: el primer mensaje por chat lleva su tarjeta. */
+  hasLogo: boolean
 }
 
 export interface OutboxResponse {
@@ -31,10 +37,18 @@ export interface OutboxResponse {
   retiredForRedraft: number
 }
 
-function withLink(draft: DraftRecord): OutboxDraft {
+async function withLink(draft: DraftRecord): Promise<OutboxDraft> {
   const inbound = draft.inboxId ? getInboxMessage(draft.inboxId) : null
-  return { ...draft, link: assistedLink(draft), theirMessage: inbound ? (inbound.body ?? inbound.summary) : null }
+  return {
+    ...draft,
+    link: assistedLink(draft),
+    theirMessage: inbound ? (inbound.body ?? inbound.summary) : null,
+    hasLogo: (await getLogo(draft.leadId)) !== null,
+  }
 }
+
+const withLinks = (drafts: DraftRecord[]) => Promise.all(drafts.map(withLink))
+const idsSchema = z.object({ ids: z.array(z.number().int().positive()).min(1).max(200) })
 const RECENT_SENT = 20
 
 function parseId(raw: string): number | null {
@@ -47,13 +61,11 @@ export const outboxRoutes = new Hono()
     const body: OutboxResponse = {
       job: composeJob.snapshot(),
       pendingToCompose: pendingToCompose().length,
-      ready: listDrafts(['APROBADO']).map(withLink),
-      scheduled: listDrafts(['PROGRAMADO'])
-        .sort((a, b) => (a.sendAfter ?? '').localeCompare(b.sendAfter ?? ''))
-        .map(withLink),
-      inProgress: listDrafts(['EN_CURSO']).map(withLink),
-      postponed: listDrafts(['APLAZADO']).map(withLink),
-      sentRecently: listDrafts(['ENVIADO']).slice(0, RECENT_SENT).map(withLink),
+      ready: await withLinks(listDrafts(['APROBADO'])),
+      scheduled: await withLinks(listDrafts(['PROGRAMADO']).sort((a, b) => (a.sendAfter ?? '').localeCompare(b.sendAfter ?? ''))),
+      inProgress: await withLinks(listDrafts(['EN_CURSO'])),
+      postponed: await withLinks(listDrafts(['APLAZADO'])),
+      sentRecently: await withLinks(listDrafts(['ENVIADO']).slice(0, RECENT_SENT)),
       dryRun: (await getSettings()).dryRun,
       retiredForRedraft: retiredPendingCount(),
     }
@@ -62,6 +74,22 @@ export const outboxRoutes = new Hono()
   .post('/compose', (c) => {
     if (!startComposition()) return c.json({ message: 'Ya hay una redacción en marcha' }, 409)
     return c.json(composeJob.snapshot(), 202)
+  })
+  .post('/redraft-all', (c) => c.json({ retired: redraftAll() }))
+  // «Marcar tanda como enviada»: los que dejaste marcados en la lista.
+  .post('/sent-batch', async (c) => {
+    const parsed = idsSchema.safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success) return c.json({ message: 'Marca al menos un mensaje.' }, 400)
+    return c.json(await markSentBatch(parsed.data.ids))
+  })
+  // PDF para el operador: los mensajes de WhatsApp e Instagram aprobados.
+  .get('/operator.pdf', async () => {
+    const drafts = listDrafts(['APROBADO']).filter((draft) => draft.channel !== 'EMAIL')
+    if (drafts.length === 0) return Response.json({ message: 'No hay mensajes por WhatsApp o Instagram para enviar.' }, { status: 404 })
+    const pdf = await renderOperatorPdf(drafts, formatProposalDate(colombiaDatePlusDays(0)))
+    return new Response(new Uint8Array(pdf), {
+      headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="mensajes-para-enviar.pdf"' },
+    })
   })
   // «Ya lo envié»: WhatsApp, Instagram o un correo enviado a mano.
   .post('/:id/sent', (c) => handle(c.req.param('id'), markSent))
@@ -79,7 +107,7 @@ async function handle(rawId: string, action: DraftAction): Promise<Response> {
   const id = parseId(rawId)
   if (!id) return Response.json({ message: 'Id inválido' }, { status: 400 })
   try {
-    return Response.json(withLink(await action(id)))
+    return Response.json(await withLink(await action(id)))
   } catch (error) {
     if (error instanceof SendError) return Response.json({ message: error.message }, { status: error.status })
     throw error

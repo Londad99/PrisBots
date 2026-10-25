@@ -1,80 +1,46 @@
-import { Alert, Button, FileButton, Group, Image, Stack, Text } from '@mantine/core'
-import { Check, CircleAlert, Copy, Download, FileText, Globe, ImageUp, Trash2 } from 'lucide-react'
+import { Alert, Button, Group, Image, Stack, Text } from '@mantine/core'
+import { useQueryClient } from '@tanstack/react-query'
+import { CircleAlert, Download, FileText } from 'lucide-react'
 import { useState } from 'react'
-import { proposalFileUrl, useFindLogo, useRemoveLogo, useUploadLogo, type ProposalVariant } from './proposalApi'
+import { CopyImageButton, LogoButtons } from './LogoControls'
+import { cardUrl, proposalFileUrl, type ProposalVariant } from './proposalApi'
 import type { OutboxDraft } from './types'
 
-const COPIED_MS = 2_000
-
-/** Copia la imagen al portapapeles: se pega con Ctrl+V en el chat de Instagram o WhatsApp Web. */
-function CopyImageButton({ url, onError }: { url: string; onError: (message: string | null) => void }) {
-  const [copied, setCopied] = useState(false)
-  const copy = async () => {
-    onError(null)
-    try {
-      // La promesa va dentro del ClipboardItem: así el navegador no pierde el permiso del clic mientras descarga.
-      const png = fetch(url).then((response) => {
-        if (!response.ok) throw new Error('imagen')
-        return response.blob()
-      })
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
-      setCopied(true)
-      setTimeout(() => setCopied(false), COPIED_MS)
-    } catch {
-      onError('No se pudo copiar la imagen: descárgala y adjúntala.')
-    }
-  }
-  return (
-    <Button variant="default" leftSection={copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />} onClick={() => void copy()}>
-      {copied ? 'Imagen copiada' : 'Copiar imagen'}
-    </Button>
-  )
-}
-
 const TITLES: Record<ProposalVariant, Record<'image' | 'pdf', string>> = {
-  REFRESCO: { image: 'Imagen de la propuesta (envíala junto al mensaje)', pdf: 'Propuesta' },
+  REFRESCO: { image: 'Imagen de la propuesta (envíala antes del mensaje)', pdf: 'Propuesta' },
   RESPUESTA: {
-    image: 'Imagen de la propuesta con la inversión (envíala junto al mensaje)',
+    image: 'Imagen de la propuesta con la inversión (envíala antes del mensaje)',
     pdf: 'Propuesta en PDF con la inversión (va adjunta al correo)',
   },
 }
 
+/** Al cambiar el logo se recarga la imagen y «Para enviar» (que sabe si hay logo). */
+function useLogoRefresh(): [number, () => void] {
+  const queryClient = useQueryClient()
+  const [version, setVersion] = useState(0)
+  return [version, () => {
+    setVersion((current) => current + 1)
+    void queryClient.invalidateQueries({ queryKey: ['outbox'] })
+  }]
+}
+
 /**
- * La propuesta que va con el mensaje: imagen por chat (se descarga y se envía) o PDF por correo
+ * La propuesta que va con el refresco o la respuesta: imagen por chat o PDF por correo
  * (sale adjunto solo). En ambos casos, con el logo del negocio si lo hay.
  */
 export function ProposalImage({ draft, variant, format }: { draft: OutboxDraft; variant: ProposalVariant; format: 'image' | 'pdf' }) {
-  const [version, setVersion] = useState(0)
-  const [readError, setReadError] = useState<string | null>(null)
-  const refresh = { onSuccess: () => setVersion((current) => current + 1) }
-  const upload = useUploadLogo()
-  const find = useFindLogo()
-  const remove = useRemoveLogo()
-  const error = readError ?? upload.error?.message ?? find.error?.message ?? remove.error?.message
+  const [version, refresh] = useLogoRefresh()
+  const [error, setError] = useState<string | null>(null)
   const url = proposalFileUrl(draft.id, format, variant, version)
 
-  const onFile = (file: File | null) => {
-    if (!file) return
-    setReadError(null)
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') upload.mutate({ leadId: draft.leadId, dataUrl: reader.result }, refresh)
-    }
-    reader.onerror = () => setReadError('No se pudo leer la imagen.')
-    reader.readAsDataURL(file)
-  }
-
   return (
-    <Stack gap="xs" mb="md">
-      <Text size="sm" fw={500}>
+    <Stack gap="xs">
+      <Text size="sm" fw={600}>
         {TITLES[variant][format]}
       </Text>
       {format === 'image' && (
-        <Image src={url} alt={`Propuesta para ${draft.business}`} maw={320} radius="md" style={{ border: '1px solid var(--mantine-color-gray-3)' }} />
+        <Image src={url} alt={`Propuesta para ${draft.business}`} maw={280} radius="md" style={{ border: '1px solid var(--mantine-color-gray-3)' }} />
       )}
-      <Text size="xs" c="dimmed">
-        Si sale con las iniciales del negocio, falta su logo: búscalo en su web o súbelo (PNG o JPG, máximo 2 MB).
-      </Text>
       {error && (
         <Alert color="red" icon={<CircleAlert size={16} />}>
           {error}
@@ -83,9 +49,9 @@ export function ProposalImage({ draft, variant, format }: { draft: OutboxDraft; 
       <Group gap="xs" wrap="wrap">
         {format === 'image' ? (
           <>
-            <CopyImageButton url={url} onError={setReadError} />
+            <CopyImageButton url={url} onError={setError} />
             <Button component="a" href={url} download variant="default" leftSection={<Download size={16} aria-hidden />}>
-              Descargar imagen
+              Descargar
             </Button>
           </>
         ) : (
@@ -93,19 +59,38 @@ export function ProposalImage({ draft, variant, format }: { draft: OutboxDraft; 
             Ver PDF
           </Button>
         )}
-        <FileButton onChange={onFile} accept="image/png,image/jpeg">
-          {(props) => (
-            <Button {...props} variant="default" loading={upload.isPending} leftSection={<ImageUp size={16} aria-hidden />}>
-              Subir logo
-            </Button>
-          )}
-        </FileButton>
-        <Button variant="default" loading={find.isPending} leftSection={<Globe size={16} aria-hidden />} onClick={() => find.mutate(draft.leadId, refresh)}>
-          Buscar logo en su web
-        </Button>
-        <Button variant="subtle" color="gray" loading={remove.isPending} leftSection={<Trash2 size={16} aria-hidden />} onClick={() => remove.mutate(draft.leadId, refresh)}>
-          Quitar logo
-        </Button>
+        <LogoButtons leadId={draft.leadId} hasLogo={draft.hasLogo} onChange={refresh} onError={setError} />
+      </Group>
+    </Stack>
+  )
+}
+
+/** Tarjeta del primer mensaje por chat: con logo, se ve y se copia; sin logo, se pide subirlo. */
+export function BusinessCardImage({ draft }: { draft: OutboxDraft }) {
+  const [version, refresh] = useLogoRefresh()
+  const [error, setError] = useState<string | null>(null)
+  const url = cardUrl(draft.id, version)
+
+  return (
+    <Stack gap="xs">
+      <Text size="sm" fw={600}>
+        {draft.hasLogo ? 'Tarjeta (envíala antes del mensaje)' : 'Tarjeta con su logo'}
+      </Text>
+      {draft.hasLogo ? (
+        <Image src={url} alt={`Tarjeta para ${draft.business}`} maw={280} radius="md" style={{ border: '1px solid var(--mantine-color-gray-3)' }} />
+      ) : (
+        <Text size="sm" c="dimmed">
+          Sube su logo (por ejemplo, una captura de su foto de perfil) y aquí aparece la tarjeta lista para copiar. Sin logo, el mensaje va solo.
+        </Text>
+      )}
+      {error && (
+        <Alert color="red" icon={<CircleAlert size={16} />}>
+          {error}
+        </Alert>
+      )}
+      <Group gap="xs" wrap="wrap">
+        {draft.hasLogo && <CopyImageButton url={url} onError={setError} />}
+        <LogoButtons leadId={draft.leadId} hasLogo={draft.hasLogo} onChange={refresh} onError={setError} />
       </Group>
     </Stack>
   )

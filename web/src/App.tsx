@@ -1,6 +1,8 @@
-import { Container, Group, Stack, Tabs, Text, Title } from '@mantine/core'
-import { Activity, Bot, Inbox, ListOrdered, MapPinned, MessagesSquare, Send, Settings } from 'lucide-react'
+import { Button, Container, Group, Menu, Stack, Tabs, Text, Title } from '@mantine/core'
+import { Activity, Bot, ChevronDown, Inbox, ListOrdered, MapPinned, MessagesSquare, Send, Settings, Sparkles } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { AutopilotBar } from '@/features/autopilot/AutopilotBar'
+import { DemosPage } from '@/features/demos/DemosPage'
 import { IntakePage } from '@/features/intake/IntakePage'
 import { OutboxPage } from '@/features/outbox/OutboxPage'
 import { PrioritizationPage } from '@/features/prioritization/PrioritizationPage'
@@ -9,7 +11,33 @@ import { RepliesPage } from '@/features/replies/RepliesPage'
 import { SettingsPage } from '@/features/settings/SettingsForm'
 import { StatusPanel } from '@/features/status/StatusPanel'
 
+interface Section {
+  value: string
+  label: string
+  icon: ReactNode
+  page: ReactNode
+}
+
+/** Lo del día a día, siempre a la vista. */
+const MAIN: Section[] = [
+  { value: 'outbox', label: 'Para enviar', icon: <Send size={16} aria-hidden />, page: <OutboxPage /> },
+  { value: 'replies', label: 'Respuestas', icon: <MessagesSquare size={16} aria-hidden />, page: <RepliesPage /> },
+  { value: 'demos', label: 'Demos', icon: <Sparkles size={16} aria-hidden />, page: <DemosPage /> },
+  { value: 'prospecting', label: 'Prospección', icon: <MapPinned size={16} aria-hidden />, page: <ProspectingPage /> },
+]
+
+/** Lo que hace el piloto por ti: se consulta de vez en cuando. */
+const MORE: Section[] = [
+  { value: 'intake', label: 'Negocios', icon: <Inbox size={16} aria-hidden />, page: <IntakePage /> },
+  { value: 'prioritization', label: 'Priorización', icon: <ListOrdered size={16} aria-hidden />, page: <PrioritizationPage /> },
+  { value: 'status', label: 'Estado', icon: <Activity size={16} aria-hidden />, page: <StatusPanel /> },
+  { value: 'settings', label: 'Ajustes', icon: <Settings size={16} aria-hidden />, page: <SettingsPage /> },
+]
+
 export function App() {
+  const [tab, setTab] = useState('outbox')
+  const moreSection = MORE.find((section) => section.value === tab)
+
   return (
     <Container size="md" py="xl" px="md">
       <Stack gap="lg">
@@ -26,51 +54,33 @@ export function App() {
         </Group>
 
         <AutopilotBar />
-        <Tabs defaultValue="outbox" keepMounted={false}>
-          <Tabs.List mb="lg" style={{ overflowX: 'auto' }}>
-            <Tabs.Tab value="prospecting" leftSection={<MapPinned size={16} aria-hidden />}>
-              Prospección
-            </Tabs.Tab>
-            <Tabs.Tab value="intake" leftSection={<Inbox size={16} aria-hidden />}>
-              Negocios
-            </Tabs.Tab>
-            <Tabs.Tab value="prioritization" leftSection={<ListOrdered size={16} aria-hidden />}>
-              Priorización
-            </Tabs.Tab>
-            <Tabs.Tab value="outbox" leftSection={<Send size={16} aria-hidden />}>
-              Para enviar
-            </Tabs.Tab>
-            <Tabs.Tab value="replies" leftSection={<MessagesSquare size={16} aria-hidden />}>
-              Respuestas
-            </Tabs.Tab>
-            <Tabs.Tab value="status" leftSection={<Activity size={16} aria-hidden />}>
-              Estado
-            </Tabs.Tab>
-            <Tabs.Tab value="settings" leftSection={<Settings size={16} aria-hidden />}>
-              Ajustes
-            </Tabs.Tab>
+        <Tabs value={tab} onChange={(value) => value && setTab(value)} keepMounted={false}>
+          <Tabs.List mb="lg" style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>
+            {MAIN.map((section) => (
+              <Tabs.Tab key={section.value} value={section.value} leftSection={section.icon}>
+                {section.label}
+              </Tabs.Tab>
+            ))}
+            <Menu position="bottom-end" withinPortal>
+              <Menu.Target>
+                <Button variant="subtle" color={moreSection ? 'brand' : 'gray'} rightSection={<ChevronDown size={14} aria-hidden />} ml="auto">
+                  {moreSection ? moreSection.label : 'Más'}
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                {MORE.map((section) => (
+                  <Menu.Item key={section.value} leftSection={section.icon} onClick={() => setTab(section.value)}>
+                    {section.label}
+                  </Menu.Item>
+                ))}
+              </Menu.Dropdown>
+            </Menu>
           </Tabs.List>
-          <Tabs.Panel value="prospecting">
-            <ProspectingPage />
-          </Tabs.Panel>
-          <Tabs.Panel value="intake">
-            <IntakePage />
-          </Tabs.Panel>
-          <Tabs.Panel value="prioritization">
-            <PrioritizationPage />
-          </Tabs.Panel>
-          <Tabs.Panel value="outbox">
-            <OutboxPage />
-          </Tabs.Panel>
-          <Tabs.Panel value="replies">
-            <RepliesPage />
-          </Tabs.Panel>
-          <Tabs.Panel value="status">
-            <StatusPanel />
-          </Tabs.Panel>
-          <Tabs.Panel value="settings">
-            <SettingsPage />
-          </Tabs.Panel>
+          {[...MAIN, ...MORE].map((section) => (
+            <Tabs.Panel key={section.value} value={section.value}>
+              {section.page}
+            </Tabs.Panel>
+          ))}
         </Tabs>
       </Stack>
     </Container>

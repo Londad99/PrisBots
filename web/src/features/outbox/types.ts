@@ -4,7 +4,8 @@ import type { JobState } from '@/components/JobProgress'
 export type DraftChannel = 'EMAIL' | 'WHATSAPP' | 'INSTAGRAM'
 
 export interface Review {
-  supervisor: 'comercial' | 'marca'
+  /** «comercial» y «marca» quedan en los mensajes redactados antes del revisor único. */
+  supervisor: 'revisor' | 'comercial' | 'marca'
   approved: boolean
   scores: number[]
   comments: string[]
@@ -26,7 +27,7 @@ export interface OutboxDraft {
   status: 'EN_CURSO' | 'APROBADO' | 'PROGRAMADO' | 'APLAZADO' | 'ENVIADO' | 'DESCARTADO'
   attempts: number
   packageId: string | null
-  strategy: { angle: string; observations: string[]; benefit: string } | null
+  strategy: { angleId?: string; angle: string; observations: string[]; benefit: string } | null
   subject: string | null
   body: string | null
   signature: string | null
@@ -45,6 +46,8 @@ export interface OutboxDraft {
   textVersion: number
   link: string | null
   theirMessage: string | null
+  /** Hay logo del negocio: el primer mensaje por chat lleva su tarjeta. */
+  hasLogo: boolean
 }
 
 export interface OutboxResponse {
@@ -68,6 +71,13 @@ export function formatColombia(iso: string): string {
   return new Date(iso).toLocaleString('es-CO', {
     timeZone: 'America/Bogota', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
   })
+}
+
+/** A quién va, como lo buscarías: «@usuario», «+57 300 123 4567» o el correo. Igual que en el PDF del operador. */
+export function targetLabel(draft: Pick<OutboxDraft, 'channel' | 'recipient'>): string {
+  if (draft.channel === 'INSTAGRAM') return `@${draft.recipient}`
+  const mobile = draft.recipient.match(/^57(\d{3})(\d{3})(\d{4})$/)
+  return draft.channel === 'WHATSAPP' && mobile ? `+57 ${mobile[1]} ${mobile[2]} ${mobile[3]}` : draft.recipient
 }
 
 export const CHANNEL_META: Record<DraftChannel, { label: string; tone: string }> = {

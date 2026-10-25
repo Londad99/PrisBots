@@ -89,7 +89,7 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
 
         <Section
           title="Groq"
-          description="Cada key tiene un rol fijo (DISENO.md, sección 13). A: análisis de valor, estrategia y redacción · B: análisis de respuesta y supervisor comercial · C: verificador, supervisor de marca y Director."
+          description="Cada key tiene un rol fijo (DISENO.md, sección 13). A: análisis de valor, investigación y redacción · B: análisis de respuesta · C: revisor. Cada agente usa las otras dos como respaldo si la suya se queda sin cupo."
         >
           <SecretInput label="Key A" {...secretProps('groqKeyA')} />
           <SecretInput label="Key B" {...secretProps('groqKeyB')} />

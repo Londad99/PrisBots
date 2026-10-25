@@ -1,8 +1,8 @@
 import { correctDraft } from '../agents/corrector.js'
 import { checkDeliverability } from '../agents/deliverabilityQa.js'
-import { checkFacts } from '../agents/factChecker.js'
-import { planStrategy, type Strategy } from '../agents/strategist.js'
-import { feedbackFrom, superviseDraft, type Review } from '../agents/supervisors.js'
+import { writeFirstMessage } from '../agents/firstMessage.js'
+import { feedbackFrom, reviewDraft, type Review } from '../agents/reviewer.js'
+import type { Strategy } from '../agents/strategist.js'
 import { writeDraft, type Draft, type ReplyContext, type TouchContext } from '../agents/writer.js'
 import { citedFact, emailSignature, loadFollowUpGuide, loadMarketFacts, loadMessageGuide, loadReplyGuide, type MarketFact } from '../content/content.js'
 import { activeDraftFor, createDraft, listDrafts, sentThread, updateDraft, type AttemptLog, type DraftRecord } from '../db/drafts.js'
@@ -13,18 +13,21 @@ import type { Dossier } from '../intake/dossier.js'
 import { loadDossier } from '../intake/dossierLoader.js'
 import { runReceptor } from '../intake/receptor.js'
 import { BackgroundJob } from '../jobs/backgroundJob.js'
+import { colombiaClock } from '../llm/groq.js'
+import { budgetPausedUntil, COST } from '../llm/dailyBudget.js'
 import { loadPackages, type ServicePackage } from '../packages/packages.js'
 import { threadSubject } from '../sequence/rules.js'
 import { recipientFor } from './recipient.js'
 
 /**
- * Etapas 3 a 5 (DISENO.md, secciones 7 y 8) para los negocios seleccionados hoy:
- * estrategia → redacción → controles → supervisión, con hasta 4 intentos.
- * Aprobado → «Para enviar». Cuatro rechazos → APLAZADO (vuelve al final de la cola).
+ * Etapas 3 a 5 (DISENO.md, secciones 7 y 8) para los negocios seleccionados:
+ * redacción (con el enfoque, en una llamada) → corrector local → QA en código → revisor, con hasta 2 intentos.
+ * Aprobado → «Para enviar». Dos rechazos → APLAZADO (vuelve al final de la cola).
+ * Antes de cada negocio se mira el cupo del día: no se empieza un mensaje que no se pueda terminar.
  */
 export const composeJob = new BackgroundJob()
 
-export const MAX_ATTEMPTS = 4
+export const MAX_ATTEMPTS = 2
 
 interface Shared {
   packages: ServicePackage[]
@@ -52,9 +55,11 @@ function retryStage(kind: DraftRecord['kind'], hasThread: boolean): LeadStage {
   return hasThread ? 'SEGUIMIENTO_PENDIENTE' : 'SELECCIONADO'
 }
 
-export function startComposition(): boolean {
+/** Sin opciones, todo lo pendiente; con `leadIds`, solo esos negocios (por ejemplo, una prueba con pocos). */
+export function startComposition(options: { leadIds?: number[] } = {}): boolean {
   return composeJob.start(async (progress) => {
-    const queue = pendingToCompose()
+    const pending = pendingToCompose()
+    const queue = options.leadIds ? pending.filter((state) => options.leadIds?.includes(state.leadId)) : pending
     if (queue.length === 0) return
     const needsReceptor = queue.some((state) => state.stage === 'SELECCIONADO')
     const [entries, packages, facts, guide, followUpGuide, replyGuide, signature] = await Promise.all([
@@ -66,6 +71,11 @@ export function startComposition(): boolean {
     progress.setTotal(queue.length)
 
     for (const state of queue) {
+      const paused = budgetPausedUntil(COST.message)
+      if (paused !== null) {
+        progress.fail(`Cupo del día de Groq casi agotado: no alcanza para otro mensaje completo. Vuelve a las ${colombiaClock(paused)} y sigue solo.`)
+        return
+      }
       progress.setCurrent(state.businessName)
       const isReply = state.stage === 'POR_RESPONDER'
       const isTouch = state.stage === 'SEGUIMIENTO_PENDIENTE'
@@ -125,13 +135,16 @@ async function composeFor(dossier: Dossier, suggestedPackage: string | null, sha
   const record = createDraft(dossier.id, dossier.businessName, target.channel, target.recipient)
   const markdown = toMarkdownDossier(dossier)
 
-  const strategy = await planStrategy(markdown, shared.packages, shared.facts, suggestedPackage, dossier.googleMaps.strong, shared.guide)
+  const { strategy, draft } = await writeFirstMessage({
+    dossierMarkdown: markdown, businessName: dossier.businessName, channel: target.channel, packages: shared.packages,
+    facts: shared.facts, guide: shared.guide, suggestedPackage, strongGoogleMaps: dossier.googleMaps.strong,
+  })
   const servicePackage = shared.packages.find((pack) => pack.id === strategy.packageId) ?? shared.packages[0]
   if (!servicePackage) throw new Error('No hay paquetes cargados.')
   const fact = shared.facts.find((item) => item.id === strategy.marketFactId) ?? null
   Object.assign(record, { strategy, packageId: servicePackage.id })
-  logLeadEvent(dossier.id, 'estratega', 'ESTRATEGIA', strategy)
-  return runAttempts({ record, dossier, markdown, channel: target.channel, strategy, servicePackage, fact, guide: shared.guide, signature: shared.signature, touch: null, reply: null })
+  logLeadEvent(dossier.id, 'redactor', 'ESTRATEGIA', strategy)
+  return runAttempts({ record, dossier, markdown, channel: target.channel, strategy, servicePackage, fact, guide: shared.guide, signature: shared.signature, touch: null, reply: null, firstDraft: draft })
 }
 
 /** Toque de seguimiento: mismo canal, misma estrategia y mismo paquete que el primer mensaje. */
@@ -212,9 +225,11 @@ interface AttemptContext {
   signature: string
   touch: TouchContext | null
   reply: ReplyContext | null
+  /** El primer mensaje ya viene escrito junto con su enfoque: el primer intento no vuelve a llamar al redactor. */
+  firstDraft?: Draft
 }
 
-/** Redactar → corregir → controles → supervisores, hasta MAX_ATTEMPTS veces. */
+/** Redactar → corregir → QA en código → revisor, hasta MAX_ATTEMPTS veces. */
 async function runAttempts(context: AttemptContext): Promise<boolean> {
   const { record, dossier, markdown, channel, strategy, servicePackage, fact, guide, touch, reply } = context
   const target = { channel }
@@ -223,7 +238,7 @@ async function runAttempts(context: AttemptContext): Promise<boolean> {
   let feedback: string[] = []
   let reviews: Review[] = []
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    const written = await writeDraft({
+    const written = attempt === 1 && context.firstDraft ? context.firstDraft : await writeDraft({
       dossierMarkdown: markdown, businessName: dossier.businessName, channel: target.channel, strategy,
       servicePackage, fact, guide: shared.guide, feedback, previous, touch, reply,
     })
@@ -241,12 +256,13 @@ async function runAttempts(context: AttemptContext): Promise<boolean> {
         strongGoogleMaps: dossier.googleMaps.strong,
         lowGoogleRating: dossier.googleMaps.level === 'NOTA_BAJA',
       }),
-      ...(await checkFacts(draft, markdown, servicePackage, fact)),
     ]
-    reviews = controlProblems.length === 0
-      ? await superviseDraft({ draft, channel: target.channel, dossierMarkdown: markdown, servicePackage, fact, guide: shared.guide, touch: touch?.number ?? 0, reply: reply !== null })
-      : []
-    const problems = controlProblems.length > 0 ? controlProblems : feedbackFrom(reviews)
+    // El QA en código es gratis: si ya encontró algo, no se gasta la llamada del revisor.
+    const review = controlProblems.length === 0
+      ? await reviewDraft({ draft, channel: target.channel, dossierMarkdown: markdown, servicePackage, fact, guide: shared.guide, touch: touch?.number ?? 0, reply: reply !== null })
+      : null
+    reviews = review ? [review] : []
+    const problems = review ? feedbackFrom(review) : controlProblems
     const log: AttemptLog = { attempt, problems, correctorChanges: correction.changes, correctorSkipped: correction.skipped }
     saveAttempt(record, draft, reviews, log, shared.signature)
     logLeadEvent(dossier.id, 'orquestador', 'INTENTO', { attempt, touch: touch?.number ?? 0, problems: problems.length })

@@ -8,14 +8,10 @@ export const MODELS = {
   /** Analistas de la priorización: familias distintas para no compartir sesgos. */
   valueAnalyst: 'openai/gpt-oss-120b',
   responseAnalyst: 'qwen/qwen3.8-27b',
-  /** Creación (fase 2b). */
-  strategist: 'openai/gpt-oss-120b',
+  /** Creación: el redactor decide el enfoque y escribe en la misma llamada (desde el 2026-10-25). */
   writer: 'openai/gpt-oss-120b',
-  /** Controles: otra familia que el redactor, para no pasar por alto sus mismos errores. */
-  factChecker: 'qwen/qwen3.8-27b',
-  /** Supervisores: nunca la misma familia ni la misma key. */
-  commercialSupervisor: 'openai/gpt-oss-120b',
-  brandSupervisor: 'qwen/qwen3.8-27b',
+  /** Revisor único: otra familia que el redactor (no pasa por alto sus mismos errores) y otro cupo del día. */
+  reviewer: 'qwen/qwen3.8-27b',
   /** Corrector local (Ollama). Si no está descargado, se usa el de respaldo. */
   localCorrector: 'qwen3:14b',
   localCorrectorFallback: 'qwen3:8b',

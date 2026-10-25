@@ -5,6 +5,7 @@ import { colombiaDatePlusDays } from '../execution/markSent.js'
 import { PackageError } from '../packages/packages.js'
 import type { ProposalVariant } from '../proposal/content.js'
 import { formatProposalDate as formatDate, proposalFileName as fileName, ProposalError, proposalForDraft } from '../proposal/forDraft.js'
+import { cardForDraft } from '../proposal/cardForDraft.js'
 import { renderProposalImage } from '../proposal/image.js'
 import { fetchLogoFromWebsite, getLogo, parseDataUrl, removeLogo, saveLogo } from '../proposal/logos.js'
 import { renderProposalPdf } from '../proposal/pdf.js'
@@ -53,6 +54,16 @@ export const proposalRoutes = new Hono()
     if (result instanceof Response) return result
     return new Response(new Uint8Array(result.pdf), {
       headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${fileName(result.business, 'pdf')}"` },
+    })
+  })
+  // Tarjeta del primer mensaje por chat: solo con el logo del negocio.
+  .get('/drafts/:id/card', async (c) => {
+    const id = idParam(c.req.param('id'))
+    if (!id) return c.json({ message: 'Id inválido' }, 400)
+    const result = await renderOr404(() => cardForDraft(id))
+    if (result instanceof Response) return result
+    return new Response(new Uint8Array(result.png), {
+      headers: { 'Content-Type': 'image/png', 'Content-Disposition': `inline; filename="${fileName(result.business, 'png').replace('propuesta-', 'tarjeta-')}"` },
     })
   })
   .get('/logos/:leadId', async (c) => {

@@ -4,6 +4,38 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
+**«Para enviar» más simple, tarjeta con logo, PDF para el operador, consulta y demos (2026-10-25):**
+- **Pestañas:** a la vista solo Para enviar, Respuestas, Demos y Prospección; Negocios, Priorización, Estado y Ajustes van en «Más».
+- **«Para enviar»:** cada mensaje es una tarjeta limpia con a quién va, el mensaje, la imagen y tres botones: abrir el chat, copiar el mensaje y «Ya lo envié». Lo técnico (enfoque, nota del revisor, intentos) está en «⋯ → Ver detalles», junto con «Redactar de nuevo» y «No contactar».
+- **Tarjeta con logo** en el primer mensaje por chat: se sube el logo ahí mismo y la tarjeta aparece lista para copiar (`proposal/card.ts` y `cardForDraft.ts`). Sin logo no hay tarjeta. Los beneficios salen del ángulo del mensaje (sin IA) y la nota de Google Maps solo sale si no es baja.
+- **«Redactar de nuevo todos»:** retira lo aprobado, lo programado y lo aplazado, y el piloto lo rehace. Pide un segundo clic, porque gasta cupo de Groq.
+- **PDF para el operador** (`execution/operatorPdf.ts`): instrucciones y, por negocio, a quién escribir (con enlace), la imagen y el mensaje bien espaciado, con una casilla «Enviado». Lleva teléfonos: se comparte solo con ese operador.
+- **«Marcar tanda como enviada»:** todos vienen marcados; se desmarcan los que el operador no envió.
+- **Canal:** correo → WhatsApp → Instagram de último, y **nunca la línea de pedidos**. A un negocio de comida no se le escribe al WhatsApp (casi siempre es la línea de pedidos), ni a ningún negocio por un canal que su ficha diga que es para pedidos (`prioritization/rules.ts`, `isOrderLine`).
+- **Consulta inicial:** `contenido/consulta.md` (qué preguntar, qué pedir y cómo cerrar, por paquete). En Respuestas, «Preparar consulta» la muestra con lo que ya sabemos del negocio.
+- **Demos:** en la pestaña Demos se elige el negocio y sus colores (precargados desde el logo, si es PNG). PrisBots:
+  1. crea la landing con prismond-kit (`new-project`, versión restaurante u hotel según el rubro);
+  2. le copia el logo y escribe `DEMO.md` con los datos del negocio y las reglas;
+  3. instala las dependencias y lanza OpenCode solo (`opencode run --auto`).
+
+  Al terminar, la mini-guía dice dónde quedó y cómo verla (`npm run dev` → http://localhost:4321). Queda en `../clientes/demo-<negocio>/`.
+
+**Redacción más barata y cupo repartido (2026-10-25):**
+- **El problema, medido el 2026-10-24:** las tres keys gastaron unos 670.000 tokens del modelo grande y salieron unos 10 mensajes. Cada mensaje necesitaba en promedio 2,5 intentos, y cada intento hacía 4 llamadas. En total, unos 35.000 tokens por mensaje aprobado.
+- **Ahora, 2 llamadas por intento y 2 intentos como máximo:**
+  1. **El redactor decide el enfoque y escribe en una sola llamada** (`agents/firstMessage.ts`).
+  2. Lo pule el corrector local, que es gratis.
+  3. Pasa el QA en código, también gratis.
+  4. **Un solo revisor** (`agents/reviewer.ts`, otra familia de modelo y otro cupo) juzga lo que una regla no ve: si inventa, si supone problemas, si el enfoque tiene sentido para ese negocio, si el beneficio es concreto y si el cierre invita a responder.
+  - Se retiraron el estratega, el verificador de hechos y los dos supervisores.
+  - Estimado: unos 12.000 tokens por mensaje, de 3 a 4 veces más mensajes con el mismo cupo.
+- **Cupo del día** (`llm/dailyBudget.ts`): se cuenta con el registro de llamadas, en una ventana móvil de 24 h, como lo cuenta Groq. Así:
+  - no se empieza un mensaje que no se pueda terminar;
+  - la investigación se detiene si lo que queda hace falta para redactar lo pendiente;
+  - el piloto espera y retoma solo cuando vuelve el cupo.
+- **El analista de prospección fallaba el 39 % de las veces por forma, no por fondo** (viñetas como lista, «medio» en minúscula, un canal inventado). Ahora el esquema lo tolera, y si un JSON no cumple, el reintento le dice al modelo qué falló. La investigación también baja a 2 intentos.
+- **Ejemplos en la guía:** `contenido/mensaje.md` tiene la sección «Ejemplos aprobados» con 3 mensajes para imitar. Son un punto de partida: el dueño los cambiará por los suyos.
+
 **Mensajes más persuasivos y con ángulo propio (2026-10-24):** el dueño encontró mensajes aprobados con 5/5 pero mal planteados.
 - **Negocios FUERTE:** ya no se les dice «convertir esas visitas en pedidos o reservas». Se reconoce su buena nota y se muestra que su página es la vitrina para quien ya lo está decidiendo: ve la carta, las fotos, el horario y cómo llegar, y pide o reserva. También ayuda a que lo encuentren por su nombre y por lo que vende.
 - **Sin suposiciones ni reproches:** el QA rechaza «te cuesta», «no logras», «estás perdiendo», «te falta», «no has podido», «tienes problemas para», «no sabes» y «convertir visitas». El supervisor de marca tiene un punto nuevo (13) para lo mismo.
@@ -219,7 +251,7 @@ PrisBots/
   docs/tareas/           tareas pendientes (una por archivo) y sus entregas (ENTREGA-*.md)
   paquetes/              un archivo por paquete (cabecera YAML + qué incluye); edítalos sin reiniciar
   contenido/marca/       logo de Prismond para la imagen y el PDF
-  contenido/             mensaje.md (primer mensaje), seguimiento.md (toques), respuesta.md (respuesta con propuesta) y datos-de-mercado.md (cifras con fuente)
+  contenido/             mensaje.md (primer mensaje), seguimiento.md (toques), respuesta.md (respuesta con propuesta) , datos-de-mercado.md (cifras con fuente) y consulta.md (guía de la consulta inicial)
   data/settings.json     ajustes y secretos (se crea al guardar; fuera de git)
   server/src/
     settings/            almacén de ajustes
@@ -237,17 +269,19 @@ PrisBots/
     prioritization/      reglas (canal, prioridad, cupos) y trabajo en segundo plano
     jobs/                trabajo en segundo plano con progreso (buscador, priorizador y redacción)
     content/             lectura de la guía, los datos de mercado y la firma
-    agents/              estratega, redactor, corrector, QA, verificador de hechos y supervisores
-    composition/         orquestación de la redacción (hasta 4 intentos), retiro por versión de la guía y destinatario de cada mensaje
+    agents/              redactor (primer mensaje con su enfoque, toques y respuestas), corrector local, QA en código y revisor
+    composition/         orquestación de la redacción (hasta 2 intentos), retiro por versión de la guía y destinatario de cada mensaje
     execution/           «Ya lo envié»: registro en el CRM y seguimiento del día 3 (con reintento si el CRM falla)
     mail/                SMTP (Nodemailer), correo en texto + HTML ligero y comprobación de SPF/DKIM/DMARC
     sending/             reglas de envío (horario, separación, cupo, calentamiento) y programador de correos
     replies/             lector IMAP, rebotes, respuestas automáticas, clasificador local y acciones en el CRM
     sequence/            secuencia de toques (días 3, 7 y 14) y cierre sin respuesta
-    proposal/            propuesta: contenido, imagen (Satori + resvg), PDF (PDFKit) y logos de los negocios
+    proposal/            propuesta: contenido, imagen (Satori + resvg), PDF (PDFKit), logos de los negocios y tarjeta del primer mensaje (card.ts)
+    consultation/        «Preparar consulta»: la guía de contenido/consulta.md para su paquete, con lo que ya sabemos
+    demos/               demos con prismond-kit + OpenCode: brief (DEMO.md), colores del logo y trabajo en segundo plano
     autopilot/           piloto automático: encadena prospección, investigación, priorización y redacción cada hora
     prospecting/         bot prospector: planificador y búsqueda en Prospectar (7a); investigación, filtro, ficha para la IA, controles y registro (7b)
-    routes/              GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run · GET /api/outbox · POST /api/outbox/compose · POST /api/outbox/{id}/sent · POST /api/outbox/{id}/send · POST /api/outbox/{id}/cancel · POST /api/outbox/{id}/crm-retry · POST /api/outbox/{id}/redraft · POST /api/outbox/{id}/discard · POST /api/mail/test · GET /api/replies · POST /api/replies/check · POST /api/replies/manual · POST /api/replies/{id}/classify · GET /api/proposal/drafts/{id}/image · GET /api/proposal/drafts/{id}/pdf · GET y POST /api/proposal/logos/{leadId} · POST /api/proposal/logos/{leadId}/auto · POST /api/proposal/logos/{leadId}/remove · GET /api/prospecting · POST /api/prospecting/run · POST /api/prospecting/investigate · POST /api/prospecting/doubts/{leadId}/continue · POST /api/prospecting/doubts/{leadId}/discard · GET /api/autopilot · POST /api/autopilot/run
+    routes/              GET /api/outbox/operator.pdf · POST /api/outbox/redraft-all · POST /api/outbox/sent-batch · GET /api/proposal/drafts/{id}/card · GET /api/consultation · GET /api/consultation/{leadId} · GET y POST /api/demos · GET /api/demos/colors/{leadId} · GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run · GET /api/outbox · POST /api/outbox/compose · POST /api/outbox/{id}/sent · POST /api/outbox/{id}/send · POST /api/outbox/{id}/cancel · POST /api/outbox/{id}/crm-retry · POST /api/outbox/{id}/redraft · POST /api/outbox/{id}/discard · POST /api/mail/test · GET /api/replies · POST /api/replies/check · POST /api/replies/manual · POST /api/replies/{id}/classify · GET /api/proposal/drafts/{id}/image · GET /api/proposal/drafts/{id}/pdf · GET y POST /api/proposal/logos/{leadId} · POST /api/proposal/logos/{leadId}/auto · POST /api/proposal/logos/{leadId}/remove · GET /api/prospecting · POST /api/prospecting/run · POST /api/prospecting/investigate · POST /api/prospecting/doubts/{leadId}/continue · POST /api/prospecting/doubts/{leadId}/discard · GET /api/autopilot · POST /api/autopilot/run
     localOnly.ts         solo acepta peticiones de la propia interfaz local
     index.ts             servidor Hono, solo en 127.0.0.1
   web/src/
@@ -256,7 +290,10 @@ PrisBots/
     features/intake/     pestaña Negocios (carriles, fichas y lote TOON)
     features/emailFinder/ tarjeta del buscador de correo
     features/prioritization/ pestaña Priorización
-    features/outbox/     pestaña Para enviar
+    features/outbox/     pestaña Para enviar (tarjeta, logo, tanda enviada y PDF del operador)
+    features/consultation/ «Preparar consulta» en Respuestas
+    features/demos/      pestaña Demos
+    components/SimpleMarkdown.tsx lo justo de Markdown para mostrar las guías de contenido/
     features/replies/    pestaña Respuestas y formulario para registrar respuestas a mano
     components/JobProgress.tsx progreso de los trabajos en segundo plano
     features/status/     pantalla de Estado

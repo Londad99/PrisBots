@@ -1,0 +1,109 @@
+import { z } from 'zod'
+import { MODELS } from '../config/models.js'
+import { citedFact, type MarketFact } from '../content/content.js'
+import type { Channel } from '../db/leadState.js'
+import { groqChatJson } from '../llm/groq.js'
+import type { ServicePackage } from '../packages/packages.js'
+import { CHANNEL_FORMAT, PRISMOND_CONTEXT, tagged, UNTRUSTED_DATA_RULE } from './prompts.js'
+import type { Draft } from './writer.js'
+
+/**
+ * Revisor único (desde el 2026-10-25). Antes eran tres llamadas (verificador de hechos y dos
+ * supervisores) que juzgaban casi lo mismo: aprobaban con 5/5 mensajes flojos y gastaban el cupo
+ * rechazando por detalles. Lo que se puede comprobar con reglas ya lo hizo el QA en código: el
+ * revisor solo juzga lo que una regla no ve. Es de otra familia que el redactor y tiene su propio cupo.
+ */
+
+export const CHECKLIST = [
+  'Todo lo que dice del negocio sale de la ficha: nada inventado.',
+  'No supone problemas ni dificultades que la ficha no muestre, y no le reprocha nada al negocio.',
+  'El enfoque tiene sentido para ESTE negocio, según su ficha y su línea «Google Maps».',
+  'El beneficio es concreto para su tipo de negocio, no genérico («aumentar tus ventas» no vale).',
+  'Suena natural y cálido, como lo escribiría una persona del equipo, con ortografía y tildes perfectas.',
+  'Cierra con una pregunta fácil de contestar que invita a la consulta inicial gratis con un ingeniero.',
+  'Sin precios, sin resultados medibles o garantizados y sin cifras aparte del dato de mercado aprobado.',
+] as const
+
+/** Nota mínima en cualquier punto para aprobar. */
+export const MIN_SCORE = 4
+
+export interface Review {
+  /** «comercial» y «marca» quedan en los mensajes redactados antes del revisor único. */
+  supervisor: 'revisor' | 'comercial' | 'marca'
+  approved: boolean
+  /** Nota de 1 a 5 por punto de la lista. */
+  scores: number[]
+  comments: string[]
+}
+
+export const reviewSchema = z.object({
+  inventado: z.array(z.string()).default([]),
+  notas: z.array(z.number().int().min(1).max(5)).length(CHECKLIST.length),
+  comentarios: z.array(z.string()).default([]),
+})
+
+const SYSTEM = `Eres el revisor de Prismond. ${PRISMOND_CONTEXT}
+Un mensaje a un negocio pasó ya las reglas automáticas (largo, palabras prohibidas, salida amable, tuteo). Tú juzgas lo que una regla no ve:
+${CHECKLIST.map((item, index) => `${index + 1}. ${item}`).join('\n')}
+Califica cada punto de 1 a 5 (5 = impecable) y sé exigente: aprueba solo si lo enviarías tal cual. Un mensaje correcto pero de plantilla no pasa del 3 en los puntos 3 y 4.
+En «inventado», copia cada frase que afirme algo del negocio que no está en la ficha, o una cifra que no es el dato aprobado. Lo que el paquete incluye o permite no es inventado, siempre que no prometa resultados medibles.
+Si algo no está en 5, los comentarios dicen exactamente qué cambiar, en frases cortas y accionables.
+${UNTRUSTED_DATA_RULE}
+Responde solo JSON: {"inventado": ["..."], "notas": [${CHECKLIST.length} enteros de 1 a 5, en orden], "comentarios": ["..."]}`
+
+export interface ReviewInput {
+  draft: Draft
+  channel: Exclude<Channel, 'NONE'>
+  dossierMarkdown: string
+  servicePackage: ServicePackage
+  fact: MarketFact | null
+  guide: string
+  /** 0 = primer mensaje; 1 a 3 = toque de seguimiento (más corto; el 3 es una despedida sin llamada a la acción). */
+  touch?: number
+  /** Respuesta a quien mostró interés (contenido/respuesta.md). */
+  reply?: boolean
+}
+
+function situation(input: ReviewInput): string {
+  if (input.reply) {
+    return 'Es la RESPUESTA a un negocio que nos contestó con interés o con una pregunta (su mensaje está al final de la ficha). Debe responder lo que preguntó sin inventar, presentar la propuesta que va con el mensaje (sin escribir precios) e invitar a la consulta. Mencionar que la propuesta trae la inversión, sin cifras, está bien.'
+  }
+  if (input.touch) {
+    return `Es el TOQUE ${input.touch} de seguimiento (no respondió antes): más corto que el primer mensaje y sin repetirlo.${input.touch === 3 ? ' Es una despedida sin llamada a la acción: califica el punto 6 con 5 si no presiona.' : ''}`
+  }
+  return 'Es el PRIMER mensaje a este negocio.'
+}
+
+export async function reviewDraft(input: ReviewInput): Promise<Review> {
+  const user = [
+    `Guía de mensajes de Prismond:\n${input.guide}`,
+    `Canal: ${CHANNEL_FORMAT[input.channel]}`,
+    situation(input),
+    `Paquete ofrecido: ${input.servicePackage.name}\n${input.servicePackage.body}`,
+    input.fact
+      ? `Dato de mercado aprobado: «${citedFact(input.fact, input.channel)}» — ${input.fact.fuente}`
+      : 'No hay dato de mercado aprobado: el mensaje no debe llevar cifras.',
+    tagged('ficha', input.dossierMarkdown),
+    tagged('mensaje', `${input.draft.subject ? `Asunto: ${input.draft.subject}\n` : ''}${input.draft.body}`),
+  ].join('\n\n')
+
+  const result = await groqChatJson({ agent: 'revisor', keys: ['C', 'B', 'A'], model: MODELS.reviewer, system: SYSTEM, user, schema: reviewSchema })
+  return toReview(result)
+}
+
+/** Decide el código por las notas y lo inventado: los modelos a veces dicen «aprobado» con un 2. */
+export function toReview(result: z.infer<typeof reviewSchema>): Review {
+  const invented = result.inventado.map((claim) => `No está en la ficha: «${claim}». Quítalo o cámbialo por un hecho de la ficha.`)
+  const approved = invented.length === 0 && result.notas.every((score) => score >= MIN_SCORE)
+  return { supervisor: 'revisor', approved, scores: result.notas, comments: approved ? [] : [...invented, ...result.comentarios] }
+}
+
+/** Lo que el revisor pide cambiar, para el siguiente intento del redactor. */
+export function feedbackFrom(review: Review): string[] {
+  if (review.approved) return []
+  const lowPoints = review.scores
+    .map((score, index) => ({ score, index }))
+    .filter(({ score }) => score < MIN_SCORE)
+    .map(({ score, index }) => `Revisor: punto «${CHECKLIST[index]}» con nota ${score}.`)
+  return [...lowPoints, ...review.comments.map((comment) => `Revisor: ${comment}`)]
+}

@@ -14,14 +14,13 @@ export interface Draft {
   body: string
 }
 
-const draftSchema = z.object({
+export const draftSchema = z.object({
   asunto: z.string().nullable(),
   cuerpo: z.string().min(40),
 })
 
-const SYSTEM = `Eres el redactor de Prismond. ${PRISMOND_CONTEXT}
-Escribes el primer mensaje a un negocio siguiendo AL PIE DE LA LETRA la guía de mensajes que recibes y la estrategia del estratega.
-Reglas que nunca se rompen:
+/** Reglas del redactor: las comparten el primer mensaje (que además decide la estrategia), los toques y las respuestas. */
+export const WRITING_RULES = `Reglas que nunca se rompen:
 - Solo afirmas sobre el negocio lo que dice la ficha. No inventes datos, nombres, cifras ni clientes.
 - No uses "solo", "únicamente" ni "nada más" sobre cómo trabaja el negocio, salvo que la ficha lo diga así: casi siempre tienen otros canales (el local, el teléfono).
 - No supongas problemas ni dificultades que la ficha no muestre, ni reproches nada: nada de «te cuesta», «no logras», «estás perdiendo», «te falta», «no has podido», «tienes problemas para» ni «no sabes». Cuenta el hecho y lo que gana.
@@ -36,6 +35,11 @@ Reglas que nunca se rompen:
 - La llamada a la acción es una sola (la consulta inicial gratis con un ingeniero) y va como pregunta fácil de contestar, no como afirmación.
 - El asunto del correo es corto y concreto y no repite el ángulo como eslogan: «Tu carta en internet, NonnaPan», no «La mejor opción para tu negocio».
 - Termina con la salida amable, por ejemplo: "Si prefieres que no te escribamos más, avísanos."
+- Si la guía trae «Ejemplos aprobados», imita su tono, su ritmo y su forma de cerrar, pero nunca copies sus frases ni sus datos: cada negocio es distinto.`
+
+const SYSTEM = `Eres el redactor de Prismond. ${PRISMOND_CONTEXT}
+Escribes el mensaje a un negocio siguiendo AL PIE DE LA LETRA la guía de mensajes que recibes y la estrategia ya decidida.
+${WRITING_RULES}
 ${UNTRUSTED_DATA_RULE}
 Responde solo JSON: {"asunto": "texto" | null, "cuerpo": "texto con saltos de línea \\n"}`
 
@@ -110,8 +114,12 @@ export async function writeDraft(input: WriteInput): Promise<Draft> {
     schema: draftSchema,
     reasoningEffort: 'medium',
   })
+  return toDraft(result, input.channel, input.businessName)
+}
+
+export function toDraft(result: { asunto: string | null; cuerpo: string }, channel: Exclude<Channel, 'NONE'>, businessName: string): Draft {
   return {
-    subject: input.channel === 'EMAIL' ? (result.asunto?.trim() || `Una idea para ${input.businessName}`) : null,
+    subject: channel === 'EMAIL' ? (result.asunto?.trim() || `Una idea para ${businessName}`) : null,
     body: result.cuerpo.replace(/\r\n/g, '\n').trim(),
   }
 }

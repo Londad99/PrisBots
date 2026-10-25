@@ -1,11 +1,12 @@
 import { Alert, Badge, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core'
-import { CircleAlert, PenLine, RotateCcw } from 'lucide-react'
+import { CircleAlert, FileDown, ListChecks, PenLine, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { JobProgress } from '@/components/JobProgress'
 import { draftingStatus, useAutopilot } from '@/features/autopilot/autopilotApi'
 import { ReplyForm } from '@/features/replies/ReplyForm'
+import { BatchSentModal } from './BatchSentModal'
 import { DraftCard, PostponedItem } from './DraftCard'
-import { useCancelScheduled, useOutbox, useRedraft, useRetryCrm, useStartComposition } from './outboxApi'
+import { OPERATOR_PDF_URL, useCancelScheduled, useOutbox, useRedraft, useRedraftAll, useRetryCrm, useStartComposition } from './outboxApi'
 import { CHANNEL_META, CRM_PENDING_PREFIX, formatColombia, type OutboxDraft } from './types'
 
 export function OutboxPage() {
@@ -14,6 +15,7 @@ export function OutboxPage() {
   const autopilot = useAutopilot().data
   const auto = autopilot?.enabled ?? false
   const [replyFor, setReplyFor] = useState<OutboxDraft | null>(null)
+  const [batchOpen, setBatchOpen] = useState(false)
 
   if (isPending) return <Loader size="sm" aria-label="Cargando los mensajes" />
   if (error) {
@@ -24,24 +26,23 @@ export function OutboxPage() {
     )
   }
 
+  const chatReady = data.ready.filter((draft) => draft.channel !== 'EMAIL')
+
   return (
     <Stack gap="lg">
       <Card withBorder padding="lg">
         <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm" mb="md">
           <div style={{ flex: 1, minWidth: 220 }}>
             <Title order={2} size="h4">
-              Para enviar
+              Para enviar · {data.ready.length} {data.ready.length === 1 ? 'listo' : 'listos'}
             </Title>
             <Text size="sm" c="dimmed">
-              Los bots escriben un mensaje para cada negocio seleccionado hoy y los toques de seguimiento de quienes no han
-              respondido (días 3, 7 y 14). Cada uno pasa por redactor, corrector, verificador de hechos y dos supervisores. Aquí
-              solo llegan los aprobados: tú los envías.
+              Abre el chat, pega el mensaje y marca «Ya lo envié». Si lleva imagen, envía primero la imagen.
             </Text>
           </div>
           {/* Con el piloto encendido no hace falta: redacta solo. Queda para adelantar la vuelta. */}
           <Button
             variant={auto ? 'default' : 'filled'}
-            size={auto ? 'xs' : 'sm'}
             leftSection={<PenLine size={16} aria-hidden />}
             loading={compose.isPending}
             disabled={data.job.running || data.pendingToCompose === 0}
@@ -49,6 +50,23 @@ export function OutboxPage() {
           >
             {auto ? 'Redactar ahora' : 'Redactar mensajes'} ({data.pendingToCompose})
           </Button>
+        </Group>
+        <Group gap="xs" wrap="wrap" mb="md">
+          <Button
+            component="a"
+            href={OPERATOR_PDF_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            variant="default"
+            leftSection={<FileDown size={16} aria-hidden />}
+            disabled={chatReady.length === 0}
+          >
+            PDF para el operador
+          </Button>
+          <Button variant="default" leftSection={<ListChecks size={16} aria-hidden />} disabled={chatReady.length === 0} onClick={() => setBatchOpen(true)}>
+            Marcar tanda como enviada
+          </Button>
+          <RedraftAllButton total={data.ready.length + data.postponed.length + data.scheduled.length} />
         </Group>
         {autopilot?.enabled && data.pendingToCompose > 0 && !data.job.running && (
           <Text size="sm" c="dimmed" mb="md">
@@ -75,7 +93,7 @@ export function OutboxPage() {
         <JobProgress
           job={data.job}
           activity="Redactando"
-          hint="Puede tardar uno o dos minutos por negocio: escribe, corrige, verifica y lo revisan dos supervisores."
+          hint="Puede tardar un minuto por negocio: escribe, corrige, pasa las reglas y lo revisa el revisor."
           summary={(job) => `Última redacción: ${job.succeeded} de ${job.total} mensajes aprobados. Los demás quedaron aplazados.`}
         />
         {data.pendingToCompose === 0 && data.ready.length === 0 && !data.job.running && (
@@ -99,7 +117,7 @@ export function OutboxPage() {
             Aplazados ({data.postponed.length})
           </Title>
           <Text size="sm" c="dimmed" mb="xs">
-            Los supervisores no aprobaron ninguno de los 4 intentos. Vuelven al final de la cola.
+            El revisor no aprobó ninguno de los 2 intentos. Vuelven al final de la cola.
           </Text>
           {data.postponed.map((draft) => (
             <PostponedItem key={draft.id} draft={draft} />
@@ -108,6 +126,7 @@ export function OutboxPage() {
       )}
 
       {replyFor && <ReplyForm draftId={replyFor.id} business={replyFor.business} onClose={() => setReplyFor(null)} />}
+      {batchOpen && <BatchSentModal drafts={chatReady} onClose={() => setBatchOpen(false)} />}
 
       {data.sentRecently.length > 0 && (
         <Card withBorder padding="lg">
@@ -184,6 +203,29 @@ function ScheduledCard({ drafts, dryRun }: { drafts: OutboxDraft[]; dryRun: bool
         </Group>
       ))}
     </Card>
+  )
+}
+
+/** Pide confirmación con un segundo clic: rehacer todo gasta cupo de Groq. */
+function RedraftAllButton({ total }: { total: number }) {
+  const redraftAll = useRedraftAll()
+  const [confirming, setConfirming] = useState(false)
+  if (total === 0) return null
+  return (
+    <Button
+      variant={confirming ? 'filled' : 'subtle'}
+      color={confirming ? 'orange' : 'gray'}
+      leftSection={<RotateCcw size={16} aria-hidden />}
+      loading={redraftAll.isPending}
+      onBlur={() => setConfirming(false)}
+      onClick={() => {
+        if (!confirming) return setConfirming(true)
+        setConfirming(false)
+        redraftAll.mutate()
+      }}
+    >
+      {confirming ? `¿Rehacer los ${total}? Pulsa otra vez` : 'Redactar de nuevo todos'}
+    </Button>
   )
 }
 

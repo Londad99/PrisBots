@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { checkDeliverability, countWords, greetsByName } from '../agents/deliverabilityQa.js'
-import { CHECKLIST, FOCUS, feedbackFrom, MIN_SCORE, reviewSchema, type Review } from '../agents/supervisors.js'
+import { CHECKLIST, feedbackFrom, MIN_SCORE, reviewSchema, toReview } from '../agents/reviewer.js'
 import { loadMessageGuide, parseAngleIds, parseMarketFacts } from '../content/content.js'
 import { open, useDatabase } from '../db/database.js'
 import { activeDraftFor, createDraft, listDrafts, updateDraft } from '../db/drafts.js'
@@ -36,6 +36,10 @@ test('QA: el mensaje nombra al negocio o a su contacto', () => {
   assert.equal(greetsByName('Hola, equipo de Ariza Bakery Café', 'Ariza Bakery Cafe', null), true)
   assert.equal(greetsByName('Hola, Marta. Vimos que…', 'La Espiga', 'Marta Gómez'), true)
   assert.equal(greetsByName('Hola, somos el Equipo Prismond.', 'La Espiga', null), false)
+  // El nombre de Google Maps trae sede, rubro o emojis: vale como se dice al hablar.
+  assert.equal(greetsByName('Hola, equipo de Old West Steak House.', 'Old West Steak House (Caobos)', null), true)
+  assert.equal(greetsByName('Hola, equipo de Casa Tinto:', 'Casa Tinto Galería-Café', null), true)
+  assert.equal(greetsByName('Hola, equipo de La Panadería Pinar Del Río.', 'La Panadería Pinar Del Río 👨‍🍳🥐☕🍰', null), true)
 })
 
 test('QA: reconoce las formas habituales de la salida amable', () => {
@@ -100,26 +104,29 @@ ${OPT_OUT}`
   assert.deepEqual(checkDeliverability({ subject: null, body: chat(OPT_OUT) }, 'WHATSAPP', { businessName: 'La Espiga', contactName: null }), [])
 })
 
-test('los supervisores: un rechazo se convierte en correcciones concretas', () => {
-  const reviews: Review[] = [
-    { supervisor: 'comercial', approved: true, scores: Array(13).fill(5), comments: [] },
-    { supervisor: 'marca', approved: false, scores: [5, 5, 5, MIN_SCORE - 1, 5, 5, 5, 5, 5, 5, 5, 5, 5], comments: ['Quita «el mejor de Cúcuta».'] },
-  ]
-  const feedback = feedbackFrom(reviews)
+test('el revisor: decide el código por las notas y lo inventado, y el rechazo da correcciones concretas', () => {
+  const perfect = Array(CHECKLIST.length).fill(5)
+  assert.equal(toReview({ inventado: [], notas: perfect, comentarios: [] }).approved, true)
+
+  const lowScore = toReview({ inventado: [], notas: perfect.map((score, index) => (index === 3 ? MIN_SCORE - 1 : score)), comentarios: ['Di qué pide una panadería, no «más ventas».'] })
+  assert.equal(lowScore.approved, false)
+  const feedback = feedbackFrom(lowScore)
   assert.equal(feedback.length, 2)
   assert.ok(feedback[0]?.includes('nota 3'))
-  assert.ok(feedback[1]?.includes('el mejor de Cúcuta'))
+  assert.ok(feedback[1]?.includes('panadería'))
+
+  // Con todo en 5, una frase inventada igual rechaza.
+  const invented = toReview({ inventado: ['tienes más de 2.000 seguidores'], notas: perfect, comentarios: [] })
+  assert.equal(invented.approved, false)
+  assert.ok(feedbackFrom(invented).some((item) => item.includes('2.000 seguidores')))
 })
 
-test('la lista de supervisores incluye las suposiciones y el esquema cuadra con ella', () => {
-  const assumption = CHECKLIST.findIndex((item) => item.includes('No supone problemas')) + 1
-  assert.ok(assumption > 0)
-  assert.ok(FOCUS.brand.includes(assumption))
-  assert.ok(CHECKLIST[4]?.includes('pregunta fácil de contestar'))
-  for (const index of [...FOCUS.commercial, ...FOCUS.brand]) assert.ok(index >= 1 && index <= CHECKLIST.length)
+test('la lista del revisor cubre las suposiciones y el cierre, y el esquema cuadra con ella', () => {
+  assert.ok(CHECKLIST.some((item) => item.includes('No supone problemas')))
+  assert.ok(CHECKLIST.some((item) => item.includes('pregunta fácil de contestar')))
   const scores = Array(CHECKLIST.length).fill(5)
-  assert.equal(reviewSchema.safeParse({ aprobado: true, notas: scores, comentarios: [] }).success, true)
-  assert.equal(reviewSchema.safeParse({ aprobado: true, notas: scores.slice(0, -1), comentarios: [] }).success, false)
+  assert.equal(reviewSchema.safeParse({ notas: scores }).success, true)
+  assert.equal(reviewSchema.safeParse({ inventado: [], notas: scores.slice(0, -1), comentarios: [] }).success, false)
 })
 
 test('la guía define los ángulos y el estratega lee sus ids', async () => {

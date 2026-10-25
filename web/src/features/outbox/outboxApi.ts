@@ -31,4 +31,8 @@ export const useScheduleEmail = () => useOutboxMutation<number, OutboxDraft>((id
 export const useCancelScheduled = () => useOutboxMutation<number, OutboxDraft>((id) => api.post<OutboxDraft>(`/outbox/${id}/cancel`))
 export const useRetryCrm = () => useOutboxMutation<number, OutboxDraft>((id) => api.post<OutboxDraft>(`/outbox/${id}/crm-retry`))
 export const useRedraft = () => useOutboxMutation<number, OutboxDraft>((id) => api.post<OutboxDraft>(`/outbox/${id}/redraft`))
+export const useRedraftAll = () => useOutboxMutation<void, { retired: number }>(() => api.post<{ retired: number }>('/outbox/redraft-all'))
+export const useMarkSentBatch = () =>
+  useOutboxMutation<number[], { sent: number; failed: string[] }>((ids) => api.post<{ sent: number; failed: string[] }>('/outbox/sent-batch', { ids }))
+export const OPERATOR_PDF_URL = '/api/outbox/operator.pdf'
 export const useDiscardDraft = () => useOutboxMutation<number, OutboxDraft>((id) => api.post<OutboxDraft>(`/outbox/${id}/discard`))

@@ -16,3 +16,5 @@ export const useUploadLogo = () =>
   useLogoMutation<{ leadId: number; dataUrl: string }>(({ leadId, dataUrl }) => api.post(`/proposal/logos/${leadId}`, { dataUrl }))
 export const useFindLogo = () => useLogoMutation<number>((leadId) => api.post(`/proposal/logos/${leadId}/auto`))
 export const useRemoveLogo = () => useLogoMutation<number>((leadId) => api.post(`/proposal/logos/${leadId}/remove`))
+
+export const cardUrl = (draftId: number, version: number) => `/api/proposal/drafts/${draftId}/card?v=${version}`

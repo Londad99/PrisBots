@@ -1,4 +1,4 @@
-import type { Review } from '../agents/supervisors.js'
+import type { Review } from '../agents/reviewer.js'
 import type { Strategy } from '../agents/strategist.js'
 import { db } from './database.js'
 import type { Channel } from './leadState.js'

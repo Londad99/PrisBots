@@ -77,14 +77,24 @@ export async function groqChatJson<T>(options: ChatJsonOptions<T>): Promise<T> {
   throw new GroqError(`Groq no pudo completar la tarea (${lastError}).`)
 }
 
+/** «canales.0: Invalid option; problemas: expected string, received array» */
+export function formatIssues(error: z.ZodError): string {
+  return error.issues.slice(0, 4).map((issue) => `${issue.path.join('.') || 'raíz'}: ${issue.message}`).join('; ')
+}
+
 type KeyResult<T> = { ok: true; data: T } | { ok: false; error: string }
 
 /** Una key: hasta 2 intentos por formato y hasta 4 esperas por el límite por minuto. */
 async function tryKey<T>(role: GroqKeyRole, key: string, options: ChatJsonOptions<T>): Promise<KeyResult<T>> {
   let error = 'sin respuesta'
   let minuteWaits = 0
+  // Si el JSON no cumple el esquema, el segundo intento le dice al modelo qué falló: si no, repite el error.
+  let formatHint: string | null = null
   for (let attempt = 0; attempt < 2; ) {
-    const response = await inLane(role, options.model, () => callGroq(key, options))
+    const hint = formatHint
+    const response = await inLane(role, options.model, () => callGroq(key, hint ? { ...options, user: `${options.user}
+
+${hint}` } : options))
     updateFromHeaders(role, options.model, response.headers)
     if (response.status === 429) {
       const detail = await errorDetail(response)
@@ -114,7 +124,9 @@ async function tryKey<T>(role: GroqKeyRole, key: string, options: ChatJsonOption
       return { ok: true, data: parsed.data }
     }
     error = 'la respuesta no tenía el formato esperado'
-    record(options, role, body, error)
+    const issues = formatIssues(parsed.error)
+    formatHint = `Tu respuesta anterior no cumplía el formato pedido (${issues}). Responde de nuevo solo con el JSON pedido, con todos los campos y los valores permitidos.`
+    record(options, role, body, `${error}: ${issues}`.slice(0, 300))
   }
   return { ok: false, error }
 }

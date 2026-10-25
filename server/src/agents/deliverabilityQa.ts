@@ -86,10 +86,28 @@ function normalized(text: string): string {
   return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 }
 
+/**
+ * Cómo se llama el negocio al hablar. El nombre de Google Maps suele traer sede, rubro o emojis
+ * («Old West Steak House (Caobos)», «Casa Tinto Galería-Café»): vale la parte antes del separador
+ * y sus dos primeras palabras.
+ */
+export function spokenNames(businessName: string): string[] {
+  const clean = businessName.replace(/[^\p{L}\p{N}\s'&.,|()-]/gu, '').replace(/\s+/g, ' ').trim()
+  const main = mainName(businessName)
+  const firstTwo = main.split(' ').slice(0, 2).join(' ')
+  return [...new Set([clean, main, firstTwo])].filter((name) => name.length >= 4)
+}
+
+/** El nombre sin sede, rubro ni emojis: lo que va antes del primer separador. */
+export function mainName(businessName: string): string {
+  const clean = businessName.replace(/[^\p{L}\p{N}\s'&.,|()-]/gu, '').replace(/\s+/g, ' ').trim()
+  return clean.split(/\s[-|]\s|\s?\(|,/)[0]?.trim() || clean
+}
+
 /** El saludo nombra al negocio o a su persona de contacto. */
 export function greetsByName(body: string, businessName: string, contactName: string | null): boolean {
   const text = normalized(body)
-  return [businessName, contactName?.split(' ')[0] ?? null]
+  return [...spokenNames(businessName), contactName?.split(' ')[0] ?? null]
     .filter((name): name is string => Boolean(name && name.trim().length >= 2))
     .some((name) => text.includes(normalized(name.trim())))
 }

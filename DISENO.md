@@ -530,6 +530,41 @@ El dueño encontró mensajes aprobados con 5/5 pero mal planteados. Se corrigier
 - **«Redactar de nuevo»:** `POST /api/outbox/{id}/redraft` marca el mensaje como `DESCARTADO` y devuelve el negocio a la cola (`SELECCIONADO`, `SEGUIMIENTO_PENDIENTE` o `POR_RESPONDER`, según el caso). Es distinto de «No contactar», que saca al negocio. El botón está en «Para enviar», en los programados y en los aplazados.
 - **Versión de texto:** `DRAFT_TEXT_VERSION = 2` y la migración 9 añaden `draft.text_version` (por defecto 1). Los mensajes nuevos nacen con 2. Al arrancar, el piloto retira los `APROBADO`, `PROGRAMADO` y `APLAZADO` de tipo `CONTACTO` con versión anterior y los rehace; nunca toca los enviados ni las respuestas. Un correo programado se cancela primero con `cancelScheduled`, para que quede el registro del envío cancelado. Mientras el piloto los rehace, «Para enviar» avisa cuántos van («Se están rehaciendo N mensajes con las reglas nuevas»): el aviso se calcula con los mensajes retirados que aún no tienen un borrador posterior y cuyo negocio sigue en la cola.
 
+## 17 novodecies. Menos agentes, más mensajes (2026-10-25)
+
+- **El dueño preguntó si lo correcto eran tantos agentes o uno solo con pasos bien definidos.** Los datos le dieron la razón en lo de fondo:
+  - el gasto no venía de «ser multiagente», sino del ciclo de revisión (4 llamadas por intento y hasta 4 intentos);
+  - los jueces no mejoraban el mensaje: aprobaban con 5/5 mensajes flojos y rechazaban por detalles.
+- **Decisión:** dos «agentes» con pasos fijos, dirigidos por código, como ya era la prospección.
+  - Para redactar: redactor (enfoque y mensaje en una llamada) → corrector local → QA en código → revisor único, 2 intentos.
+  - Lo que una regla puede comprobar va en el QA, que no cuesta nada.
+- **El revisor es de otra familia** (Qwen) que el redactor (gpt-oss): no comparte sus sesgos y gasta otro cupo del día.
+- **La calidad viene de los ejemplos, no de más jueces:** la guía lleva «Ejemplos aprobados», que el redactor imita sin copiar.
+- **Cupo del día:**
+  - Groq lo cuenta en una ventana móvil de 24 h. Está comprobado: el 2026-10-21 rechazó una key con 52.000 tokens desde la medianoche y 311.000 en las 24 h anteriores.
+  - PrisBots lleva la misma cuenta con su registro, y:
+    - no empieza un mensaje que no puede terminar (cuesta unos 12.000 tokens);
+    - aparta para la redacción pendiente hasta el 60 % del cupo antes de investigar más.
+  - Si el tope real resulta distinto de 200.000, se cambia en `DAILY_TOKENS`.
+- **Imagen con el logo del negocio en el primer mensaje por chat:** queda como tarea aparte (`docs/tareas/imagen-con-logo.md`). Solo cuando haya logo, nunca en el primer correo, y como prueba medible.
+
+## 17 vicies. Lo que ve el dueño: «Para enviar», canal, consulta y demos (2026-10-25)
+
+- **«Para enviar» para enviar, no para auditar:** a la vista solo lo necesario para enviar. Lo técnico va escondido en «Ver detalles». Pestañas: 4 a la vista y el resto en «Más».
+- **Canal (decisión del dueño):** correo → WhatsApp → Instagram de último, y nunca por la línea de pedidos. Escribirle a quien atiende los pedidos hace que nos ignoren o nos reporten, y se quema la cuenta.
+  - El WhatsApp de un negocio de comida se toma como línea de pedidos, por el rubro, el nombre o la categoría de Google.
+  - En los demás negocios, se descarta un canal si la ficha dice que por ahí llegan los pedidos, los domicilios o las reservas.
+  - Consecuencia aceptada: menos negocios contactables.
+- **Tarjeta solo con logo real:** con iniciales pierde el efecto. El logo lo sube el dueño (captura de su foto de perfil). No se descarga nada de Instagram: lo prohíben sus condiciones, bloquea a los bots y pondría en riesgo la cuenta de Prismond. La vía automática y permitida sería la API oficial de Meta, que quedó aplazada en la fase 6.
+- **Tarjeta sin «así se vería»:** dice «Lo que tu propia página haría por ti». El dueño descartó la versión con un celular porque la tarjeta no muestra la página.
+- **Operador externo:** el PDF le da todo para enviar, y el dueño marca la tanda en PrisBots, desmarcando lo que no salió. Así los seguimientos solo arrancan para lo que de verdad se envió. No hay «deshacer» después de marcar, porque la interacción ya quedó en el CRM y la lista blanca no permite borrar.
+- **Demos:** el código hace lo repetible (crear el proyecto con el kit, copiar el logo, escribir el brief e instalar) y OpenCode solo adapta textos y colores siguiendo `DEMO.md`.
+  - **Reglas del brief:** sin inventar historia, premios ni opiniones; fotos de Unsplash del kit, nunca de sus redes; aviso «Demo preparada por Prismond»; ni commits ni despliegue.
+  - **Uso:** se muestra en la consulta compartiendo pantalla, no se envía (regla del §17 sexies).
+  - **`opencode run --auto`** aprueba solo los permisos de OpenCode en esa carpeta: es lo que permite que trabaje sin que el dueño esté presente.
+  - **Si PrisBots se reinicia a mitad de una demo,** queda como interrumpida.
+- **Consulta:** la guía es un archivo editable (`contenido/consulta.md`), con secciones por paquete. «Preparar consulta» añade lo que ya sabemos del negocio, para no preguntarle lo que está en su ficha.
+
 ## 18. Decisiones pendientes
 
 1. **Precio de Tienda en Línea:** depende de la modalidad (Express, Plan mensual o Propia) y del alcance; mientras tanto, la propuesta dice que se define en la consulta.

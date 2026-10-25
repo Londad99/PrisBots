@@ -15,6 +15,10 @@ export async function loadMessageGuide(): Promise<string> {
   return (await readFile(`${CONTENT_DIR}mensaje.md`, 'utf8')).trim()
 }
 
+export async function loadConsultationGuide(): Promise<string> {
+  return (await readFile(`${CONTENT_DIR}consulta.md`, 'utf8')).trim()
+}
+
 /** Ángulos de la guía, en orden. Si el dueño borra la lista, se usan estos. */
 export const DEFAULT_ANGLE_IDS = ['vitrina', 'empleado', 'busqueda', 'pedidos', 'clientes'] as const
 

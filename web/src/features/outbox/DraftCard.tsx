@@ -1,8 +1,9 @@
-import { Alert, Badge, Button, Card, CopyButton, Group, Stack, Text } from '@mantine/core'
-import { Check, CircleAlert, Copy, ExternalLink, RotateCcw, Send, X } from 'lucide-react'
+import { ActionIcon, Alert, Anchor, Badge, Box, Button, Card, Collapse, CopyButton, Group, Menu, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Check, CircleAlert, Copy, ExternalLink, Info, MoreHorizontal, RotateCcw, Send, X } from 'lucide-react'
+import { useState } from 'react'
 import { useDiscardDraft, useMarkSent, useRedraft, useScheduleEmail } from './outboxApi'
-import { ProposalImage } from './ProposalImage'
-import { CHANNEL_META, type OutboxDraft } from './types'
+import { BusinessCardImage, ProposalImage } from './ProposalImage'
+import { CHANNEL_META, targetLabel, type OutboxDraft } from './types'
 
 /** El refresco (toque 2) por WhatsApp o Instagram va con la imagen de la propuesta. */
 const PROPOSAL_TOUCH = 2
@@ -10,153 +11,193 @@ const PROPOSAL_TOUCH = 2
 function badgeLabel(draft: OutboxDraft): string | null {
   if (draft.kind === 'RESPUESTA') return 'Respuesta con propuesta'
   if (draft.touch === 0) return null
-  return draft.touch === 3 ? 'Despedida (toque 3)' : `Seguimiento ${draft.touch}`
+  return draft.touch === 3 ? 'Despedida' : `Seguimiento ${draft.touch}`
 }
 
-/** Un mensaje aprobado por los dos supervisores: tú lo envías y marcas «Ya lo envié». */
+/** La imagen que va con el mensaje, si lleva: tarjeta, propuesta o PDF. */
+function MessageImage({ draft }: { draft: OutboxDraft }) {
+  if (draft.kind === 'RESPUESTA') return <ProposalImage draft={draft} variant="RESPUESTA" format={draft.channel === 'EMAIL' ? 'pdf' : 'image'} />
+  if (draft.channel === 'EMAIL') return null
+  if (draft.touch === 0) return <BusinessCardImage draft={draft} />
+  if (draft.touch === PROPOSAL_TOUCH) return <ProposalImage draft={draft} variant="REFRESCO" format="image" />
+  return null
+}
+
+const hasImage = (draft: OutboxDraft) => draft.kind === 'RESPUESTA' || (draft.channel !== 'EMAIL' && (draft.touch === 0 || draft.touch === PROPOSAL_TOUCH))
+
+/** Un mensaje aprobado: lo abres, lo pegas (con su imagen) y marcas «Ya lo envié». */
 export function DraftCard({ draft, dryRun }: { draft: OutboxDraft; dryRun: boolean }) {
   const markSent = useMarkSent()
   const discard = useDiscardDraft()
   const redraft = useRedraft()
   const schedule = useScheduleEmail()
+  const [details, setDetails] = useState(false)
   const fullText = [draft.body, draft.signature].filter(Boolean).join('\n\n')
   const error = markSent.error ?? discard.error ?? redraft.error ?? schedule.error
 
   return (
-    <Card withBorder padding="lg">
-      <Group justify="space-between" align="flex-start" wrap="wrap" gap="xs" mb="sm">
-        <div>
-          <Text fw={600}>{draft.business}</Text>
-          <Text size="xs" c="dimmed">
-            {draft.strategy?.angle}
+    <Card withBorder padding="lg" radius="md">
+      <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs" mb="md">
+        <div style={{ minWidth: 0 }}>
+          <Group gap={8} wrap="wrap">
+            <Text fw={700} size="lg">
+              {draft.business}
+            </Text>
+            <Badge color={CHANNEL_META[draft.channel].tone} variant="light">
+              {CHANNEL_META[draft.channel].label}
+            </Badge>
+            {badgeLabel(draft) && (
+              <Badge color={draft.kind === 'RESPUESTA' ? 'teal' : 'blue'} variant="filled">
+                {badgeLabel(draft)}
+              </Badge>
+            )}
+          </Group>
+          <Text size="sm" c="dimmed">
+            Para:{' '}
+            {draft.link ? (
+              <Anchor href={draft.link} target="_blank" rel="noopener noreferrer" size="sm">
+                {targetLabel(draft)}
+              </Anchor>
+            ) : (
+              targetLabel(draft)
+            )}
           </Text>
         </div>
-        <Group gap={6}>
-          <Badge color={CHANNEL_META[draft.channel].tone} variant="light">
-            {CHANNEL_META[draft.channel].label}
-          </Badge>
-          {badgeLabel(draft) && (
-            <Badge color={draft.kind === 'RESPUESTA' ? 'teal' : 'blue'} variant="filled">
-              {badgeLabel(draft)}
-            </Badge>
-          )}
-          {draft.reviews.map((review) => (
-            <Badge key={review.supervisor} color="green" variant="dot">
-              Supervisor {review.supervisor}: {average(review.scores)}/5
-            </Badge>
-          ))}
-          <Badge color="gray" variant="light">
-            {draft.attempts === 1 ? 'Aprobado al primer intento' : `Aprobado en el intento ${draft.attempts}`}
-          </Badge>
-        </Group>
+        <MoreActions draft={draft} details={details} onToggleDetails={() => setDetails((open) => !open)} redraft={() => redraft.mutate(draft.id)} discard={() => discard.mutate(draft.id)} />
       </Group>
 
       {draft.theirMessage && (
-        <Alert color="gray" variant="light" title="Lo que nos respondió" mb="sm">
+        <Alert color="gray" variant="light" title="Lo que nos respondió" mb="md">
           <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
             {draft.theirMessage}
           </Text>
         </Alert>
       )}
-      {draft.subject && (
-        <Text size="sm" mb={4}>
-          <b>Asunto:</b> {draft.subject}
-        </Text>
-      )}
-      <Text size="sm" style={{ whiteSpace: 'pre-wrap' }} mb={draft.signature ? 'xs' : 'md'}>
-        {draft.body}
-      </Text>
-      {draft.signature && (
-        <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-wrap' }} mb="md">
-          {draft.signature}
-        </Text>
-      )}
 
-      {draft.kind === 'RESPUESTA' ? (
-        <ProposalImage draft={draft} variant="RESPUESTA" format={draft.channel === 'EMAIL' ? 'pdf' : 'image'} />
-      ) : (
-        draft.channel !== 'EMAIL' && draft.touch === PROPOSAL_TOUCH && <ProposalImage draft={draft} variant="REFRESCO" format="image" />
-      )}
-      {draft.channel === 'EMAIL' && (
+      <SimpleGrid cols={{ base: 1, sm: hasImage(draft) ? 2 : 1 }} spacing="lg" mb="md">
+        <Box p="md" bg="gray.0" style={{ borderRadius: 'var(--mantine-radius-md)' }}>
+          {draft.subject && (
+            <Text size="sm" mb="xs">
+              <b>Asunto:</b> {draft.subject}
+            </Text>
+          )}
+          <Text size="sm" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>
+            {draft.body}
+          </Text>
+          {draft.signature && (
+            <Text size="sm" c="dimmed" mt="sm" style={{ whiteSpace: 'pre-wrap' }}>
+              {draft.signature}
+            </Text>
+          )}
+        </Box>
+        <MessageImage draft={draft} />
+      </SimpleGrid>
+
+      <Collapse in={details}>
+        <Details draft={draft} />
+      </Collapse>
+      {draft.channel === 'EMAIL' && dryRun && (
         <Text size="xs" c="dimmed" mb="sm">
-          Para: {draft.recipient}.{' '}
-          {dryRun
-            ? 'Modo simulación activado: para enviarlo de verdad, desactívalo en Ajustes.'
-            : 'Al programarlo, sale solo en horario hábil, respetando el cupo del día y la separación entre correos.'}
+          Modo simulación activado: para enviarlo de verdad, desactívalo en Ajustes.
         </Text>
       )}
-      {draft.error && (
-        <Alert color="orange" icon={<CircleAlert size={16} />} mb="sm">
-          {draft.error}
-        </Alert>
-      )}
-      {error && (
-        <Alert color="red" icon={<CircleAlert size={16} />} mb="sm">
-          {error.message}
+      {(draft.error || error) && (
+        <Alert color={error ? 'red' : 'orange'} icon={<CircleAlert size={16} />} mb="sm">
+          {error?.message ?? draft.error}
         </Alert>
       )}
 
       <Group gap="xs" wrap="wrap">
-        {draft.channel === 'EMAIL' && (
-          <Button
-            leftSection={<Send size={16} aria-hidden />}
-            loading={schedule.isPending}
-            disabled={dryRun}
-            onClick={() => schedule.mutate(draft.id)}
-          >
-            Programar envío
-          </Button>
-        )}
-        <SendActions draft={draft} fullText={fullText} />
-        <Button
-          variant={draft.channel === 'EMAIL' ? 'default' : 'filled'}
-          leftSection={<Check size={16} aria-hidden />}
-          loading={markSent.isPending}
-          onClick={() => markSent.mutate(draft.id)}
-        >
+        <SendActions draft={draft} fullText={fullText} dryRun={dryRun} schedule={() => schedule.mutate(draft.id)} scheduling={schedule.isPending} />
+        <Button color="green" leftSection={<Check size={16} aria-hidden />} loading={markSent.isPending} onClick={() => markSent.mutate(draft.id)}>
           {draft.channel === 'EMAIL' ? 'Ya lo envié a mano' : 'Ya lo envié'}
-        </Button>
-        <Button
-          variant="light"
-          color="blue"
-          leftSection={<RotateCcw size={16} aria-hidden />}
-          aria-label={`Redactar de nuevo el mensaje para ${draft.business}`}
-          loading={redraft.isPending}
-          onClick={() => redraft.mutate(draft.id)}
-        >
-          Redactar de nuevo
-        </Button>
-        <Button
-          variant="subtle"
-          color="gray"
-          leftSection={<X size={16} aria-hidden />}
-          loading={discard.isPending}
-          onClick={() => discard.mutate(draft.id)}
-        >
-          No contactar
         </Button>
       </Group>
     </Card>
   )
 }
 
-function SendActions({ draft, fullText }: { draft: OutboxDraft; fullText: string }) {
-  if (draft.channel === 'WHATSAPP' && draft.link) {
+interface MoreActionsProps {
+  draft: OutboxDraft
+  details: boolean
+  onToggleDetails: () => void
+  redraft: () => void
+  discard: () => void
+}
+
+function MoreActions({ draft, details, onToggleDetails, redraft, discard }: MoreActionsProps) {
+  return (
+    <Menu position="bottom-end" withinPortal>
+      <Menu.Target>
+        <ActionIcon variant="subtle" color="gray" size="lg" aria-label={`Más opciones para ${draft.business}`}>
+          <MoreHorizontal size={18} aria-hidden />
+        </ActionIcon>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Item leftSection={<Info size={14} aria-hidden />} onClick={onToggleDetails}>
+          {details ? 'Ocultar detalles' : 'Ver detalles'}
+        </Menu.Item>
+        <Menu.Item leftSection={<RotateCcw size={14} aria-hidden />} onClick={redraft}>
+          Redactar de nuevo
+        </Menu.Item>
+        <Menu.Item color="red" leftSection={<X size={14} aria-hidden />} onClick={discard}>
+          No contactar
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
+  )
+}
+
+/** Lo técnico, escondido: el enfoque, la nota del revisor y los intentos. */
+function Details({ draft }: { draft: OutboxDraft }) {
+  const review = draft.reviews[0]
+  return (
+    <Stack gap={4} mb="md" p="sm" style={{ border: '1px dashed var(--mantine-color-gray-3)', borderRadius: 'var(--mantine-radius-md)' }}>
+      {draft.strategy?.angle && (
+        <Text size="xs">
+          <b>Enfoque:</b> {draft.strategy.angle}
+        </Text>
+      )}
+      {review && (
+        <Text size="xs">
+          <b>Revisor:</b> {average(review.scores)}/5
+        </Text>
+      )}
+      <Text size="xs">
+        <b>Intentos:</b> {draft.attempts}
+      </Text>
+    </Stack>
+  )
+}
+
+interface SendActionsProps {
+  draft: OutboxDraft
+  fullText: string
+  dryRun: boolean
+  schedule: () => void
+  scheduling: boolean
+}
+
+function SendActions({ draft, fullText, dryRun, schedule, scheduling }: SendActionsProps) {
+  if (draft.channel === 'EMAIL') {
     return (
-      <Button component="a" href={draft.link} target="_blank" rel="noopener noreferrer" color="teal" leftSection={<Send size={16} aria-hidden />}>
-        Abrir WhatsApp con el mensaje
-      </Button>
+      <>
+        <Button leftSection={<Send size={16} aria-hidden />} loading={scheduling} disabled={dryRun} onClick={schedule}>
+          Programar envío
+        </Button>
+        {draft.subject && <CopyTextButton value={draft.subject} label="Copiar asunto" />}
+        <CopyTextButton value={fullText} label="Copiar mensaje" />
+      </>
     )
   }
   return (
     <>
-      {draft.subject && <CopyTextButton value={draft.subject} label="Copiar asunto" />}
-      <CopyTextButton value={fullText} label="Copiar mensaje" />
-      {draft.channel === 'INSTAGRAM' && draft.link && (
+      {draft.link && (
         <Button component="a" href={draft.link} target="_blank" rel="noopener noreferrer" variant="default" leftSection={<ExternalLink size={16} aria-hidden />}>
-          Abrir su Instagram
+          {draft.channel === 'WHATSAPP' ? 'Abrir WhatsApp' : 'Abrir Instagram'}
         </Button>
       )}
+      <CopyTextButton value={fullText} label="Copiar mensaje" />
     </>
   )
 }
@@ -193,7 +234,6 @@ export function PostponedItem({ draft }: { draft: OutboxDraft }) {
           <Button
             size="compact-xs"
             variant="light"
-            color="blue"
             leftSection={<RotateCcw size={14} aria-hidden />}
             aria-label={`Redactar de nuevo el mensaje para ${draft.business}`}
             loading={redraft.isPending}
@@ -206,7 +246,7 @@ export function PostponedItem({ draft }: { draft: OutboxDraft }) {
           </Button>
         </Group>
       </Group>
-      {last?.problems.slice(0, 3).map((problem) => (
+      {last?.problems.slice(0, 2).map((problem) => (
         <Text key={problem} size="xs" c="dimmed">
           · {problem}
         </Text>

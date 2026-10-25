@@ -5,7 +5,9 @@ import type { CrmLead } from '../crm/types.js'
 import { decidedLeadIds, saveProspectLead, type ProspectOutcome } from '../db/prospectLeads.js'
 import { toMarkdownDossier } from '../format/markdownDossier.js'
 import { buildDossier } from '../intake/dossier.js'
+import { pendingToCompose } from '../composition/composeJob.js'
 import { BackgroundJob } from '../jobs/backgroundJob.js'
+import { canInvestigate } from '../llm/dailyBudget.js'
 import { loadPackages, type ServicePackage } from '../packages/packages.js'
 import { botUserId } from './crmPlaces.js'
 import {
@@ -23,7 +25,8 @@ export const investigateJob = new BackgroundJob()
 
 /** Negocios por tanda: cada uno gasta 2 a 6 llamadas a Groq. */
 export const DEFAULT_BATCH = 10
-const MAX_ATTEMPTS = 3
+/** Con el esquema tolerante del analista, el tercer intento casi nunca salvaba nada y gastaba cupo. */
+const MAX_ATTEMPTS = 2
 /** Errores que harían fallar también a los negocios siguientes. */
 const FATAL_ERROR = /cupo agotado|No se pudo conectar|Falta la key/
 
@@ -43,6 +46,12 @@ export function startInvestigation(options: RunOptions): boolean {
     const queue = ids.slice(0, options.limit)
     progress.setTotal(queue.length)
     for (const leadId of queue) {
+      // Lo ya investigado y pendiente de redactar va primero: el cupo que necesita no se gasta investigando.
+      const pending = pendingToCompose().length
+      if (!canInvestigate(pending)) {
+        progress.fail(`Lo que queda hoy de Groq se guarda para redactar los ${pending} mensajes pendientes; se sigue investigando en la próxima vuelta.`)
+        return
+      }
       progress.setCurrent(`Negocio #${leadId}`)
       try {
         const outcome = await investigateOne(leadId, packages, options.force ?? false, (label) => progress.setCurrent(label))

@@ -14,15 +14,34 @@ export function colombianMobile(raw: string | null): string | null {
   return /^3\d{9}$/.test(local) ? `57${local}` : null
 }
 
-/** Canal del primer contacto (DISENO.md, sección 10 bis): correo, WhatsApp asistido, Instagram asistido o ninguno. */
+/** Negocios de comida: su WhatsApp casi siempre es la línea de pedidos y domicilios. */
+const FOOD_BUSINESS = /restaurante|caf[eé]|cafeter|panader|pasteler|reposter|helader|gelater|comida|pizz|hamburgues|asadero|parrilla|brunch|bakery|coffee|steak|postres|domicilio/i
+const WHATSAPP_FOR_ORDERS = /(pedid|domicili|reserv|orden)[^.\n]{0,40}whats|whats[^.\n]{0,40}(pedid|domicili|reserv|orden)/i
+const INSTAGRAM_FOR_ORDERS = /(pedid|domicili|reserv|orden)[^.\n]{0,25}(instagram|\bdm\b|directo)|(instagram|\bdm\b)[^.\n]{0,25}(pedid|domicili|reserv|orden)/i
+
 /**
- * Correo → Instagram → WhatsApp. El WhatsApp que sale en Google Maps suele ser la línea de
- * pedidos, que atiende un empleado y no el dueño: va de último, solo si no hay otra vía.
+ * ¿Ese canal es por donde el negocio recibe pedidos? Venderle por ahí es escribirle al empleado
+ * que atiende a los clientes: lo ignoran o lo reportan como spam, y la cuenta de Prismond se quema.
+ */
+export function isOrderLine(dossier: Dossier, channel: 'WHATSAPP' | 'INSTAGRAM'): boolean {
+  const texts = [dossier.description, dossier.notes, dossier.research?.orderChannelNotes].filter(Boolean).join('\n')
+  if (channel === 'INSTAGRAM') return INSTAGRAM_FOR_ORDERS.test(texts)
+  return isFoodBusiness(dossier) || WHATSAPP_FOR_ORDERS.test(texts) || /whatsapp/i.test(dossier.research?.orderChannelNotes ?? '')
+}
+
+/** Por su categoría, su nombre o lo que dice Google en las notas de la importación. */
+export function isFoodBusiness(dossier: Pick<Dossier, 'category' | 'businessName' | 'notes'>): boolean {
+  return FOOD_BUSINESS.test([dossier.category, dossier.businessName, dossier.notes].filter(Boolean).join(' '))
+}
+
+/**
+ * Canal del primer contacto (DISENO.md, sección 10 bis), decidido con el dueño el 2026-10-25:
+ * correo → WhatsApp → Instagram, de último. Ni WhatsApp ni Instagram si son la línea de pedidos.
  */
 export function chooseChannel(dossier: Dossier): Channel {
   if (dossier.email) return 'EMAIL'
-  if (dossier.socials.instagramHandle) return 'INSTAGRAM'
-  if (colombianMobile(dossier.whatsapp) ?? colombianMobile(dossier.phone)) return 'WHATSAPP'
+  if ((colombianMobile(dossier.whatsapp) ?? colombianMobile(dossier.phone)) && !isOrderLine(dossier, 'WHATSAPP')) return 'WHATSAPP'
+  if (dossier.socials.instagramHandle && !isOrderLine(dossier, 'INSTAGRAM')) return 'INSTAGRAM'
   return 'NONE'
 }
 

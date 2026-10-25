@@ -123,6 +123,22 @@ export interface LlmCallRecord {
   error: string | null
 }
 
+export interface TokenUse {
+  at: string
+  keyRole: string
+  tokens: number
+}
+
+/** Llamadas a un modelo desde una fecha, con sus tokens, en orden: para el cupo del día de cada key. */
+export function tokenUseSince(model: string, sinceIso: string): TokenUse[] {
+  return db()
+    .prepare(
+      `SELECT at, key_role AS keyRole, COALESCE(prompt_tokens, 0) + COALESCE(completion_tokens, 0) AS tokens
+       FROM llm_call WHERE model = ? AND at >= ? ORDER BY at`,
+    )
+    .all(model, sinceIso) as unknown as TokenUse[]
+}
+
 export function logLlmCall(call: LlmCallRecord): void {
   db()
     .prepare(

@@ -13,22 +13,22 @@ import type { StoredLogo } from './logos.js'
 export const IMAGE_WIDTH = 1080
 export const IMAGE_HEIGHT = 1350
 
-type Style = Record<string, string | number>
-interface Node {
+export type Style = Record<string, string | number>
+export interface Node {
   type: string
   props: { style?: Style; children?: Array<Node | string> | Node | string; src?: string; width?: number; height?: number }
 }
 
 /** Atajo para un div con flexbox (Satori exige display:flex cuando hay varios hijos). */
-function box(style: Style, ...children: Array<Node | string | null | false>): Node {
+export function box(style: Style, ...children: Array<Node | string | null | false>): Node {
   return { type: 'div', props: { style: { display: 'flex', ...style }, children: children.filter((child): child is Node | string => Boolean(child)) } }
 }
 
-function text(value: string, style: Style): Node {
+export function text(value: string, style: Style): Node {
   return { type: 'div', props: { style: { display: 'flex', ...style }, children: value } }
 }
 
-function image(src: string, width: number, height: number, style: Style = {}): Node {
+export function image(src: string, width: number, height: number, style: Style = {}): Node {
   return { type: 'img', props: { src, width, height, style: { objectFit: 'contain', ...style } } }
 }
 
@@ -37,7 +37,7 @@ function sectionTitle(value: string): Node {
 }
 
 /** Ícono de check dibujado: la tipografía no trae el carácter ✓. */
-const CHECK_ICON = `data:image/svg+xml;base64,${Buffer.from(
+export const CHECK_ICON = `data:image/svg+xml;base64,${Buffer.from(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="${COLORS.success}"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 ).toString('base64')}`
 
@@ -107,8 +107,13 @@ export async function renderProposalImage(content: ProposalContent, logo: Stored
     ),
   )
 
+  return renderPng(tree, IMAGE_WIDTH, IMAGE_HEIGHT)
+}
+
+/** Árbol de Satori → PNG, con la tipografía Inter. */
+export async function renderPng(tree: Node, width: number, height: number): Promise<Buffer> {
   const fonts = (await interFonts()).map((font) => ({ name: 'Inter', data: font.data, weight: font.weight, style: 'normal' as const }))
   // Satori recibe un árbol tipo React; estos objetos tienen esa forma.
-  const svg = await satori(tree as unknown as Parameters<typeof satori>[0], { width: IMAGE_WIDTH, height: IMAGE_HEIGHT, fonts })
-  return new Resvg(svg, { fitTo: { mode: 'width', value: IMAGE_WIDTH } }).render().asPng()
+  const svg = await satori(tree as unknown as Parameters<typeof satori>[0], { width, height, fonts })
+  return new Resvg(svg, { fitTo: { mode: 'width', value: width } }).render().asPng()
 }

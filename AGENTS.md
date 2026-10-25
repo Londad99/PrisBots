@@ -59,7 +59,7 @@ contenido/seguimiento.md, respuesta.md, datos-de-mercado.md (cifras con fuente)
 data/                  settings.json (secretos), prisbots.db (SQLite). FUERA DE GIT. No tocar.
 server/src/
   agents/              un archivo por agente (prompt + esquema Zod + llamada)
-  composition/         orquestación de la redacción: estratega → redactor → corrector → QA → verificador → supervisores
+  composition/         orquestación de la redacción: redactor (decide el enfoque y escribe) → corrector local → QA en código → revisor, 2 intentos
   intake/              ficha del negocio (dossier) a partir del CRM; dossier.ts calcula el nivel de Google Maps
   format/              ficha en Markdown y lote en TOON que ven los LLM (sin correos ni teléfonos)
   prospecting/         bot prospector: búsqueda, investigación, filtro y «Dudosos»
@@ -68,6 +68,8 @@ server/src/
   llm/                 groq.ts (keys, reintentos, GroqQuotaError) y groqLimits.ts (ritmo por key y modelo)
   crm/                 cliente del CRM (lista blanca de endpoints en allowlist.ts) y escrituras (leadWriter.ts)
   config/models.ts     modelo de cada agente
+  consultation/        «Preparar consulta» (guía de contenido/consulta.md + lo que sabemos)
+  demos/               demos: prismond-kit crea la landing, OpenCode la adapta solo (DEMO.md)
 web/src/features/<pestaña>/   una carpeta por pestaña, con su <x>Api.ts (hooks de TanStack Query)
 ```
 
@@ -98,6 +100,10 @@ web/src/features/<pestaña>/   una carpeta por pestaña, con su <x>Api.ts (hooks
 ## 6. Presupuesto de Groq y pruebas con dinero real (CRÍTICO)
 
 - La capa gratuita da **unos 200.000 tokens al día por key y modelo** (`openai/gpt-oss-120b`), y unos 8.000 por minuto. El piloto los gasta en producción. **Cada prueba manual le quita cupo a la jornada real.**
+- **El día de Groq es una ventana móvil de 24 h, no desde la medianoche.** Está comprobado con el registro: el 2026-10-21 rechazó una key con 52.000 tokens desde la medianoche y 311.000 en las 24 h anteriores. `llm/dailyBudget.ts` lleva esa cuenta con la tabla `llm_call`:
+  - no se empieza un mensaje si no alcanza para terminarlo;
+  - investigar no se come lo que hace falta para redactar lo pendiente.
+- **Antes de añadir una llamada a un LLM, pregúntate si la puede hacer el código.** Cada agente nuevo multiplica el gasto por cada negocio y por cada intento. El 2026-10-25 se pasó de 4 llamadas por intento (estratega, redactor, verificador y 2 supervisores) a 2 (redactor y revisor), con 2 intentos como máximo.
 - **Las pruebas automáticas (`npm test`) no llaman a Groq, Ollama, Brave, al CRM ni al correo.** Prueba funciones puras: reglas, QA, parseo, armado de prompts.
 - **Prueba real, como mucho con 1 o 2 negocios**, y solo si la tarea lo pide. Anota en la entrega qué negocios usaste y el resultado.
 - **Nunca envíes correos ni mensajes reales.** El modo simulación lo apaga el dueño.
@@ -113,7 +119,8 @@ Están completas en `contenido/mensaje.md` y en DISENO.md §17. Resumen:
 - **Sin precios en el primer mensaje ni en los toques.** El precio va en la propuesta, cuando el negocio responde con interés.
 - **Firma «Equipo Prismond».** Nunca decir que es un bot ni firmar como una persona.
 - **Cifras, solo las de `contenido/datos-de-mercado.md`, con su fuente.** Nunca «nuestros clientes lograron…».
-- **Canal: correo → Instagram → WhatsApp.** El WhatsApp de Google Maps suele ser la línea de pedidos.
+- **Canal: correo → WhatsApp → Instagram, de último, y nunca la línea de pedidos** (`isOrderLine`). A un negocio de comida no se le escribe al WhatsApp.
+- **La tarjeta del primer mensaje por chat solo sale con logo real.** No se descarga nada de Instagram ni de Facebook.
 - **Google Maps por niveles** (`intake/dossier.ts`), según la nota y las reseñas de Google Maps:
   - FUERTE: 4★ o más y 100 reseñas o más;
   - EN_CAMINO: 4★ o más y entre 20 y 99 reseñas;
@@ -135,7 +142,8 @@ Están completas en `contenido/mensaje.md` y en DISENO.md §17. Resumen:
   - Varios trabajos a la vez agotan el límite por minuto: no lances etapas en paralelo.
 - **El CRM duerme:** está en un plan gratuito y el primer pedido puede tardar hasta 2 minutos. `crm/crmClient.ts` ya reintenta. No subas los reintentos de las escrituras: podrían duplicar datos.
 - **Windows y Git Bash:** los heredocs se comen las barras invertidas. Para escribir código con `\n` o expresiones regulares, usa el editor, no `cat <<EOF`.
-- **El servidor se recarga solo con `npm run dev`,** pero el estado en memoria (cupos de Groq, piloto) se pierde al reiniciar.
+- **El servidor se recarga solo con `npm run dev`,** pero el estado en memoria (cupos de Groq, piloto) se pierde al reiniciar. **Editar un archivo de `server/src` reinicia el servidor y corta una demo en marcha:** no lo hagas mientras se arma una.
+- **Demos:** viven en `../clientes/demo-*`, fuera de este repo. Sus errores quedan en `demo-log.txt` dentro de esa carpeta.
 
 ## 10. Definición de «terminado»
 
