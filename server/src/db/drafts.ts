@@ -198,6 +198,14 @@ export function emailsUsedBetween(startIso: string, endIso: string): number {
   return row.total
 }
 
+/** El último correo que salió de verdad (sin contar los programados). */
+export function lastEmailSentAt(): Date | null {
+  const row = db()
+    .prepare(`SELECT MAX(sent_at) AS last FROM draft WHERE channel = 'EMAIL' AND status = 'ENVIADO'`)
+    .get() as { last: string | null }
+  return row.last ? new Date(row.last) : null
+}
+
 /** El último correo enviado o programado: el siguiente debe dejar una separación. */
 export function lastEmailSendAt(): Date | null {
   const row = db()

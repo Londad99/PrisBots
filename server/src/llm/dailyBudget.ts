@@ -76,3 +76,28 @@ export function canInvestigate(pendingMessages: number, model: string = MODELS.w
   if (limit === undefined || remaining === null) return true
   return remaining - COST.investigation >= composeReserve(pendingMessages, limit)
 }
+
+export interface KeyUsage {
+  key: string
+  /** Tokens del modelo principal en las últimas 24 h, y su tope diario. */
+  used: number
+  limit: number
+  /** Tokens del modelo del revisor (qwen) en las últimas 24 h: tiene su propio cupo, más holgado. */
+  reviewerUsed: number
+  /** Groq ya respondió que esa key no tiene cupo del día. */
+  exhausted: boolean
+}
+
+/** Cuánto lleva gastado cada key: sale del registro de llamadas, no le pregunta nada a Groq. */
+export function usageReport(now = Date.now()): KeyUsage[] {
+  const limit = DAILY_TOKENS[MODELS.writer] ?? 0
+  const main = usedByKey(usesInWindow(MODELS.writer, now))
+  const reviewer = usedByKey(usesInWindow(MODELS.reviewer, now))
+  return KEY_ROLES.map((key) => ({
+    key,
+    used: main[key] ?? 0,
+    limit,
+    reviewerUsed: reviewer[key] ?? 0,
+    exhausted: isExhausted(key, MODELS.writer, now),
+  }))
+}

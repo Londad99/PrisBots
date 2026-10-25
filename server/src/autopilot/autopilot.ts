@@ -2,7 +2,7 @@ import { composeJob, startComposition } from '../composition/composeJob.js'
 import { retireStaleDrafts } from '../composition/staleDrafts.js'
 import { MODELS } from '../config/models.js'
 import { colombiaClock } from '../llm/groq.js'
-import { budgetPausedUntil, COST } from '../llm/dailyBudget.js'
+import { budgetPausedUntil, COST, usageReport, type KeyUsage } from '../llm/dailyBudget.js'
 import { exhaustedUntil } from '../llm/groqLimits.js'
 import type { BackgroundJob, JobState } from '../jobs/backgroundJob.js'
 import { prioritizationJob, startPrioritization } from '../prioritization/prioritizationJob.js'
@@ -47,6 +47,8 @@ export interface AutopilotState {
   nextRunAt: string | null
   /** Hasta cuándo Groq no tiene cupo del día en ninguna key del modelo principal, o null. */
   groqPausedUntil: string | null
+  /** Lo gastado por cada key de Groq en las últimas 24 h. */
+  groqUsage: KeyUsage[]
   lastCycle: CycleLog | null
 }
 
@@ -92,6 +94,7 @@ export async function autopilotState(): Promise<AutopilotState> {
     current: state.current,
     nextRunAt: settings.autopilotEnabled ? new Date(upcomingRun(settings.autopilotIntervalMinutes)).toISOString() : null,
     groqPausedUntil: groqPausedUntil() === null ? null : new Date(groqPausedUntil() ?? 0).toISOString(),
+    groqUsage: usageReport(),
     lastCycle: state.lastCycle,
   }
 }

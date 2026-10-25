@@ -1,9 +1,9 @@
-import { Alert, Badge, Button, Card, Group, Loader, Spoiler, Stack, Switch, Text } from '@mantine/core'
+import { Alert, Badge, Button, Card, Group, Loader, Progress, Spoiler, Stack, Switch, Text, Tooltip } from '@mantine/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, Play } from 'lucide-react'
 import { useUpdateSettings } from '@/features/settings/settingsApi'
 import { api, type ApiError } from '@/lib/api'
-import { clockTime as time, useAutopilot, type AutopilotState } from './autopilotApi'
+import { clockTime as time, useAutopilot, type AutopilotState, type KeyUsage } from './autopilotApi'
 
 /**
  * Piloto automático: con PrisBots encendido, los agentes buscan, investigan, priorizan y
@@ -45,16 +45,19 @@ export function AutopilotBar() {
             {status(data)}
           </Text>
         </Group>
-        <Button
-          size="xs"
-          variant="default"
-          leftSection={<Play size={14} aria-hidden />}
-          loading={runNow.isPending}
-          disabled={data.running}
-          onClick={() => runNow.mutate()}
-        >
-          Correr ahora
-        </Button>
+        <Group gap="md" wrap="wrap">
+          <GroqUsage usage={data.groqUsage} />
+          <Button
+            size="xs"
+            variant="default"
+            leftSection={<Play size={14} aria-hidden />}
+            loading={runNow.isPending}
+            disabled={data.running}
+            onClick={() => runNow.mutate()}
+          >
+            Correr ahora
+          </Button>
+        </Group>
       </Group>
       {data.groqPausedUntil && (
         <Text size="xs" c="orange.8" mt={6}>
@@ -69,6 +72,38 @@ export function AutopilotBar() {
       )}
       {data.lastCycle && <LastCycle cycle={data.lastCycle} />}
     </Card>
+  )
+}
+
+const thousands = (tokens: number) => `${Math.round(tokens / 1000)}k`
+
+/** Cuánto lleva gastado cada key de Groq en las últimas 24 h; Groq libera el cupo a medida que pasan las horas. */
+function GroqUsage({ usage }: { usage: KeyUsage[] }) {
+  return (
+    <Group gap="sm" wrap="nowrap" aria-label="Uso de Groq en las últimas 24 horas">
+      <Text size="xs" c="dimmed">
+        Groq 24 h
+      </Text>
+      {usage.map((key) => {
+        const percent = key.exhausted ? 100 : Math.min(100, Math.round((key.used / Math.max(key.limit, 1)) * 100))
+        const color = key.exhausted || percent >= 90 ? 'red' : percent >= 70 ? 'orange' : 'teal'
+        return (
+          <Tooltip
+            key={key.key}
+            multiline
+            w={240}
+            label={`Key ${key.key}: ${thousands(key.used)} de ${thousands(key.limit)} del modelo principal${key.exhausted ? ' (Groq dice que se agotó)' : ''}. Revisor: ${thousands(key.reviewerUsed)}.`}
+          >
+            <Stack gap={2} w={46}>
+              <Text size="xs" fw={600} ta="center">
+                {key.key} · {percent}%
+              </Text>
+              <Progress value={percent} color={color} size="sm" aria-label={`Key ${key.key}: ${percent}% usado`} />
+            </Stack>
+          </Tooltip>
+        )
+      })}
+    </Group>
   )
 }
 

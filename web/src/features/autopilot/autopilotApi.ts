@@ -7,6 +7,15 @@ export interface StepLog {
   ok: boolean
 }
 
+/** Lo gastado por una key de Groq en las últimas 24 h (lo cuenta PrisBots, no gasta tokens). */
+export interface KeyUsage {
+  key: string
+  used: number
+  limit: number
+  reviewerUsed: number
+  exhausted: boolean
+}
+
 export interface AutopilotState {
   enabled: boolean
   intervalMinutes: number
@@ -14,6 +23,7 @@ export interface AutopilotState {
   current: string | null
   nextRunAt: string | null
   groqPausedUntil: string | null
+  groqUsage: KeyUsage[]
   lastCycle: { startedAt: string; finishedAt: string | null; steps: StepLog[] } | null
 }
 

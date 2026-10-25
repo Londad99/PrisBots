@@ -1,4 +1,4 @@
-import { dueEmails, emailsUsedBetween, getDraft, lastEmailSendAt, sentThread, updateDraft, type DraftRecord } from '../db/drafts.js'
+import { dueEmails, emailsUsedBetween, getDraft, lastEmailSendAt, lastEmailSentAt, sentThread, updateDraft, type DraftRecord } from '../db/drafts.js'
 import { getInboxMessage } from '../db/inbox.js'
 import { logLeadEvent } from '../db/leadState.js'
 import { finishSent, SendError } from '../execution/markSent.js'
@@ -6,8 +6,8 @@ import { buildEmail } from '../mail/emailContent.js'
 import { sendEmail, SmtpError, type OutgoingEmail } from '../mail/smtp.js'
 import { proposalPdfForDraft } from '../proposal/forDraft.js'
 import { emailQuotaForWeek } from '../prioritization/rules.js'
-import { getSettings, updateSettings } from '../settings/settingsStore.js'
-import { colombiaDayBounds, colombiaTime, isBusinessTime, nextBusinessTime, nextSendSlot, warmupWeekIndex } from './rules.js'
+import { getSettings, updateSettings, type Settings } from '../settings/settingsStore.js'
+import { colombiaDayBounds, colombiaTime, isBusinessTime, MAX_GAP_MINUTES, MIN_GAP_MINUTES, nextBusinessTime, nextSendSlot, warmupWeekIndex } from './rules.js'
 
 /**
  * Agente 13 para el correo: tú das clic en «Enviar» y el correo se PROGRAMA para el próximo
@@ -29,7 +29,18 @@ export async function scheduleEmail(draftId: number): Promise<DraftRecord> {
   if (settings.dryRun) throw new SendError('El modo simulación está activado: desactívalo en Ajustes para enviar correos reales.', 409)
   if (!settings.smtpUser || !settings.smtpPassword) throw new SendError('Falta configurar el correo de Prismond en Ajustes.', 409)
 
-  const slot = nextSendSlot({
+  const slot = sendSlot(draft, settings)
+  if (!slot) throw new SendError('No hay cupo de correos en las próximas 3 semanas. Revisa el calendario de calentamiento en Ajustes.', 409)
+
+  const scheduled: DraftRecord = { ...draft, status: 'PROGRAMADO', sendAfter: slot.toISOString(), error: null }
+  updateDraft(scheduled)
+  logLeadEvent(draft.leadId, 'ejecutor', 'PROGRAMADO', { draftId, sendAfter: scheduled.sendAfter })
+  return scheduled
+}
+
+/** El próximo hueco válido para ese correo: horario hábil, separación al azar y cupo del día. */
+function sendSlot(draft: DraftRecord, settings: Settings): Date | null {
+  return nextSendSlot({
     now: new Date(),
     lastSendAt: lastEmailSendAt(),
     usedByDay: (date) => {
@@ -41,12 +52,6 @@ export async function scheduleEmail(draftId: number): Promise<DraftRecord> {
       draft.kind === 'RESPUESTA' ? Number.MAX_SAFE_INTEGER : emailQuotaForWeek(settings.emailWarmupSchedule, warmupWeekIndex(settings.warmupStartDate, date)),
     random: Math.random,
   })
-  if (!slot) throw new SendError('No hay cupo de correos en las próximas 3 semanas. Revisa el calendario de calentamiento en Ajustes.', 409)
-
-  const scheduled: DraftRecord = { ...draft, status: 'PROGRAMADO', sendAfter: slot.toISOString(), error: null }
-  updateDraft(scheduled)
-  logLeadEvent(draft.leadId, 'ejecutor', 'PROGRAMADO', { draftId, sendAfter: scheduled.sendAfter })
-  return scheduled
 }
 
 export function cancelScheduled(draftId: number): DraftRecord {
@@ -70,6 +75,21 @@ export async function sendDueEmail(): Promise<void> {
   // Si el servidor estuvo apagado y se pasó la hora, no se envía fuera de horario: se mueve.
   if (!isBusinessTime(now)) {
     updateDraft({ ...due, sendAfter: nextBusinessTime(now).toISOString() })
+    return
+  }
+  // Si quedó de un día anterior (el PC estuvo apagado), se vuelve a programar con el cupo de hoy.
+  if (due.sendAfter && due.sendAfter < colombiaDayBounds(colombiaTime(now).date).start) {
+    const slot = sendSlot(due, settings)
+    if (slot) {
+      updateDraft({ ...due, sendAfter: slot.toISOString() })
+      return
+    }
+  }
+  // Varios atrasados por un apagado no salen en ráfaga: cada uno espera su separación al azar.
+  const lastSent = lastEmailSentAt()
+  if (lastSent && now.getTime() - lastSent.getTime() < MIN_GAP_MINUTES * 60_000) {
+    const gapMs = (MIN_GAP_MINUTES + Math.random() * (MAX_GAP_MINUTES - MIN_GAP_MINUTES)) * 60_000
+    updateDraft({ ...due, sendAfter: new Date(lastSent.getTime() + gapMs).toISOString() })
     return
   }
   try {
