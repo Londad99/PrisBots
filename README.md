@@ -10,6 +10,7 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 - **Revisor:** lo que trae el paquete (horario, reservas, carta…) ya no cuenta como «inventado».
 - **Priorizar:** si solo cambia el canal, el valor del negocio no se vuelve a pedir a Groq; solo la respuesta.
 - **Piloto:** redacta lo ya investigado antes de investigar; los correos atrasados por un apagado se reprograman sin salir en ráfaga.
+- **Correos:** cada uno se guarda también en «Enviados» del buzón (IMAP), y nunca se le escribe dos veces a la misma dirección aunque el CRM tenga el negocio duplicado.
 
 **«Para enviar» más simple, tarjeta con logo, PDF para el operador, consulta y demos (2026-10-25):**
 - **Pestañas:** a la vista solo Para enviar, Respuestas, Demos y Prospección; Negocios, Priorización, Estado y Ajustes van en «Más».

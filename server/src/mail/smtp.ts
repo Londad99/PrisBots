@@ -1,5 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import nodemailer, { type Transporter } from 'nodemailer'
+import MailComposer from 'nodemailer/lib/mail-composer/index.js'
+import type Mail from 'nodemailer/lib/mailer/index.js'
 import { getSettings, type Settings } from '../settings/settingsStore.js'
+import { saveToSentFolder } from './sentFolder.js'
 
 /** Envío por SMTP (Hostinger). El transporte se recrea si cambian los ajustes. */
 
@@ -58,28 +62,50 @@ export interface OutgoingEmail {
   attachments?: Array<{ filename: string; content: Buffer; contentType: string }>
 }
 
-/** Envía y devuelve el Message-ID, que sirve para enlazar la respuesta en la fase 4. */
+/** Las cabeceras y el cuerpo exactos del correo: los mismos para enviarlo y para su copia en «Enviados». */
+function mailOptions(email: OutgoingEmail, settings: Settings, messageId: string, date: Date): Mail.Options {
+  const from = { name: settings.senderName, address: settings.smtpUser }
+  return {
+    from,
+    replyTo: from,
+    to: email.to,
+    subject: email.subject,
+    text: email.text,
+    html: email.html,
+    messageId,
+    date,
+    ...(email.inReplyTo ? { inReplyTo: email.inReplyTo, references: email.references ?? [email.inReplyTo] } : {}),
+    ...(email.attachments ? { attachments: email.attachments } : {}),
+    // Permite darse de baja con un clic desde Gmail y Outlook; también mejora la entrega.
+    headers: { 'List-Unsubscribe': `<mailto:${settings.smtpUser}?subject=No%20me%20escriban%20m%C3%A1s>` },
+  }
+}
+
+/** Envía, guarda la copia en «Enviados» y devuelve el Message-ID, que enlaza la respuesta en la fase 4. */
 export async function sendEmail(email: OutgoingEmail): Promise<string> {
   const settings = await getSettings()
-  const from = { name: settings.senderName, address: settings.smtpUser }
+  const date = new Date()
+  const options = mailOptions(email, settings, `<${randomUUID()}@${settings.smtpUser.split('@')[1] ?? 'prismond.com'}>`, date)
+  let messageId: string
   try {
-    const info = await transporterFor(settings).sendMail({
-      from,
-      replyTo: from,
-      to: email.to,
-      subject: email.subject,
-      text: email.text,
-      html: email.html,
-      ...(email.inReplyTo ? { inReplyTo: email.inReplyTo, references: email.references ?? [email.inReplyTo] } : {}),
-      ...(email.attachments ? { attachments: email.attachments } : {}),
-      // Permite darse de baja con un clic desde Gmail y Outlook; también mejora la entrega.
-      headers: { 'List-Unsubscribe': `<mailto:${settings.smtpUser}?subject=No%20me%20escriban%20m%C3%A1s>` },
-    })
-    return info.messageId
+    messageId = (await transporterFor(settings).sendMail(options)).messageId
   } catch (error) {
     if (error instanceof SmtpError) throw error
     throw new SmtpError(explain(error))
   }
+  try {
+    await saveToSentFolder(await new MailComposer(options).compile().build(), messageId, date)
+  } catch (error) {
+    // El correo ya salió: si la copia falla, no se toca el envío.
+    console.warn(`No se guardó la copia en Enviados de ${messageId}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  return messageId
+}
+
+/** La copia en «Enviados» de un correo que salió antes de guardarlas, con su mismo Message-ID y fecha. */
+export async function saveSentCopy(email: OutgoingEmail, messageId: string, sentAt: Date): Promise<void> {
+  const options = mailOptions(email, await getSettings(), messageId, sentAt)
+  await saveToSentFolder(await new MailComposer(options).compile().build(), messageId, sentAt)
 }
 
 function explain(error: unknown): string {
