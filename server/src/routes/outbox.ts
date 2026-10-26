@@ -49,7 +49,7 @@ async function withLink(draft: DraftRecord): Promise<OutboxDraft> {
 
 const withLinks = (drafts: DraftRecord[]) => Promise.all(drafts.map(withLink))
 const idsSchema = z.object({ ids: z.array(z.number().int().positive()).min(1).max(200) })
-const RECENT_SENT = 20
+const RECENT_SENT = 50
 
 function parseId(raw: string): number | null {
   const id = Number(raw)

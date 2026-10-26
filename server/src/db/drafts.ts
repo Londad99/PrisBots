@@ -235,6 +235,20 @@ export function unsentDraftsFor(leadId: number): DraftRecord[] {
 }
 
 /** Correos programados cuya hora ya llegó. */
+/**
+ * Otra ficha ya tiene un primer mensaje en marcha o enviado a esa dirección: el CRM a veces tiene
+ * el mismo negocio dos veces (p. ej. Heladería Boquitas, 2026-10-26) y no se le escribe dos veces.
+ */
+export function recipientTakenBy(recipient: string, leadId: number, statuses: DraftRecord['status'][]): DraftRecord | null {
+  const row = db()
+    .prepare(
+      `SELECT * FROM draft WHERE lower(recipient) = lower(?) AND lead_id <> ? AND kind = 'CONTACTO'
+       AND status IN (${statuses.map(() => '?').join(', ')}) ORDER BY id LIMIT 1`,
+    )
+    .get(recipient, leadId, ...statuses) as unknown as Row | undefined
+  return row ? fromRow(row) : null
+}
+
 export function dueEmails(nowIso: string): DraftRecord[] {
   const rows = db()
     .prepare("SELECT * FROM draft WHERE status = 'PROGRAMADO' AND send_after <= ? ORDER BY send_after")

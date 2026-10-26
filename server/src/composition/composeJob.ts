@@ -5,7 +5,7 @@ import { feedbackFrom, reviewDraft, type Review } from '../agents/reviewer.js'
 import type { Strategy } from '../agents/strategist.js'
 import { writeDraft, type Draft, type ReplyContext, type TouchContext } from '../agents/writer.js'
 import { citedFact, emailSignature, loadFollowUpGuide, loadMarketFacts, loadMessageGuide, loadReplyGuide, type MarketFact } from '../content/content.js'
-import { activeDraftFor, createDraft, listDrafts, sentThread, updateDraft, type AttemptLog, type DraftRecord } from '../db/drafts.js'
+import { activeDraftFor, createDraft, listDrafts, recipientTakenBy, sentThread, updateDraft, type AttemptLog, type DraftRecord } from '../db/drafts.js'
 import { latestInterestedReply } from '../db/inbox.js'
 import { getLeadState, listLeadStates, logLeadEvent, saveLeadState, type LeadStage, type LeadState } from '../db/leadState.js'
 import { toMarkdownDossier } from '../format/markdownDossier.js'
@@ -129,6 +129,13 @@ async function composeFor(dossier: Dossier, suggestedPackage: string | null, sha
   const target = recipientFor(dossier)
   if (!target) {
     setStage(dossier.id, 'SIN_CANAL')
+    return false
+  }
+  const twin = recipientTakenBy(target.recipient, dossier.id, ['EN_CURSO', 'APROBADO', 'PROGRAMADO', 'APLAZADO', 'ENVIADO'])
+  if (twin) {
+    // El mismo negocio dos veces en el CRM: no se gasta cupo en redactarle otra vez.
+    setStage(dossier.id, 'DESCARTADO')
+    logLeadEvent(dossier.id, 'orquestador', 'DUPLICADO', { recipient: target.recipient, otherLeadId: twin.leadId })
     return false
   }
   setStage(dossier.id, 'EN_REDACCION')

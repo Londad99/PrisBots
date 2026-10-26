@@ -5,7 +5,7 @@ import { checkDeliverability, countWords, greetsByName } from '../agents/deliver
 import { CHECKLIST, feedbackFrom, isPackageFeature, MIN_SCORE, reviewSchema, toReview } from '../agents/reviewer.js'
 import { loadMessageGuide, parseAngleIds, parseMarketFacts } from '../content/content.js'
 import { open, useDatabase } from '../db/database.js'
-import { activeDraftFor, createDraft, listDrafts, updateDraft } from '../db/drafts.js'
+import { activeDraftFor, createDraft, listDrafts, recipientTakenBy, updateDraft } from '../db/drafts.js'
 import type { LeadState } from '../db/leadState.js'
 import { colombiaDatePlusDays } from '../execution/markSent.js'
 import { remainingQuotas, selectForToday } from '../prioritization/rules.js'
@@ -195,4 +195,13 @@ test('revisor: lo que trae el paquete no cuenta como inventado; un dato del nego
   const perfect = CHECKLIST.map(() => 5)
   assert.equal(toReview({ inventado: ['horario', 'reservar'], notas: perfect, comentarios: [] }).approved, true)
   assert.equal(toReview({ inventado: ['tienen 3 sedes'], notas: perfect, comentarios: [] }).approved, false)
+})
+
+test('el mismo negocio dos veces en el CRM: no se le escribe dos veces a la misma dirección', () => {
+  useDatabase(open(':memory:'))
+  const first = createDraft(97, 'Heladería Boquitas', 'EMAIL', 'boquitascucuta@gmail.com')
+  updateDraft({ ...first, status: 'PROGRAMADO', body: 'Hola', attempts: 1 })
+  assert.equal(recipientTakenBy('BoquitasCucuta@gmail.com', 83, ['PROGRAMADO', 'ENVIADO'])?.leadId, 97)
+  assert.equal(recipientTakenBy('boquitascucuta@gmail.com', 97, ['PROGRAMADO', 'ENVIADO']), null)
+  assert.equal(recipientTakenBy('boquitascucuta@gmail.com', 83, ['ENVIADO']), null)
 })

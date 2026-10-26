@@ -1,4 +1,4 @@
-import { dueEmails, emailsUsedBetween, getDraft, lastEmailSendAt, lastEmailSentAt, sentThread, updateDraft, type DraftRecord } from '../db/drafts.js'
+import { dueEmails, emailsUsedBetween, getDraft, lastEmailSendAt, lastEmailSentAt, recipientTakenBy, sentThread, updateDraft, type DraftRecord } from '../db/drafts.js'
 import { getInboxMessage } from '../db/inbox.js'
 import { logLeadEvent } from '../db/leadState.js'
 import { finishSent, SendError } from '../execution/markSent.js'
@@ -28,6 +28,10 @@ export async function scheduleEmail(draftId: number): Promise<DraftRecord> {
   const settings = await getSettings()
   if (settings.dryRun) throw new SendError('El modo simulación está activado: desactívalo en Ajustes para enviar correos reales.', 409)
   if (!settings.smtpUser || !settings.smtpPassword) throw new SendError('Falta configurar el correo de Prismond en Ajustes.', 409)
+  if (draft.kind === 'CONTACTO') {
+    const twin = recipientTakenBy(draft.recipient, draft.leadId, ['PROGRAMADO', 'ENVIADO'])
+    if (twin) throw new SendError(`Ya hay un correo para ${draft.recipient} (${twin.business}): es el mismo negocio dos veces en el CRM.`, 409)
+  }
 
   const slot = sendSlot(draft, settings)
   if (!slot) throw new SendError('No hay cupo de correos en las próximas 3 semanas. Revisa el calendario de calentamiento en Ajustes.', 409)
@@ -75,6 +79,12 @@ export async function sendDueEmail(): Promise<void> {
   // Si el servidor estuvo apagado y se pasó la hora, no se envía fuera de horario: se mueve.
   if (!isBusinessTime(now)) {
     updateDraft({ ...due, sendAfter: nextBusinessTime(now).toISOString() })
+    return
+  }
+  const twin = due.kind === 'CONTACTO' ? recipientTakenBy(due.recipient, due.leadId, ['ENVIADO']) : null
+  if (twin) {
+    updateDraft({ ...due, status: 'DESCARTADO', sendAfter: null, error: `No se envió: ${due.recipient} ya recibió el correo de ${twin.business}.` })
+    logLeadEvent(due.leadId, 'ejecutor', 'DUPLICADO', { draftId: due.id, otherDraftId: twin.id })
     return
   }
   // Si quedó de un día anterior (el PC estuvo apagado), se vuelve a programar con el cupo de hoy.

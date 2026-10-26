@@ -1,13 +1,14 @@
-import { Alert, Badge, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core'
-import { CircleAlert, Eye, EyeOff, FileDown, ListChecks, PenLine, RotateCcw } from 'lucide-react'
+import { Alert, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core'
+import { CircleAlert, FileDown, ListChecks, PenLine, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { JobProgress } from '@/components/JobProgress'
 import { draftingStatus, useAutopilot } from '@/features/autopilot/autopilotApi'
 import { ReplyForm } from '@/features/replies/ReplyForm'
 import { BatchSentModal } from './BatchSentModal'
 import { DraftCard, PostponedItem } from './DraftCard'
+import { MessagePreview, SentCard, useMessageToggle } from './SentCard'
 import { OPERATOR_PDF_URL, useCancelScheduled, useOutbox, useRedraft, useRedraftAll, useRetryCrm, useStartComposition } from './outboxApi'
-import { CHANNEL_META, CRM_PENDING_PREFIX, formatColombia, type OutboxDraft } from './types'
+import { formatColombia, type OutboxDraft } from './types'
 
 export function OutboxPage() {
   const { data, error, isPending } = useOutbox()
@@ -129,30 +130,11 @@ export function OutboxPage() {
       {batchOpen && <BatchSentModal drafts={chatReady} onClose={() => setBatchOpen(false)} />}
 
       {data.sentRecently.length > 0 && (
-        <Card withBorder padding="lg">
-          <Title order={3} size="h5" mb="xs">
-            Enviados recientemente
-          </Title>
-          {data.sentRecently.map((draft) => (
-            <Group key={draft.id} justify="space-between" py={6} wrap="wrap" style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}>
-              <div>
-                <Text size="sm">{draft.business}</Text>
-                {draft.error?.startsWith(CRM_PENDING_PREFIX) && <CrmPending draftId={draft.id} message={draft.error} />}
-              </div>
-              <Group gap={6} wrap="nowrap">
-                <Button size="compact-xs" variant="light" onClick={() => setReplyFor(draft)}>
-                  Registrar respuesta
-                </Button>
-                <Badge color={CHANNEL_META[draft.channel].tone} variant="light">
-                  {CHANNEL_META[draft.channel].label}
-                </Badge>
-                <Text size="xs" c="dimmed">
-                  {draft.sentAt && new Date(draft.sentAt).toLocaleString('es-CO')}
-                </Text>
-              </Group>
-            </Group>
-          ))}
-        </Card>
+        <SentCard
+          drafts={data.sentRecently}
+          onReply={setReplyFor}
+          crmPending={(draft) => draft.error && <CrmPending draftId={draft.id} message={draft.error} />}
+        />
       )}
     </Stack>
   )
@@ -183,7 +165,7 @@ function ScheduledCard({ drafts, dryRun }: { drafts: OutboxDraft[]; dryRun: bool
 /** Un correo programado: cuándo sale y, al abrirlo, el correo tal cual se enviará. */
 function ScheduledRow({ draft, cancelling, onCancel }: { draft: OutboxDraft; cancelling: boolean; onCancel: () => void }) {
   const redraft = useRedraft()
-  const [open, setOpen] = useState(false)
+  const { open, button } = useMessageToggle('Ver correo')
   return (
     <Stack gap="xs" py={6} style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}>
       <Group justify="space-between" wrap="wrap">
@@ -196,9 +178,7 @@ function ScheduledRow({ draft, cancelling, onCancel }: { draft: OutboxDraft; can
           </Text>
         </div>
         <Group gap={6} wrap="wrap" justify="flex-end">
-          <Button size="compact-sm" variant="default" leftSection={open ? <EyeOff size={14} aria-hidden /> : <Eye size={14} aria-hidden />} onClick={() => setOpen(!open)}>
-            {open ? 'Ocultar' : 'Ver correo'}
-          </Button>
+          {button}
           <Button
             size="compact-sm"
             variant="light"
@@ -215,21 +195,7 @@ function ScheduledRow({ draft, cancelling, onCancel }: { draft: OutboxDraft; can
           </Button>
         </Group>
       </Group>
-      {open && (
-        <Card bg="gray.0" padding="md" radius="md">
-          <Text size="sm" mb="xs">
-            <b>Asunto:</b> {draft.subject}
-          </Text>
-          <Text size="sm" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>
-            {draft.body}
-          </Text>
-          {draft.signature && (
-            <Text size="sm" c="dimmed" mt="sm" style={{ whiteSpace: 'pre-wrap' }}>
-              {draft.signature}
-            </Text>
-          )}
-        </Card>
-      )}
+      {open && <MessagePreview draft={draft} />}
     </Stack>
   )
 }
