@@ -5,7 +5,7 @@ import { createDraft, getDraft, updateDraft, type DraftRecord } from '../db/draf
 import { getLeadState, saveLeadState } from '../db/leadState.js'
 import { benefitsFor, hasCard, ratingForCard } from '../proposal/cardForDraft.js'
 import { redraftAll } from './markSent.js'
-import { formatMobile, renderOperatorPdf, targetLabel } from './operatorPdf.js'
+import { formatMobile, renderOperatorHtml, targetLabel } from './operatorFile.js'
 
 function lead(leadId: number): void {
   saveLeadState({
@@ -33,7 +33,7 @@ test('tarjeta: solo en el primer mensaje por chat, con beneficios de su rubro y 
   assert.equal(ratingForCard({ googleMaps: { rating: 3.4, reviews: 300, level: 'NOTA_BAJA', strong: false } }), null)
 })
 
-test('PDF del operador: a quién escribir como lo buscaría, y se genera con varios negocios', async () => {
+test('archivo del operador: a quién escribir como lo buscaría, con botones para copiar y el texto escapado', async () => {
   useDatabase(open(':memory:'))
   assert.equal(formatMobile('573001234567'), '+57 300 123 4567')
   assert.equal(targetLabel({ channel: 'WHATSAPP', recipient: '573001234567' }), 'WhatsApp +57 300 123 4567')
@@ -42,8 +42,15 @@ test('PDF del operador: a quién escribir como lo buscaría, y se genera con var
     withStatus(createDraft(1, 'Rancho y Leña', 'INSTAGRAM', 'ranchoylena'), 'APROBADO'),
     withStatus(createDraft(2, 'Moda Alba', 'WHATSAPP', '573001234567'), 'APROBADO'),
   ]
-  const pdf = await renderOperatorPdf(drafts, '25 de octubre de 2026')
-  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-')
+  const page = { ...drafts[1]!, id: 99, business: 'Moda <Alba> & Cía' }
+  const html = await renderOperatorHtml([...drafts, page], '25 de octubre de 2026', 'tanda')
+  assert.match(html, /^<!doctype html>/)
+  assert.match(html, /Rancho y Leña/)
+  assert.match(html, /Instagram @ranchoylena/)
+  assert.match(html, /href="https:\/\/wa\.me\/573001234567"/)
+  assert.match(html, /data-copy-text/)
+  assert.match(html, /Moda &lt;Alba&gt; &amp; Cía/)
+  assert.doesNotMatch(html, /<Alba>/)
 })
 
 test('«Redactar de nuevo todos»: retira lo aprobado y lo aplazado, y no toca lo enviado', () => {

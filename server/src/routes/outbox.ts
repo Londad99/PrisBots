@@ -5,7 +5,7 @@ import { assistedLink } from '../composition/recipient.js'
 import { listDrafts, retiredPendingCount, type DraftRecord } from '../db/drafts.js'
 import { getInboxMessage } from '../db/inbox.js'
 import { colombiaDatePlusDays, discardDraft, markSent, markSentBatch, redraftAll, redraftDraft, retryCrmRegistration, SendError } from '../execution/markSent.js'
-import { renderOperatorPdf } from '../execution/operatorPdf.js'
+import { renderOperatorHtml } from '../execution/operatorFile.js'
 import { formatProposalDate } from '../proposal/forDraft.js'
 import { getLogo } from '../proposal/logos.js'
 import type { JobState } from '../jobs/backgroundJob.js'
@@ -82,13 +82,14 @@ export const outboxRoutes = new Hono()
     if (!parsed.success) return c.json({ message: 'Marca al menos un mensaje.' }, 400)
     return c.json(await markSentBatch(parsed.data.ids))
   })
-  // PDF para el operador: los mensajes de WhatsApp e Instagram aprobados.
-  .get('/operator.pdf', async () => {
+  // Archivo para el operador (WhatsApp e Instagram aprobados): se descarga, se le pasa y lo abre en su navegador.
+  .get('/operator.html', async () => {
     const drafts = listDrafts(['APROBADO']).filter((draft) => draft.channel !== 'EMAIL')
     if (drafts.length === 0) return Response.json({ message: 'No hay mensajes por WhatsApp o Instagram para enviar.' }, { status: 404 })
-    const pdf = await renderOperatorPdf(drafts, formatProposalDate(colombiaDatePlusDays(0)))
-    return new Response(new Uint8Array(pdf), {
-      headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="mensajes-para-enviar.pdf"' },
+    const today = colombiaDatePlusDays(0)
+    const html = await renderOperatorHtml(drafts, formatProposalDate(today), `${today}-${drafts.map((draft) => draft.id).join('.')}`)
+    return new Response(html, {
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Disposition': `attachment; filename="mensajes-para-enviar-${today}.html"` },
     })
   })
   // «Ya lo envié»: WhatsApp, Instagram o un correo enviado a mano.

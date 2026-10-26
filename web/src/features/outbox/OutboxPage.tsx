@@ -7,7 +7,7 @@ import { ReplyForm } from '@/features/replies/ReplyForm'
 import { BatchSentModal } from './BatchSentModal'
 import { DraftCard, PostponedItem } from './DraftCard'
 import { MessagePreview, SentCard, useMessageToggle } from './SentCard'
-import { OPERATOR_PDF_URL, useCancelScheduled, useOutbox, useRedraft, useRedraftAll, useRetryCrm, useStartComposition } from './outboxApi'
+import { OPERATOR_FILE_URL, useCancelScheduled, useOutbox, useRedraft, useRedraftAll, useRetryCrm, useStartComposition } from './outboxApi'
 import { formatColombia, type OutboxDraft } from './types'
 
 export function OutboxPage() {
@@ -55,14 +55,13 @@ export function OutboxPage() {
         <Group gap="xs" wrap="wrap" mb="md">
           <Button
             component="a"
-            href={OPERATOR_PDF_URL}
-            target="_blank"
-            rel="noopener noreferrer"
+            href={OPERATOR_FILE_URL}
+            download
             variant="default"
             leftSection={<FileDown size={16} aria-hidden />}
             disabled={chatReady.length === 0}
           >
-            PDF para el operador
+            Archivo para el operador
           </Button>
           <Button variant="default" leftSection={<ListChecks size={16} aria-hidden />} disabled={chatReady.length === 0} onClick={() => setBatchOpen(true)}>
             Marcar tanda como enviada
