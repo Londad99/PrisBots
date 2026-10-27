@@ -7,7 +7,7 @@ import { ReplyForm } from '@/features/replies/ReplyForm'
 import { BatchSentModal } from './BatchSentModal'
 import { DraftCard, PostponedItem } from './DraftCard'
 import { MessagePreview, SentCard, useMessageToggle } from './SentCard'
-import { OPERATOR_FILE_URL, useCancelScheduled, useOutbox, useRedraft, useRedraftAll, useRetryCrm, useStartComposition } from './outboxApi'
+import { OPERATOR_FILE_URL, useCancelScheduled, useOutbox, useRedraft, useRedraftAll, useResumeColdEmails, useRetryCrm, useStartComposition } from './outboxApi'
 import { formatColombia, type OutboxDraft } from './types'
 
 export function OutboxPage() {
@@ -78,6 +78,7 @@ export function OutboxPage() {
             Modo simulación: los correos programados no salen hasta que lo desactives en Ajustes.
           </Alert>
         )}
+        {data.coldEmailPause && <ColdEmailPauseAlert reason={data.coldEmailPause.reason} />}
         {data.retiredForRedraft > 0 && (
           <Alert color="brand" variant="light" mb="md" icon={<RotateCcw size={16} aria-hidden />}>
             {data.retiredForRedraft === 1
@@ -136,6 +137,21 @@ export function OutboxPage() {
         />
       )}
     </Stack>
+  )
+}
+
+/** Freno por rebotes: hasta que lo reanudes, solo salen las respuestas a quien escribió. */
+function ColdEmailPauseAlert({ reason }: { reason: string }) {
+  const resume = useResumeColdEmails()
+  return (
+    <Alert color="red" icon={<CircleAlert size={16} />} title="Correos en frío en pausa" mb="md">
+      <Text size="sm" mb="xs">
+        {reason} Las respuestas a quien te escribió siguen saliendo.
+      </Text>
+      <Button size="compact-sm" color="red" variant="light" loading={resume.isPending} onClick={() => resume.mutate()}>
+        Ya lo revisé: reanudar
+      </Button>
+    </Alert>
   )
 }
 

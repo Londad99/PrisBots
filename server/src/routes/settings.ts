@@ -49,6 +49,7 @@ function toView(settings: Settings): SettingsView {
     groqKeyF: secret(settings.groqKeyF, true),
     braveApiKey: secret(settings.braveApiKey, true),
     smtpPassword: secret(settings.smtpPassword, false),
+    operatorPin: secret(settings.operatorPin, false),
   }
 }
 
@@ -112,6 +113,7 @@ const updateSchema = z.object({
   groqKeyF: secretUpdate,
   braveApiKey: secretUpdate,
   smtpPassword: secretUpdate,
+  operatorPin: z.string().trim().regex(/^\d{4}$/, 'El PIN son 4 números').nullable().optional(),
   smtpHost: z.string().trim().regex(/^[a-z0-9.-]+$/i, 'Escribe un servidor válido, por ejemplo smtp.hostinger.com').optional(),
   smtpPort: z.number().int().refine((port) => port === 465 || port === 587, 'Usa 465 (SSL) o 587 (STARTTLS)').optional(),
   smtpUser: z

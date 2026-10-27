@@ -34,5 +34,20 @@ export const useRedraft = () => useOutboxMutation<number, OutboxDraft>((id) => a
 export const useRedraftAll = () => useOutboxMutation<void, { retired: number }>(() => api.post<{ retired: number }>('/outbox/redraft-all'))
 export const useMarkSentBatch = () =>
   useOutboxMutation<number[], { sent: number; failed: string[] }>((ids) => api.post<{ sent: number; failed: string[] }>('/outbox/sent-batch', { ids }))
+export const useResumeColdEmails = () => useOutboxMutation<void, { ok: boolean }>(() => api.post<{ ok: boolean }>('/outbox/resume-cold-emails'))
+
+/** Lo que ve la operadora por Tailscale (solo WhatsApp e Instagram listos). */
+export function useOperatorDrafts() {
+  return useQuery<OutboxDraft[], ApiError>({ queryKey: ['operator', 'drafts'], queryFn: () => api.get<OutboxDraft[]>('/operator/drafts'), refetchInterval: 60_000 })
+}
+
+export function useOperatorMarkSent() {
+  const queryClient = useQueryClient()
+  return useMutation<OutboxDraft, ApiError, number>({
+    mutationFn: (id) => api.post<OutboxDraft>(`/operator/drafts/${id}/sent`),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['operator'] }),
+  })
+}
+
 export const OPERATOR_FILE_URL = '/api/outbox/operator.html'
 export const useDiscardDraft = () => useOutboxMutation<number, OutboxDraft>((id) => api.post<OutboxDraft>(`/outbox/${id}/discard`))

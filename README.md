@@ -4,6 +4,12 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
+**Operadora por Tailscale e ideas de Harvey (2026-10-26):**
+- **Operadora:** abre `http://<IP de Tailscale de este equipo>:5180` (Ajustes → «Operadora (Tailscale)» muestra la dirección) y entra con un PIN de 4 números. Solo ve los WhatsApp e Instagram listos: sube logos, copia imagen y mensaje, descarga el archivo y marca «Ya lo envié». Ajustes, correos y lo demás le responden 403. Vite escucha en todas las interfaces pero solo atiende a este equipo y a la red de Tailscale (100.64.0.0/10); la API sigue en 127.0.0.1.
+- **Revisión final sin IA** (`sending/presendGate.ts`): antes de programar o enviar un correo, y antes de pasarle un chat a la operadora, retiene el mensaje si lleva un enlace o un correo de otro dominio, copia instrucciones de las guías (no los ejemplos) o quedó una plantilla sin llenar.
+- **Freno por rebotes** (`sending/bounceGuard.ts`): si rebotan 3 de los últimos 100 correos en frío, se pausan hasta que pulses «Ya lo revisé: reanudar» en «Para enviar». Las respuestas siguen saliendo.
+- **Dominio** (Estado): además de SPF, DKIM y DMARC, revisa Spamhaus DBL y SURBL y la antigüedad (RDAP, vía IANA), y dice si está listo para correos en frío.
+
 **Keys de respaldo y menos gasto de Groq (2026-10-25):**
 - **Keys D, E y F** (Ajustes → «Groq · keys de respaldo», de otras cuentas): entran repartidas cuando A, B y C no pueden, y suman al cupo del día y a la barra de uso.
 - **Sin Ollama:** clasificar respuestas, filtrar cadenas y corregir usan `openai/gpt-oss-20b` en Groq (primero las keys de respaldo).
@@ -290,9 +296,10 @@ PrisBots/
     demos/               demos con prismond-kit + OpenCode: brief (DEMO.md), colores del logo y trabajo en segundo plano
     autopilot/           piloto automático: encadena prospección, investigación, priorización y redacción cada hora
     prospecting/         bot prospector: planificador y búsqueda en Prospectar (7a); investigación, filtro, ficha para la IA, controles y registro (7b)
-    routes/              GET /api/outbox/operator.html · POST /api/outbox/redraft-all · POST /api/outbox/sent-batch · GET /api/proposal/drafts/{id}/card · GET /api/consultation · GET /api/consultation/{leadId} · GET y POST /api/demos · GET /api/demos/colors/{leadId} · GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run · GET /api/outbox · POST /api/outbox/compose · POST /api/outbox/{id}/sent · POST /api/outbox/{id}/send · POST /api/outbox/{id}/cancel · POST /api/outbox/{id}/crm-retry · POST /api/outbox/{id}/redraft · POST /api/outbox/{id}/discard · POST /api/mail/test · GET /api/replies · POST /api/replies/check · POST /api/replies/manual · POST /api/replies/{id}/classify · GET /api/proposal/drafts/{id}/image · GET /api/proposal/drafts/{id}/pdf · GET y POST /api/proposal/logos/{leadId} · POST /api/proposal/logos/{leadId}/auto · POST /api/proposal/logos/{leadId}/remove · GET /api/prospecting · POST /api/prospecting/run · POST /api/prospecting/investigate · POST /api/prospecting/doubts/{leadId}/continue · POST /api/prospecting/doubts/{leadId}/discard · GET /api/autopilot · POST /api/autopilot/run
+    routes/              GET /api/access · POST /api/access/unlock · POST /api/access/lock · GET /api/operator/drafts · POST /api/operator/drafts/{id}/sent · POST /api/outbox/resume-cold-emails · GET /api/outbox/operator.html · POST /api/outbox/redraft-all · POST /api/outbox/sent-batch · GET /api/proposal/drafts/{id}/card · GET /api/consultation · GET /api/consultation/{leadId} · GET y POST /api/demos · GET /api/demos/colors/{leadId} · GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run · GET /api/outbox · POST /api/outbox/compose · POST /api/outbox/{id}/sent · POST /api/outbox/{id}/send · POST /api/outbox/{id}/cancel · POST /api/outbox/{id}/crm-retry · POST /api/outbox/{id}/redraft · POST /api/outbox/{id}/discard · POST /api/mail/test · GET /api/replies · POST /api/replies/check · POST /api/replies/manual · POST /api/replies/{id}/classify · GET /api/proposal/drafts/{id}/image · GET /api/proposal/drafts/{id}/pdf · GET y POST /api/proposal/logos/{leadId} · POST /api/proposal/logos/{leadId}/auto · POST /api/proposal/logos/{leadId}/remove · GET /api/prospecting · POST /api/prospecting/run · POST /api/prospecting/investigate · POST /api/prospecting/doubts/{leadId}/continue · POST /api/prospecting/doubts/{leadId}/discard · GET /api/autopilot · POST /api/autopilot/run
     localOnly.ts         solo acepta peticiones de la propia interfaz local
-    index.ts             servidor Hono, solo en 127.0.0.1
+    index.ts             servidor Hono, solo en 127.0.0.1 (la operadora llega por Vite)
+    access/              red permitida (este equipo y Tailscale) y PIN de la operadora
   web/src/
     features/autopilot/  barra del piloto automático (interruptor, «Correr ahora», última vuelta)
     features/prospecting/ pestaña Prospección (qué buscar, registro, investigación y Dudosos)
@@ -314,6 +321,7 @@ PrisBots/
 ## Seguridad
 
 - El servidor solo escucha en `127.0.0.1` y rechaza las peticiones que no vengan de la propia interfaz (`localOnly.ts`). Así, una web abierta en el navegador no puede leer ni cambiar los ajustes.
+- La interfaz (Vite) también atiende por Tailscale, solo a IPs 100.64.0.0/10: le escribe a la API la IP real de quien pide (`x-prisbots-client`, pisando la del navegador). Desde Tailscale solo se llega a lo de la operadora y con PIN; la cookie (HttpOnly, SameSite=Strict, 30 días) cambia si cambias el PIN, y 5 fallos bloquean esa IP 15 minutos.
 - Los secretos se guardan en `data/settings.json`, en texto plano y solo en este equipo. La interfaz nunca los recibe completos: solo ve si están configurados y los 4 últimos caracteres de cada key.
 - El buscador solo usa correos **publicados** (nunca los adivina), no abre páginas de redes sociales y no descarga nada de direcciones de la red local. Lo que encuentra se guarda en `data/email-finder.json`.
 - Las fichas y el lote que verán los agentes (y que saldrán hacia Groq) no llevan correos ni teléfonos: solo si el correo es personal o genérico y si hay WhatsApp.

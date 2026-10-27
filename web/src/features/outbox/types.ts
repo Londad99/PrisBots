@@ -48,6 +48,8 @@ export interface OutboxDraft {
   theirMessage: string | null
   /** Hay logo del negocio: el primer mensaje por chat lleva su tarjeta. */
   hasLogo: boolean
+  /** La revisión final lo retuvo: no sale ni se le pasa a la operadora. */
+  held: string | null
 }
 
 export interface OutboxResponse {
@@ -61,6 +63,8 @@ export interface OutboxResponse {
   dryRun: boolean
   /** Mensajes retirados por la versión nueva de la guía que el piloto está rehaciendo. */
   retiredForRedraft: number
+  /** Freno por rebotes: los correos en frío no salen hasta que lo reanudes. */
+  coldEmailPause: { reason: string; since: string } | null
 }
 
 /** Mismo prefijo que server/src/execution/markSent.ts. */

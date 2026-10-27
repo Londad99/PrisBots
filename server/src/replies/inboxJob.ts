@@ -3,6 +3,7 @@ import { listDrafts } from '../db/drafts.js'
 import { addExclusion, insertInboxMessage, listInboxByStatus, updateInboxMessage } from '../db/inbox.js'
 import { getLeadState, logLeadEvent, saveLeadState } from '../db/leadState.js'
 import { colombiaDatePlusDays } from '../execution/markSent.js'
+import { checkBounceRate } from '../sending/bounceGuard.js'
 import { getSettings } from '../settings/settingsStore.js'
 import { applyReply } from './applyReply.js'
 import { classifyReply } from './classifier.js'
@@ -108,6 +109,7 @@ async function processBounce(inboxId: number, ref: SentEmailRef | null): Promise
   const leadState = getLeadState(ref.leadId)
   if (leadState) saveLeadState({ ...leadState, stage: 'REBOTADO', updatedAt: new Date().toISOString() })
   logLeadEvent(ref.leadId, 'clasificador', 'REBOTE', { inboxId, recipient: ref.recipient })
+  if (checkBounceRate()) console.warn('Correos en frío pausados por rebotes: revisa «Para enviar».')
   try {
     await crm.post(`/api/leads/${ref.leadId}/interactions`, {
       type: 'OTRO',

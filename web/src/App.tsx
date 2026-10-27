@@ -1,6 +1,8 @@
-import { Button, Container, Group, Menu, Stack, Tabs, Text, Title } from '@mantine/core'
-import { Activity, Bot, ChevronDown, Inbox, ListOrdered, MapPinned, MessagesSquare, Send, Settings, Sparkles } from 'lucide-react'
+import { Alert, Button, Center, Container, Group, Loader, Menu, Stack, Tabs, Text, Title } from '@mantine/core'
+import { Activity, CircleAlert, Bot, ChevronDown, Inbox, ListOrdered, MapPinned, MessagesSquare, Send, Settings, Sparkles } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { useAccess } from '@/features/access/accessApi'
+import { OperatorApp } from '@/features/access/OperatorApp'
 import { AutopilotBar } from '@/features/autopilot/AutopilotBar'
 import { DemosPage } from '@/features/demos/DemosPage'
 import { IntakePage } from '@/features/intake/IntakePage'
@@ -34,7 +36,29 @@ const MORE: Section[] = [
   { value: 'settings', label: 'Ajustes', icon: <Settings size={16} aria-hidden />, page: <SettingsPage /> },
 ]
 
+/** Tú, en este equipo, ves todo; la operadora (por Tailscale) solo «Para enviar», con PIN. */
 export function App() {
+  const { data, error } = useAccess()
+  if (error) {
+    return (
+      <Container size="sm" py="xl" px="md">
+        <Alert color="red" icon={<CircleAlert size={16} />}>
+          {error.message}
+        </Alert>
+      </Container>
+    )
+  }
+  if (!data) {
+    return (
+      <Center py="xl">
+        <Loader size="sm" aria-label="Cargando PrisBots" />
+      </Center>
+    )
+  }
+  return data.role === 'operator' ? <OperatorApp unlocked={data.unlocked} /> : <AdminApp />
+}
+
+function AdminApp() {
   const [tab, setTab] = useState('outbox')
   const moreSection = MORE.find((section) => section.value === tab)
 

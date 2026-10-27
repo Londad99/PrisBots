@@ -5,7 +5,7 @@ export interface SecretView {
   hint: string | null
 }
 
-export const SECRET_FIELDS = ['crmBotPassword', 'groqKeyA', 'groqKeyB', 'groqKeyC', 'groqKeyD', 'groqKeyE', 'groqKeyF', 'braveApiKey', 'smtpPassword'] as const
+export const SECRET_FIELDS = ['crmBotPassword', 'groqKeyA', 'groqKeyB', 'groqKeyC', 'groqKeyD', 'groqKeyE', 'groqKeyF', 'braveApiKey', 'smtpPassword', 'operatorPin'] as const
 export type SecretField = (typeof SECRET_FIELDS)[number]
 
 export interface SettingsView {
@@ -42,6 +42,7 @@ export interface SettingsView {
   groqKeyF: SecretView
   braveApiKey: SecretView
   smtpPassword: SecretView
+  operatorPin: SecretView
 }
 
 /** Qué se busca en Google Maps y con qué categoría del CRM se importa. */
@@ -84,4 +85,5 @@ export interface SettingsUpdate {
   groqKeyF?: string | null
   braveApiKey?: string | null
   smtpPassword?: string | null
+  operatorPin?: string | null
 }

@@ -8,7 +8,7 @@ import { z } from 'zod'
  * todo es local y el servidor solo escucha en 127.0.0.1.
  */
 
-export const SECRET_FIELDS = ['crmBotPassword', 'groqKeyA', 'groqKeyB', 'groqKeyC', 'groqKeyD', 'groqKeyE', 'groqKeyF', 'braveApiKey', 'smtpPassword'] as const
+export const SECRET_FIELDS = ['crmBotPassword', 'groqKeyA', 'groqKeyB', 'groqKeyC', 'groqKeyD', 'groqKeyE', 'groqKeyF', 'braveApiKey', 'smtpPassword', 'operatorPin'] as const
 export type SecretField = (typeof SECRET_FIELDS)[number]
 
 export interface Settings {
@@ -39,6 +39,8 @@ export interface Settings {
   smtpPort: number
   smtpUser: string
   smtpPassword: string
+  /** PIN de 4 números con el que entra la operadora por Tailscale. Vacío: no puede entrar. */
+  operatorPin: string
   senderName: string
   /** Correo entrante (mismo buzón y contraseña que el SMTP). */
   imapHost: string
@@ -97,6 +99,7 @@ const DEFAULTS: Settings = {
   smtpPort: 465,
   smtpUser: '',
   smtpPassword: '',
+  operatorPin: '',
   senderName: 'Equipo Prismond',
   imapHost: 'imap.hostinger.com',
   imapPort: 993,
@@ -133,6 +136,7 @@ const storedSchema = z.object({
   smtpPort: z.number().int(),
   smtpUser: z.string(),
   smtpPassword: z.string(),
+  operatorPin: z.string(),
   senderName: z.string(),
   imapHost: z.string(),
   imapPort: z.number().int(),

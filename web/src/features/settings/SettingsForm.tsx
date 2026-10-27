@@ -1,6 +1,7 @@
 import { Alert, Button, Card, Group, Loader, NumberInput, PasswordInput, SimpleGrid, Stack, Switch, Text, TextInput, Title } from '@mantine/core'
 import { CircleAlert, CircleCheck } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { useAccess } from '@/features/access/accessApi'
 import { useSendTestEmail, useSettings, useUpdateSettings } from './settingsApi'
 import { SECRET_FIELDS, type SecretField, type SecretView, type SettingsUpdate, type SettingsView } from './types'
 
@@ -210,6 +211,14 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
           )}
         </Section>
 
+        <Section
+          title="Operadora (Tailscale)"
+          description="Tu operadora abre PrisBots desde su equipo por Tailscale y solo ve «Para enviar»: sube logos, copia los mensajes, descarga el archivo y marca lo enviado. Entra con este PIN; sin PIN no puede entrar."
+        >
+          <SecretInput label="PIN de 4 números" {...secretProps('operatorPin')} />
+          <OperatorAddress />
+        </Section>
+
         <Section title="Envío" description="En simulación todo el flujo funciona, pero no sale ningún correo.">
           <Switch
             label="Modo simulación"
@@ -235,6 +244,23 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
         </Group>
       </Stack>
     </form>
+  )
+}
+
+/** La dirección que le das a la operadora: la IP de Tailscale de este equipo. */
+function OperatorAddress() {
+  const access = useAccess().data
+  if (access?.role !== 'admin') return null
+  return (
+    <Text size="sm" c="dimmed">
+      {access.operatorUrl ? (
+        <>
+          Dirección para ella: <b>{access.operatorUrl}</b> (PrisBots tiene que estar abierto en este equipo).
+        </>
+      ) : (
+        'No se encontró Tailscale en este equipo: ábrelo y vuelve a esta página.'
+      )}
+    </Text>
   )
 }
 

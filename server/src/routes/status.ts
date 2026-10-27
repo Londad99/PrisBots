@@ -20,8 +20,8 @@ export interface StatusResponse {
   brave: CheckResult
   ollama: CheckResult
   smtp: CheckResult
-  /** SPF, DKIM y DMARC del dominio del remitente (null si aún no hay remitente). */
-  dns: { domain: string; checks: DnsCheck[] } | null
+  /** SPF, DKIM, DMARC, listas negras y antigüedad del dominio del remitente (null si aún no hay remitente). */
+  dns: { domain: string; checks: DnsCheck[]; ready: boolean } | null
 }
 
 export const statusRoutes = new Hono().get('/', async (c) => {
@@ -47,7 +47,7 @@ export const statusRoutes = new Hono().get('/', async (c) => {
     brave,
     ollama,
     smtp,
-    dns: domain && dnsChecks ? { domain, checks: dnsChecks } : null,
+    dns: domain && dnsChecks ? { domain, ...dnsChecks } : null,
   }
   return c.json(body)
 })

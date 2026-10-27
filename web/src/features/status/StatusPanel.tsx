@@ -1,7 +1,7 @@
 import { Alert, Badge, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core'
 import { CircleAlert, RefreshCw } from 'lucide-react'
 import { useStatus } from './statusApi'
-import { CHECK_STATE_META, type CheckResult } from './types'
+import { CHECK_STATE_META, DNS_RECORD_LABEL, type CheckResult } from './types'
 
 export function StatusPanel() {
   const { data, error, isPending, isFetching, refetch } = useStatus()
@@ -60,12 +60,19 @@ export function StatusPanel() {
             {data.dns?.checks.map((check) => (
               <CheckRow
                 key={check.record}
-                label={`${check.record} de ${data.dns?.domain}`}
+                label={`${DNS_RECORD_LABEL[check.record]} de ${data.dns?.domain}`}
                 check={{ state: check.state === 'ok' ? 'ok' : check.state === 'missing' ? 'missing' : 'error', detail: check.detail }}
               />
             ))}
           </Stack>
 
+          {data.dns && (
+            <Alert color={data.dns.ready ? 'green' : 'orange'} icon={<CircleAlert size={16} />} title={data.dns.ready ? `${data.dns.domain}: listo para correos en frío` : `${data.dns.domain}: todavía no está listo para correos en frío`}>
+              {data.dns.ready
+                ? 'Nada lo frena. Igual sube el volumen poco a poco (el calentamiento lo hace solo).'
+                : 'Revisa las filas en rojo o amarillo de arriba antes de enviar en frío: un dominio que falla aquí termina en spam.'}
+            </Alert>
+          )}
           {data.crm.state === 'ok' && !data.crm.roleOk && (
             <Alert color="yellow" icon={<CircleAlert size={16} />} title="El bot no es administrador">
               El usuario del bot tiene rol {data.crm.user?.role}. Debe ser ADMIN para tomar negocios y moverlos más

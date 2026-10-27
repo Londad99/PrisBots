@@ -21,6 +21,7 @@ function useLogoRefresh(): [number, () => void] {
   return [version, () => {
     setVersion((current) => current + 1)
     void queryClient.invalidateQueries({ queryKey: ['outbox'] })
+    void queryClient.invalidateQueries({ queryKey: ['operator'] })
   }]
 }
 

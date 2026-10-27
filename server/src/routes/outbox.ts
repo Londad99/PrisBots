@@ -9,7 +9,9 @@ import { renderOperatorHtml } from '../execution/operatorFile.js'
 import { formatProposalDate } from '../proposal/forDraft.js'
 import { getLogo } from '../proposal/logos.js'
 import type { JobState } from '../jobs/backgroundJob.js'
+import { coldEmailPause, resumeColdEmails, type ColdEmailPause } from '../sending/bounceGuard.js'
 import { cancelScheduled, scheduleEmail } from '../sending/emailScheduler.js'
+import { gateContext, heldMessage, presendProblems, type GateContext } from '../sending/presendGate.js'
 import { getSettings } from '../settings/settingsStore.js'
 
 export interface OutboxDraft extends DraftRecord {
@@ -19,6 +21,8 @@ export interface OutboxDraft extends DraftRecord {
   theirMessage: string | null
   /** Hay logo del negocio: el primer mensaje por chat lleva su tarjeta. */
   hasLogo: boolean
+  /** La revisión final lo retuvo (enlace de otro sitio, pedazo de la guía…): no se le pasa a la operadora. */
+  held: string | null
 }
 
 export interface OutboxResponse {
@@ -35,19 +39,31 @@ export interface OutboxResponse {
   dryRun: boolean
   /** Mensajes retirados por la versión nueva de la guía que el piloto está rehaciendo. */
   retiredForRedraft: number
+  /** Freno por rebotes: los correos en frío no salen hasta que lo reanudes. */
+  coldEmailPause: ColdEmailPause | null
 }
 
-async function withLink(draft: DraftRecord): Promise<OutboxDraft> {
+async function withLink(draft: DraftRecord, gate: GateContext): Promise<OutboxDraft> {
   const inbound = draft.inboxId ? getInboxMessage(draft.inboxId) : null
+  const problems = presendProblems(draft, gate)
   return {
     ...draft,
     link: assistedLink(draft),
     theirMessage: inbound ? (inbound.body ?? inbound.summary) : null,
     hasLogo: (await getLogo(draft.leadId)) !== null,
+    held: problems.length > 0 ? heldMessage(problems) : null,
   }
 }
 
-const withLinks = (drafts: DraftRecord[]) => Promise.all(drafts.map(withLink))
+export async function withLinks(drafts: DraftRecord[]): Promise<OutboxDraft[]> {
+  const gate = await gateContext((await getSettings()).smtpUser)
+  return Promise.all(drafts.map((draft) => withLink(draft, gate)))
+}
+
+/** WhatsApp e Instagram aprobados que pasan la revisión final: lo que le toca a la operadora. */
+export async function chatsForOperator(): Promise<OutboxDraft[]> {
+  return (await withLinks(listDrafts(['APROBADO']).filter((draft) => draft.channel !== 'EMAIL'))).filter((draft) => !draft.held)
+}
 const idsSchema = z.object({ ids: z.array(z.number().int().positive()).min(1).max(200) })
 const RECENT_SENT = 50
 
@@ -68,6 +84,7 @@ export const outboxRoutes = new Hono()
       sentRecently: await withLinks(listDrafts(['ENVIADO']).slice(0, RECENT_SENT)),
       dryRun: (await getSettings()).dryRun,
       retiredForRedraft: retiredPendingCount(),
+      coldEmailPause: coldEmailPause(),
     }
     return c.json(body)
   })
@@ -76,6 +93,10 @@ export const outboxRoutes = new Hono()
     return c.json(composeJob.snapshot(), 202)
   })
   .post('/redraft-all', (c) => c.json({ retired: redraftAll() }))
+  .post('/resume-cold-emails', (c) => {
+    resumeColdEmails()
+    return c.json({ ok: true })
+  })
   // «Marcar tanda como enviada»: los que dejaste marcados en la lista.
   .post('/sent-batch', async (c) => {
     const parsed = idsSchema.safeParse(await c.req.json().catch(() => null))
@@ -84,7 +105,7 @@ export const outboxRoutes = new Hono()
   })
   // Archivo para el operador (WhatsApp e Instagram aprobados): se descarga, se le pasa y lo abre en su navegador.
   .get('/operator.html', async () => {
-    const drafts = listDrafts(['APROBADO']).filter((draft) => draft.channel !== 'EMAIL')
+    const drafts = await chatsForOperator()
     if (drafts.length === 0) return Response.json({ message: 'No hay mensajes por WhatsApp o Instagram para enviar.' }, { status: 404 })
     const today = colombiaDatePlusDays(0)
     const html = await renderOperatorHtml(drafts, formatProposalDate(today), `${today}-${drafts.map((draft) => draft.id).join('.')}`)
@@ -108,7 +129,8 @@ async function handle(rawId: string, action: DraftAction): Promise<Response> {
   const id = parseId(rawId)
   if (!id) return Response.json({ message: 'Id inválido' }, { status: 400 })
   try {
-    return Response.json(await withLink(await action(id)))
+    const [view] = await withLinks([await action(id)])
+    return Response.json(view)
   } catch (error) {
     if (error instanceof SendError) return Response.json({ message: error.message }, { status: error.status })
     throw error

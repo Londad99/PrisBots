@@ -1,7 +1,7 @@
 import { ActionIcon, Alert, Anchor, Badge, Box, Button, Card, Collapse, CopyButton, Group, Menu, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Check, CircleAlert, Copy, ExternalLink, Info, MoreHorizontal, RotateCcw, Send, X } from 'lucide-react'
 import { useState } from 'react'
-import { useDiscardDraft, useMarkSent, useRedraft, useScheduleEmail } from './outboxApi'
+import { useDiscardDraft, useMarkSent, useOperatorMarkSent, useRedraft, useScheduleEmail } from './outboxApi'
 import { BusinessCardImage, ProposalImage } from './ProposalImage'
 import { CHANNEL_META, targetLabel, type OutboxDraft } from './types'
 
@@ -25,9 +25,14 @@ function MessageImage({ draft }: { draft: OutboxDraft }) {
 
 const hasImage = (draft: OutboxDraft) => draft.kind === 'RESPUESTA' || (draft.channel !== 'EMAIL' && (draft.touch === 0 || draft.touch === PROPOSAL_TOUCH))
 
-/** Un mensaje aprobado: lo abres, lo pegas (con su imagen) y marcas «Ya lo envié». */
-export function DraftCard({ draft, dryRun }: { draft: OutboxDraft; dryRun: boolean }) {
-  const markSent = useMarkSent()
+/**
+ * Un mensaje aprobado: lo abres, lo pegas (con su imagen) y marcas «Ya lo envié».
+ * operator: la vista de la operadora, sin «Redactar de nuevo» ni «No contactar».
+ */
+export function DraftCard({ draft, dryRun, operator = false }: { draft: OutboxDraft; dryRun: boolean; operator?: boolean }) {
+  const adminMarkSent = useMarkSent()
+  const operatorMarkSent = useOperatorMarkSent()
+  const markSent = operator ? operatorMarkSent : adminMarkSent
   const discard = useDiscardDraft()
   const redraft = useRedraft()
   const schedule = useScheduleEmail()
@@ -63,7 +68,7 @@ export function DraftCard({ draft, dryRun }: { draft: OutboxDraft; dryRun: boole
             )}
           </Text>
         </div>
-        <MoreActions draft={draft} details={details} onToggleDetails={() => setDetails((open) => !open)} redraft={() => redraft.mutate(draft.id)} discard={() => discard.mutate(draft.id)} />
+        {!operator && <MoreActions draft={draft} details={details} onToggleDetails={() => setDetails((open) => !open)} redraft={() => redraft.mutate(draft.id)} discard={() => discard.mutate(draft.id)} />}
       </Group>
 
       {draft.theirMessage && (
@@ -100,6 +105,11 @@ export function DraftCard({ draft, dryRun }: { draft: OutboxDraft; dryRun: boole
         <Text size="xs" c="dimmed" mb="sm">
           Modo simulación activado: para enviarlo de verdad, desactívalo en Ajustes.
         </Text>
+      )}
+      {draft.held && draft.held !== draft.error && (
+        <Alert color="red" icon={<CircleAlert size={16} />} mb="sm">
+          {draft.held}
+        </Alert>
       )}
       {(draft.error || error) && (
         <Alert color={error ? 'red' : 'orange'} icon={<CircleAlert size={16} />} mb="sm">

@@ -20,11 +20,26 @@ export interface StatusResponse {
   brave: CheckResult
   ollama: CheckResult
   smtp: CheckResult
-  dns: { domain: string; checks: Array<{ record: 'SPF' | 'DKIM' | 'DMARC'; state: 'ok' | 'warning' | 'missing'; detail: string }> } | null
+  dns: {
+    domain: string
+    checks: Array<{ record: DnsRecord; state: 'ok' | 'warning' | 'missing'; detail: string }>
+    /** Listo para correos en frío: nada falta, no está en listas negras y no es un dominio nuevo. */
+    ready: boolean
+  } | null
 }
 
 export const CHECK_STATE_META: Record<CheckState, { label: string; tone: string }> = {
   ok: { label: 'Conectado', tone: 'green' },
   missing: { label: 'Sin configurar', tone: 'gray' },
   error: { label: 'Error', tone: 'red' },
+}
+
+export type DnsRecord = 'SPF' | 'DKIM' | 'DMARC' | 'LISTAS_NEGRAS' | 'ANTIGUEDAD'
+
+export const DNS_RECORD_LABEL: Record<DnsRecord, string> = {
+  SPF: 'SPF',
+  DKIM: 'DKIM',
+  DMARC: 'DMARC',
+  LISTAS_NEGRAS: 'Listas negras',
+  ANTIGUEDAD: 'Antigüedad',
 }

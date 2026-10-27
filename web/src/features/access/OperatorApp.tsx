@@ -1,0 +1,115 @@
+import { Alert, Button, Card, Container, Group, Loader, PinInput, Stack, Text, Title } from '@mantine/core'
+import { useQueryClient } from '@tanstack/react-query'
+import { Bot, CircleAlert, FileDown, LogOut } from 'lucide-react'
+import { DraftCard } from '@/features/outbox/DraftCard'
+import { OPERATOR_FILE_URL, useOperatorDrafts } from '@/features/outbox/outboxApi'
+import { useLock, useUnlock } from './accessApi'
+
+/** Lo que ve la operadora cuando entra por Tailscale: el PIN y, después, solo «Para enviar». */
+export function OperatorApp({ unlocked }: { unlocked: boolean }) {
+  return (
+    <Container size="md" py="xl" px="md">
+      <Stack gap="lg">
+        <Group gap="sm">
+          <Bot size={28} color="var(--mantine-color-brand-6)" aria-hidden />
+          <div>
+            <Title order={1} size="h3">
+              PrisBots
+            </Title>
+            <Text size="sm" c="dimmed">
+              Mensajes por WhatsApp e Instagram
+            </Text>
+          </div>
+        </Group>
+        {unlocked ? <OperatorOutbox /> : <PinScreen />}
+      </Stack>
+    </Container>
+  )
+}
+
+function PinScreen() {
+  const unlock = useUnlock()
+  return (
+    <Card withBorder padding="xl" maw={360}>
+      <Stack gap="md">
+        <div>
+          <Title order={2} size="h4">
+            Escribe el PIN
+          </Title>
+          <Text size="sm" c="dimmed">
+            Son 4 números. En este navegador se recuerda por 30 días.
+          </Text>
+        </div>
+        <PinInput
+          length={4}
+          type="number"
+          mask
+          oneTimeCode
+          autoFocus
+          aria-label="PIN de la operadora"
+          disabled={unlock.isPending}
+          error={Boolean(unlock.error)}
+          onComplete={(pin) => unlock.mutate(pin)}
+        />
+        {unlock.error && (
+          <Alert color="red" icon={<CircleAlert size={16} />}>
+            {unlock.error.message}
+          </Alert>
+        )}
+      </Stack>
+    </Card>
+  )
+}
+
+function OperatorOutbox() {
+  const { data, error, isPending } = useOperatorDrafts()
+  const lock = useLock()
+  const queryClient = useQueryClient()
+
+  if (isPending) return <Loader size="sm" aria-label="Cargando los mensajes" />
+  if (error) {
+    return (
+      <Alert color="red" icon={<CircleAlert size={16} />}>
+        {error.message}{' '}
+        {error.status === 401 && (
+          <Button size="compact-sm" variant="white" onClick={() => void queryClient.invalidateQueries({ queryKey: ['access'] })}>
+            Volver a entrar
+          </Button>
+        )}
+      </Alert>
+    )
+  }
+
+  return (
+    <Stack gap="lg">
+      <Card withBorder padding="lg">
+        <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
+          <div style={{ flex: 1, minWidth: 220 }}>
+            <Title order={2} size="h4">
+              Para enviar · {data.length} {data.length === 1 ? 'listo' : 'listos'}
+            </Title>
+            <Text size="sm" c="dimmed">
+              Si falta la tarjeta, sube el logo (una captura de su foto de perfil sirve). Abre el chat, envía primero la imagen, luego el mensaje, y marca «Ya lo envié».
+            </Text>
+          </div>
+          <Button variant="subtle" color="gray" leftSection={<LogOut size={16} aria-hidden />} loading={lock.isPending} onClick={() => lock.mutate()}>
+            Salir
+          </Button>
+        </Group>
+        <Group gap="xs" mt="md">
+          <Button component="a" href={OPERATOR_FILE_URL} download variant="default" leftSection={<FileDown size={16} aria-hidden />} disabled={data.length === 0}>
+            Descargar archivo (para el celular)
+          </Button>
+        </Group>
+        {data.length === 0 && (
+          <Text size="sm" c="dimmed" mt="md">
+            No hay mensajes por enviar ahora. La lista se actualiza sola cada minuto.
+          </Text>
+        )}
+      </Card>
+      {data.map((draft) => (
+        <DraftCard key={draft.id} draft={draft} dryRun={false} operator />
+      ))}
+    </Stack>
+  )
+}

@@ -7,6 +7,8 @@ import { sendEmail, SmtpError, type OutgoingEmail } from '../mail/smtp.js'
 import { proposalPdfForDraft } from '../proposal/forDraft.js'
 import { emailQuotaForWeek } from '../prioritization/rules.js'
 import { getSettings, updateSettings, type Settings } from '../settings/settingsStore.js'
+import { coldEmailPause } from './bounceGuard.js'
+import { gateContext, heldMessage, presendProblems } from './presendGate.js'
 import { colombiaDayBounds, colombiaTime, isBusinessTime, MAX_GAP_MINUTES, MIN_GAP_MINUTES, nextBusinessTime, nextSendSlot, warmupWeekIndex } from './rules.js'
 
 /**
@@ -32,6 +34,9 @@ export async function scheduleEmail(draftId: number): Promise<DraftRecord> {
     const twin = recipientTakenBy(draft.recipient, draft.leadId, ['PROGRAMADO', 'ENVIADO'])
     if (twin) throw new SendError(`Ya hay un correo para ${draft.recipient} (${twin.business}): es el mismo negocio dos veces en el CRM.`, 409)
   }
+
+  const held = presendProblems(draft, await gateContext(settings.smtpUser))
+  if (held.length > 0) throw new SendError(heldMessage(held), 409)
 
   const slot = sendSlot(draft, settings)
   if (!slot) throw new SendError('No hay cupo de correos en las próximas 3 semanas. Revisa el calendario de calentamiento en Ajustes.', 409)
@@ -73,7 +78,9 @@ export async function sendDueEmail(): Promise<void> {
   const settings = await getSettings()
   if (settings.dryRun) return
   const now = new Date()
-  const [due] = dueEmails(now.toISOString())
+  // Con el freno por rebotes puesto, solo salen las respuestas a quien nos escribió.
+  const paused = coldEmailPause() !== null
+  const due = dueEmails(now.toISOString()).find((draft) => !paused || draft.kind === 'RESPUESTA')
   if (!due) return
 
   // Si el servidor estuvo apagado y se pasó la hora, no se envía fuera de horario: se mueve.
@@ -100,6 +107,12 @@ export async function sendDueEmail(): Promise<void> {
   if (lastSent && now.getTime() - lastSent.getTime() < MIN_GAP_MINUTES * 60_000) {
     const gapMs = (MIN_GAP_MINUTES + Math.random() * (MAX_GAP_MINUTES - MIN_GAP_MINUTES)) * 60_000
     updateDraft({ ...due, sendAfter: new Date(lastSent.getTime() + gapMs).toISOString() })
+    return
+  }
+  const held = presendProblems(due, await gateContext(settings.smtpUser))
+  if (held.length > 0) {
+    updateDraft({ ...due, status: 'APROBADO', sendAfter: null, error: heldMessage(held) })
+    logLeadEvent(due.leadId, 'ejecutor', 'RETENIDO', { draftId: due.id, problems: held })
     return
   }
   try {

@@ -116,6 +116,12 @@ export function latestInterestedReply(leadId: number): InboxMessage | null {
   return row ? fromRow(row) : null
 }
 
+/** Los envíos que rebotaron (para el freno por rebotes). */
+export function bouncedDraftIds(): Set<number> {
+  const rows = db().prepare("SELECT DISTINCT draft_id FROM inbox_message WHERE kind = 'REBOTE' AND draft_id IS NOT NULL").all() as Array<{ draft_id: number }>
+  return new Set(rows.map((row) => row.draft_id))
+}
+
 export function listInboxByStatus(status: InboxStatus): InboxMessage[] {
   const rows = db()
     .prepare('SELECT * FROM inbox_message WHERE status = ? ORDER BY received_at')
