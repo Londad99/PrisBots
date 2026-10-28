@@ -1,0 +1,18 @@
+# Modalidades de pago y condiciones generales (manual de operación, 2026-10-18).
+# Se ven y se editan en la pestaña «Paquetes» de PrisBots. Los agentes no las leen.
+modalidades:
+  - nombre: Express
+    queEs: Montamos una plataforma de terceros (Shopify, Alegra u Odoo), capacitamos al equipo y dejamos un manual.
+    condiciones: La más económica. 2 meses de soporte gratis; después, soporte mensual o por consulta.
+  - nombre: Plan mensual
+    queEs: Software a medida con pago inicial y mensualidad.
+    condiciones: 6 meses de permanencia; el código es de Prismond y el cliente tiene licencia de uso.
+  - nombre: Propio
+    queEs: "Software a medida cuyo código queda del cliente: repositorio, documentación, manuales y capacitación."
+    condiciones: La más costosa. Cesión de derechos por escrito y garantía contra errores.
+condiciones:
+  - Tienda en Línea y Gestión a la Medida se venden en una de las tres modalidades. Presencia Digital es un pago único y el Asistente de WhatsApp siempre se cobra por instalación.
+  - El cliente paga directamente su dirección web, su alojamiento y el consumo de las APIs. Prismond cobra por montarlo y configurarlo, y deja topes de uso con avisos.
+  - Si no paga, se suspende el servicio; también se acepta el pago por adelantado.
+  - Cuota de implementación con 50 % de anticipo. Nada empieza sin anticipo.
+  - A los clientes no se les muestra «Desde $X»; si no hay precio fijo, se define en la consulta inicial gratis.

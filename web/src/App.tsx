@@ -1,5 +1,5 @@
 import { Alert, Button, Center, Container, Group, Loader, Menu, Stack, Tabs, Text, Title } from '@mantine/core'
-import { Activity, CircleAlert, Bot, ChevronDown, Inbox, ListOrdered, MapPinned, MessagesSquare, Send, Settings, Sparkles } from 'lucide-react'
+import { Activity, CircleAlert, Package, Bot, ChevronDown, Inbox, ListOrdered, MapPinned, MessagesSquare, Send, Settings, Sparkles } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useAccess } from '@/features/access/accessApi'
 import { OperatorApp } from '@/features/access/OperatorApp'
@@ -7,6 +7,7 @@ import { AutopilotBar } from '@/features/autopilot/AutopilotBar'
 import { DemosPage } from '@/features/demos/DemosPage'
 import { IntakePage } from '@/features/intake/IntakePage'
 import { OutboxPage } from '@/features/outbox/OutboxPage'
+import { PackagesPage } from '@/features/packages/PackagesPage'
 import { PrioritizationPage } from '@/features/prioritization/PrioritizationPage'
 import { ProspectingPage } from '@/features/prospecting/ProspectingPage'
 import { RepliesPage } from '@/features/replies/RepliesPage'
@@ -25,6 +26,7 @@ const MAIN: Section[] = [
   { value: 'outbox', label: 'Para enviar', icon: <Send size={16} aria-hidden />, page: <OutboxPage /> },
   { value: 'replies', label: 'Respuestas', icon: <MessagesSquare size={16} aria-hidden />, page: <RepliesPage /> },
   { value: 'demos', label: 'Demos', icon: <Sparkles size={16} aria-hidden />, page: <DemosPage /> },
+  { value: 'packages', label: 'Paquetes', icon: <Package size={16} aria-hidden />, page: <PackagesPage editable /> },
   { value: 'prospecting', label: 'Prospección', icon: <MapPinned size={16} aria-hidden />, page: <ProspectingPage /> },
 ]
 

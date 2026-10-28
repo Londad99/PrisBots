@@ -22,9 +22,10 @@ export const CLIENT_HEADER = 'x-prisbots-client'
 
 export type Role = 'admin' | 'operator'
 
-/** Lo que la operadora puede pedir: sus mensajes, las imágenes, los logos y el archivo. */
+/** Lo que la operadora puede pedir: sus mensajes, las imágenes, los logos, el archivo y los paquetes (solo leer). */
 const OPERATOR_ROUTES: Array<[method: string, path: RegExp]> = [
   ['GET', /^\/operator\/drafts$/],
+  ['GET', /^\/packages$/],
   ['POST', /^\/operator\/drafts\/\d+\/sent$/],
   ['GET', /^\/outbox\/operator\.html$/],
   ['GET', /^\/proposal\/drafts\/\d+\/(card|image)$/],

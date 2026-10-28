@@ -1,11 +1,12 @@
-import { Alert, Button, Card, Container, Group, Loader, PinInput, Stack, Text, Title } from '@mantine/core'
+import { Alert, Button, Card, Container, Group, Loader, PinInput, Stack, Tabs, Text, Title } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
-import { Bot, CircleAlert, FileDown, LogOut } from 'lucide-react'
+import { Bot, CircleAlert, FileDown, LogOut, Package, Send } from 'lucide-react'
 import { DraftCard } from '@/features/outbox/DraftCard'
 import { OPERATOR_FILE_URL, useOperatorDrafts } from '@/features/outbox/outboxApi'
+import { PackagesPage } from '@/features/packages/PackagesPage'
 import { useLock, useUnlock } from './accessApi'
 
-/** Lo que ve la operadora cuando entra por Tailscale: el PIN y, después, solo «Para enviar». */
+/** Lo que ve la operadora cuando entra por Tailscale: el PIN y, después, «Para enviar» y «Paquetes». */
 export function OperatorApp({ unlocked }: { unlocked: boolean }) {
   return (
     <Container size="md" py="xl" px="md">
@@ -17,13 +18,35 @@ export function OperatorApp({ unlocked }: { unlocked: boolean }) {
               PrisBots
             </Title>
             <Text size="sm" c="dimmed">
-              Mensajes por WhatsApp e Instagram
+              Mensajes por WhatsApp e Instagram, y paquetes
             </Text>
           </div>
         </Group>
-        {unlocked ? <OperatorOutbox /> : <PinScreen />}
+        {unlocked ? <OperatorTabs /> : <PinScreen />}
       </Stack>
     </Container>
+  )
+}
+
+/** Lo suyo: los mensajes por enviar y, para responder dudas de clientes, los paquetes (sin editar). */
+function OperatorTabs() {
+  return (
+    <Tabs defaultValue="outbox" keepMounted={false}>
+      <Tabs.List mb="lg">
+        <Tabs.Tab value="outbox" leftSection={<Send size={16} aria-hidden />}>
+          Para enviar
+        </Tabs.Tab>
+        <Tabs.Tab value="packages" leftSection={<Package size={16} aria-hidden />}>
+          Paquetes
+        </Tabs.Tab>
+      </Tabs.List>
+      <Tabs.Panel value="outbox">
+        <OperatorOutbox />
+      </Tabs.Panel>
+      <Tabs.Panel value="packages">
+        <PackagesPage editable={false} />
+      </Tabs.Panel>
+    </Tabs>
   )
 }
 

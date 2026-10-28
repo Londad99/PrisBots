@@ -1,7 +1,7 @@
 import { companyContact, loadMarketFacts } from '../content/content.js'
 import { colombiaDatePlusDays } from '../execution/markSent.js'
 import { getDraft, sentThread } from '../db/drafts.js'
-import { loadPackages } from '../packages/packages.js'
+import { loadAllPackages } from '../packages/packages.js'
 import { buildProposal, type ProposalContent, type ProposalVariant } from './content.js'
 import { getLogo, type StoredLogo } from './logos.js'
 import { renderProposalPdf } from './pdf.js'
@@ -25,7 +25,7 @@ export async function proposalForDraft(draftId: number, variant: ProposalVariant
   const first = draft.touch === 0 ? draft : (sentThread(draft.leadId)[0] ?? draft)
   if (!first.strategy || !first.packageId) throw new ProposalError('Ese mensaje todavía no tiene estrategia ni paquete.')
 
-  const [packages, facts, contact, logo] = await Promise.all([loadPackages(), loadMarketFacts(), companyContact(), getLogo(draft.leadId)])
+  const [packages, facts, contact, logo] = await Promise.all([loadAllPackages(), loadMarketFacts(), companyContact(), getLogo(draft.leadId)])
   const servicePackage = packages.find((pack) => pack.id === first.packageId)
   if (!servicePackage) throw new ProposalError(`El paquete «${first.packageId}» ya no existe en paquetes/.`)
   const content = buildProposal({

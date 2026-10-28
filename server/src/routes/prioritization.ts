@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { listLeadStates, type LeadState } from '../db/leadState.js'
 import type { JobState } from '../jobs/backgroundJob.js'
-import { loadPackages, PackageError } from '../packages/packages.js'
+import { loadAllPackages, PackageError } from '../packages/packages.js'
 import { currentQuotas, prioritizationJob, startPrioritization } from '../prioritization/prioritizationJob.js'
 import type { DailyQuotas } from '../prioritization/rules.js'
 
@@ -22,7 +22,7 @@ export const prioritizationRoutes = new Hono()
     let packages: Record<string, string> = {}
     let packagesError: string | null = null
     try {
-      packages = Object.fromEntries((await loadPackages()).map((pack) => [pack.id, pack.name]))
+      packages = Object.fromEntries((await loadAllPackages()).map((pack) => [pack.id, pack.name]))
     } catch (error) {
       packagesError = error instanceof PackageError ? error.message : 'No se pudieron leer los paquetes.'
     }

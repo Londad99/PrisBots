@@ -11,8 +11,13 @@ import { renderProposalPdf } from './pdf.js'
 const servicePackage: ServicePackage = {
   id: 'presencia-digital',
   name: 'Presencia Digital',
+  prospect: true,
+  kind: 'paquete',
+  order: 1,
   setupPriceCop: null,
   monthlyPriceCop: null,
+  monthlyPriceMaxCop: null,
+  priceNote: null,
   offer: null,
   idealFor: [],
   notRecommendedIf: [],

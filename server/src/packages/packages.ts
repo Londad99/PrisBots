@@ -1,11 +1,12 @@
-import { readdir, readFile } from 'node:fs/promises'
+import { readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { parse } from 'yaml'
+import { parse, parseDocument } from 'yaml'
 import { z } from 'zod'
 
 /**
  * Paquetes que ofrece Prismond: PrisBots/paquetes/*.md, con cabecera YAML y el detalle en Markdown.
- * Se leen en cada uso, así que editarlos no exige reiniciar nada.
+ * Se leen en cada uso, así que editarlos (a mano o desde la pestaña «Paquetes») no exige reiniciar nada.
+ * Los agentes solo ven los que llevan `prospectar: true`; los demás son para la consulta y la venta.
  */
 
 const PACKAGES_DIR = fileURLToPath(new URL('../../../paquetes/', import.meta.url))
@@ -19,13 +20,26 @@ const headerSchema = z.object({
   ofertaPropuesta: z.string().trim().min(1).nullable().default(null),
   idealPara: z.array(z.string()).min(1),
   noRecomendadoSi: z.array(z.string()).default([]),
+  /** Los agentes lo ofrecen en frío. Solo lo que se nota desde afuera (sin web, pedidos por chat). */
+  prospectar: z.boolean().default(true),
+  tipo: z.enum(['paquete', 'plan-mensual']).default('paquete'),
+  orden: z.number().int().default(99),
+  /** Mensualidad en rango (p. ej. soporte de $50.000 a $80.000): el tope. */
+  mensualidadHastaCOP: z.number().int().positive().nullable().default(null),
+  /** Cómo se cobra cuando no hay precio fijo. Solo para el equipo; nunca va a los prompts. */
+  notaPrecio: z.string().trim().min(1).nullable().default(null),
 })
 
 export interface ServicePackage {
   id: string
   name: string
+  prospect: boolean
+  kind: 'paquete' | 'plan-mensual'
+  order: number
   setupPriceCop: number | null
   monthlyPriceCop: number | null
+  monthlyPriceMaxCop: number | null
+  priceNote: string | null
   /** Solo en la propuesta con precio; los agentes no la ven. */
   offer: string | null
   idealFor: string[]
@@ -56,8 +70,13 @@ export function parsePackage(fileName: string, content: string): ServicePackage 
   return {
     id: data.id,
     name: data.nombre,
+    prospect: data.prospectar,
+    kind: data.tipo,
+    order: data.orden,
     setupPriceCop: data.precioImplementacionCOP,
     monthlyPriceCop: data.mensualidadCOP,
+    monthlyPriceMaxCop: data.mensualidadHastaCOP,
+    priceNote: data.notaPrecio,
     offer: data.ofertaPropuesta,
     idealFor: data.idealPara,
     notRecommendedIf: data.noRecomendadoSi,
@@ -81,13 +100,73 @@ export function bulletsUnder(markdown: string, heading: string): string[] {
   return bullets
 }
 
-export async function loadPackages(): Promise<ServicePackage[]> {
+async function packageFiles(): Promise<Array<{ file: string; pack: ServicePackage }>> {
   const files = (await readdir(PACKAGES_DIR)).filter((file) => file.endsWith('.md')).sort()
-  const packages = await Promise.all(
-    files.map(async (file) => parsePackage(file, await readFile(`${PACKAGES_DIR}${file}`, 'utf8'))),
-  )
-  if (packages.length === 0) throw new PackageError('No hay paquetes en la carpeta paquetes/.')
+  return Promise.all(files.map(async (file) => ({ file, pack: parsePackage(file, await readFile(`${PACKAGES_DIR}${file}`, 'utf8')) })))
+}
+
+/** Todos, en el orden de la pestaña «Paquetes». */
+export async function loadAllPackages(): Promise<ServicePackage[]> {
+  return (await packageFiles()).map(({ pack }) => pack).sort((a, b) => a.order - b.order)
+}
+
+/** Los que ofrecen los agentes al prospectar (y con los que puntúan y redactan). */
+export async function loadPackages(): Promise<ServicePackage[]> {
+  const packages = (await loadAllPackages()).filter((pack) => pack.prospect)
+  if (packages.length === 0) throw new PackageError('No hay paquetes para prospectar en la carpeta paquetes/.')
   return packages
+}
+
+/** Lo que se puede cambiar desde la pestaña «Paquetes». */
+export interface PackageChanges {
+  name: string
+  setupPriceCop: number | null
+  monthlyPriceCop: number | null
+  monthlyPriceMaxCop: number | null
+  priceNote: string | null
+  offer: string | null
+  idealFor: string[]
+  notRecommendedIf: string[]
+  body: string
+}
+
+/**
+ * Reescribe la cabecera y el detalle de un paquete. La cabecera se edita sobre el YAML original,
+ * así que los comentarios se conservan. Antes de guardar se vuelve a leer, por si quedó inválido.
+ */
+export function applyPackageChanges(fileName: string, content: string, changes: PackageChanges): string {
+  const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/)
+  if (!match) throw new PackageError(`${fileName}: falta la cabecera entre líneas ---.`)
+  const header = parseDocument(match[1] ?? '')
+  const fields: Record<string, unknown> = {
+    nombre: changes.name,
+    precioImplementacionCOP: changes.setupPriceCop,
+    mensualidadCOP: changes.monthlyPriceCop,
+    mensualidadHastaCOP: changes.monthlyPriceMaxCop,
+    notaPrecio: changes.priceNote,
+    ofertaPropuesta: changes.offer,
+    idealPara: changes.idealFor,
+    noRecomendadoSi: changes.notRecommendedIf,
+  }
+  for (const [key, value] of Object.entries(fields)) {
+    // Un campo opcional vacío que no estaba no se agrega como «null».
+    if (value === null && !header.has(key)) continue
+    header.set(key, value)
+  }
+  const next = `---\n${header.toString({ lineWidth: 0 }).trimEnd()}\n---\n${changes.body.replace(/\r\n/g, '\n').trim()}\n`
+  parsePackage(fileName, next)
+  return next
+}
+
+export async function savePackage(id: string, changes: PackageChanges): Promise<ServicePackage> {
+  const found = (await packageFiles()).find(({ pack }) => pack.id === id)
+  if (!found) throw new PackageError(`No existe el paquete «${id}».`)
+  const path = `${PACKAGES_DIR}${found.file}`
+  const next = applyPackageChanges(found.file, await readFile(path, 'utf8'), changes)
+  // Escribir a un temporal y renombrar evita dejar el archivo a medias si algo falla.
+  await writeFile(`${path}.tmp`, next, 'utf8')
+  await rename(`${path}.tmp`, path)
+  return parsePackage(found.file, next)
 }
 
 /** Resumen para los prompts: sin precios, que los agentes no deben mencionar en el primer contacto. */

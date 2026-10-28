@@ -1,6 +1,7 @@
 ---
 id: presencia-digital
 nombre: Paquete Presencia Digital
+orden: 1
 # Precios en pesos colombianos. null = por definir (los bots no mencionan precios hasta que el negocio responde).
 # Sin mensualidad: es un pago único. El plan mensual de redes se vende aparte (ver la oferta).
 precioImplementacionCOP: 1500000

@@ -4,6 +4,11 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
+**Pestaña «Paquetes» (2026-10-27):**
+- Los 6 de Prismond: Presencia Digital, Tienda en Línea, Gestión a la Medida, Asistente de WhatsApp, Plan mensual de redes (Community Manager) y Soporte y mantenimiento, con precio, cómo se cobra, oferta, qué incluye y para quién. Debajo, las modalidades de pago (Express, Plan mensual, Propio) y las condiciones generales.
+- Tú editas desde ahí (`PUT /api/packages/{id}`, `PUT /api/packages/terms`): se guarda en `paquetes/*.md` y `paquetes/condiciones.yaml` conservando los comentarios, y las propuestas lo usan enseguida. La operadora la ve sin poder editar.
+- Los agentes siguen ofreciendo solo los que llevan `prospectar: true` (Presencia Digital y Tienda en Línea): `loadPackages()` filtra; `loadAllPackages()` trae todos.
+
 **Operadora por Tailscale e ideas de Harvey (2026-10-26):**
 - **Operadora:** abre `http://<IP de Tailscale de este equipo>:5180` (Ajustes → «Operadora (Tailscale)» muestra la dirección) y entra con un PIN de 4 números. Solo ve los WhatsApp e Instagram listos: sube logos, copia imagen y mensaje, descarga el archivo y marca «Ya lo envié». Ajustes, correos y lo demás le responden 403. Vite escucha en todas las interfaces pero solo atiende a este equipo y a la red de Tailscale (100.64.0.0/10); la API sigue en 127.0.0.1.
 - **Revisión final sin IA** (`sending/presendGate.ts`): antes de programar o enviar un correo, y antes de pasarle un chat a la operadora, retiene el mensaje si lleva un enlace o un correo de otro dominio, copia instrucciones de las guías (no los ejemplos) o quedó una plantilla sin llenar.
@@ -264,7 +269,7 @@ PrisBots/
   AGENTS.md              reglas para los agentes de código (OpenCode, Claude Code): léelo antes de tocar nada
   DISENO.md              diseño completo (agentes, flujo, límites, fases) y todas las decisiones con fecha
   docs/tareas/           tareas pendientes (una por archivo) y sus entregas (ENTREGA-*.md)
-  paquetes/              un archivo por paquete (cabecera YAML + qué incluye); edítalos sin reiniciar
+  paquetes/              un archivo por paquete (cabecera YAML + qué incluye) y condiciones.yaml; se editan en la pestaña «Paquetes» o a mano, sin reiniciar
   contenido/marca/       logo de Prismond para la imagen y el PDF
   contenido/             mensaje.md (primer mensaje), seguimiento.md (toques), respuesta.md (respuesta con propuesta) , datos-de-mercado.md (cifras con fuente) y consulta.md (guía de la consulta inicial)
   data/settings.json     ajustes y secretos (se crea al guardar; fuera de git)
@@ -279,7 +284,7 @@ PrisBots/
     llm/                 cliente de Groq con JSON validado; groqLimits.ts: fila por key y modelo, ritmo por minuto y keys sin cupo del día
     config/models.ts     modelo de cada agente
     db/                  SQLite: estado de cada negocio, eventos y llamadas a LLM (migraciones en database.ts)
-    packages/            lectura de paquetes/*.md
+    packages/            lectura y edición de paquetes/*.md y de las condiciones
     agents/analysts.ts   analistas de valor y de respuesta
     prioritization/      reglas (canal, prioridad, cupos) y trabajo en segundo plano
     jobs/                trabajo en segundo plano con progreso (buscador, priorizador y redacción)
@@ -296,7 +301,7 @@ PrisBots/
     demos/               demos con prismond-kit + OpenCode: brief (DEMO.md), colores del logo y trabajo en segundo plano
     autopilot/           piloto automático: encadena prospección, investigación, priorización y redacción cada hora
     prospecting/         bot prospector: planificador y búsqueda en Prospectar (7a); investigación, filtro, ficha para la IA, controles y registro (7b)
-    routes/              GET /api/access · POST /api/access/unlock · POST /api/access/lock · GET /api/operator/drafts · POST /api/operator/drafts/{id}/sent · POST /api/outbox/resume-cold-emails · GET /api/outbox/operator.html · POST /api/outbox/redraft-all · POST /api/outbox/sent-batch · GET /api/proposal/drafts/{id}/card · GET /api/consultation · GET /api/consultation/{leadId} · GET y POST /api/demos · GET /api/demos/colors/{leadId} · GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run · GET /api/outbox · POST /api/outbox/compose · POST /api/outbox/{id}/sent · POST /api/outbox/{id}/send · POST /api/outbox/{id}/cancel · POST /api/outbox/{id}/crm-retry · POST /api/outbox/{id}/redraft · POST /api/outbox/{id}/discard · POST /api/mail/test · GET /api/replies · POST /api/replies/check · POST /api/replies/manual · POST /api/replies/{id}/classify · GET /api/proposal/drafts/{id}/image · GET /api/proposal/drafts/{id}/pdf · GET y POST /api/proposal/logos/{leadId} · POST /api/proposal/logos/{leadId}/auto · POST /api/proposal/logos/{leadId}/remove · GET /api/prospecting · POST /api/prospecting/run · POST /api/prospecting/investigate · POST /api/prospecting/doubts/{leadId}/continue · POST /api/prospecting/doubts/{leadId}/discard · GET /api/autopilot · POST /api/autopilot/run
+    routes/              GET /api/packages · PUT /api/packages/{id} · PUT /api/packages/terms · GET /api/access · POST /api/access/unlock · POST /api/access/lock · GET /api/operator/drafts · POST /api/operator/drafts/{id}/sent · POST /api/outbox/resume-cold-emails · GET /api/outbox/operator.html · POST /api/outbox/redraft-all · POST /api/outbox/sent-batch · GET /api/proposal/drafts/{id}/card · GET /api/consultation · GET /api/consultation/{leadId} · GET y POST /api/demos · GET /api/demos/colors/{leadId} · GET /api/status · GET y PUT /api/settings · GET /api/intake · GET /api/email-finder · POST /api/email-finder/run · GET /api/prioritization · POST /api/prioritization/run · GET /api/outbox · POST /api/outbox/compose · POST /api/outbox/{id}/sent · POST /api/outbox/{id}/send · POST /api/outbox/{id}/cancel · POST /api/outbox/{id}/crm-retry · POST /api/outbox/{id}/redraft · POST /api/outbox/{id}/discard · POST /api/mail/test · GET /api/replies · POST /api/replies/check · POST /api/replies/manual · POST /api/replies/{id}/classify · GET /api/proposal/drafts/{id}/image · GET /api/proposal/drafts/{id}/pdf · GET y POST /api/proposal/logos/{leadId} · POST /api/proposal/logos/{leadId}/auto · POST /api/proposal/logos/{leadId}/remove · GET /api/prospecting · POST /api/prospecting/run · POST /api/prospecting/investigate · POST /api/prospecting/doubts/{leadId}/continue · POST /api/prospecting/doubts/{leadId}/discard · GET /api/autopilot · POST /api/autopilot/run
     localOnly.ts         solo acepta peticiones de la propia interfaz local
     index.ts             servidor Hono, solo en 127.0.0.1 (la operadora llega por Vite)
     access/              red permitida (este equipo y Tailscale) y PIN de la operadora

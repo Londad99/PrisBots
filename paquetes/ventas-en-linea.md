@@ -2,10 +2,12 @@
 # El id se mantiene (lo usan los mensajes ya enviados y datos-de-mercado.md); el nombre cambió a Tienda en Línea.
 id: ventas-en-linea
 nombre: Paquete Tienda en Línea
+orden: 2
 # Precios en pesos colombianos. null = por definir (los bots no mencionan precios hasta que el negocio responde).
 # Sin precio fijo: depende de la modalidad (Express, Plan mensual o Propio) y del alcance; se define en la consulta.
 precioImplementacionCOP: null
 mensualidadCOP: null
+notaPrecio: "Según la modalidad (Express, Plan mensual o Propio) y el alcance; se define en la consulta."
 idealPara:
   - negocios que venden productos y hoy reciben pedidos por WhatsApp o Instagram
   - negocios con domicilios o envíos
