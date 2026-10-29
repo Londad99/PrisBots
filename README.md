@@ -8,6 +8,7 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 - **Revisor:** enfoque, beneficio, tono y cierre aprueban con 3 (antes 4, y la instrucción bajaba a 3 todo lo que «sonara a plantilla»); no inventar, no reprochar y sin precios siguen pidiendo 4. Máximo 3 comentarios por rechazo.
 - **Nombre del negocio:** vale lo propio del nombre sin el rubro ni la sede («La Terraza del Portón» por «Restaurante la Terraza del Porton»).
 - **Llamada a la acción:** consulta o llamada + gratis (o «sin costo», «gratuita») + ingeniero, en cualquier orden.
+- **Cierre:** la consulta es para conocer el negocio y decirle qué le conviene; no promete mostrarle su página ni «cómo quedaría» (guía en `contenido/mensaje.md` y regla `promisesToShowThePage`).
 - **Groq 413** (petición más grande que el cupo por minuto): el redactor reintenta sin la versión anterior y con menos correcciones; nunca pasan más de 8.
 
 **Pestaña «Paquetes» (2026-10-27):**

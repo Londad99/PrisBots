@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { spaceBlocks } from '../agents/writer.js'
-import { checkDeliverability, countWords, greetsByName, offersFreeConsultation } from '../agents/deliverabilityQa.js'
+import { checkDeliverability, countWords, greetsByName, offersFreeConsultation, promisesToShowThePage } from '../agents/deliverabilityQa.js'
 import { CHECKLIST, feedbackFrom, isPackageFeature, MIN_SCORE, MIN_STYLE_SCORE, reviewSchema, toReview } from '../agents/reviewer.js'
 import { loadMessageGuide, parseAngleIds, parseMarketFacts } from '../content/content.js'
 import { open, useDatabase } from '../db/database.js'
@@ -47,6 +47,15 @@ test('QA: el mensaje nombra al negocio o a su contacto', () => {
   assert.equal(greetsByName('Hola, equipo de El Intercambiador.', 'Restaurante el Intercambiador', null), true)
   // Solo el rubro no cuenta como nombrarlo.
   assert.equal(greetsByName('Hola, equipo del restaurante.', 'Restaurante el Intercambiador', null), false)
+})
+
+test('QA: la consulta no promete mostrarle su página', () => {
+  assert.ok(promisesToShowThePage('¿Agendamos una llamada corta para mostrarte la página? La consulta es gratis.'))
+  assert.ok(promisesToShowThePage('¿Te parece si agendamos una llamada para que un ingeniero te muestre la página?'))
+  assert.ok(promisesToShowThePage('¿Te gustaría ver en una llamada corta cómo quedaría la de Rancho y Leña?'))
+  // Lo que la página hará por el negocio sí se puede contar.
+  assert.ok(!promisesToShowThePage('Con tu propia página podrás mostrar tu carta y tus fotos a quien te busca.'))
+  assert.ok(!promisesToShowThePage('¿Te parece si agendamos una llamada corta? Uno de nuestros ingenieros conoce tu negocio y te dice qué te conviene.'))
 })
 
 test('QA: la consulta gratis con un ingeniero vale en cualquier orden y con sinónimos', () => {

@@ -10,9 +10,9 @@ Dueños de negocios pequeños de Colombia (cafeterías, restaurantes, panadería
 2. **Lo que vimos de su negocio:** uno o dos hechos concretos de la investigación (por ejemplo: "vimos que los pedidos les llegan por WhatsApp e Instagram" o "no encontramos su página en Google"). Sin juzgar ni criticar: solo lo que muestra la ficha, no lo que creemos que le falta.
 3. **Cómo lo ayudamos:** el paquete por su nombre y, en palabras sencillas, qué le daría a ESTE negocio. El beneficio debe ser concreto para su tipo de negocio, no genérico: a una panadería, «que te pidan el pan del desayuno por WhatsApp la noche anterior»; no «aumentar tus ventas».
 4. **El respaldo con cifra:** cita el dato de mercado aprobado que encaje con el paquete, con su fuente ("Según Google, …"). Es lo que hace creíble el mensaje. Si no hay dato para ese paquete, se omite. Nunca atribuir resultados a «nuestros clientes» o «nuestros socios», ni prometer esa cifra para su negocio.
-5. **Llamada a la acción, como pregunta fácil de contestar:** una sola llamada a la acción, la consulta inicial gratis con uno de nuestros ingenieros. Que invite a responder con una palabra o a elegir un momento; nunca la cierres con una afirmación. Varía la pregunta. Ejemplos:
-   - «¿Te parece si agendamos una llamada corta esta semana para mostrarte cómo se vería la de NonnaPan? La consulta inicial es gratis y la hace uno de nuestros ingenieros.»
-   - «¿Te muestro en una llamada corta y sin costo cómo quedaría? La consulta inicial es gratis con uno de nuestros ingenieros; respóndeme «sí» y buscamos la hora.»
+5. **Llamada a la acción, como pregunta fácil de contestar:** una sola llamada a la acción, la consulta inicial gratis con uno de nuestros ingenieros. La consulta es para conocer su negocio y decirle qué le conviene: **no prometas mostrarle su página, un diseño ni «cómo quedaría»**, porque todavía no existe. Que invite a responder con una palabra o a elegir un momento; nunca la cierres con una afirmación. Varía la pregunta. Ejemplos:
+   - «¿Te parece si agendamos una llamada corta esta semana? En la consulta inicial, que es gratis, uno de nuestros ingenieros conoce cómo trabajas y te dice qué le conviene a NonnaPan.»
+   - «¿Tienes 15 minutos esta semana para una llamada? La consulta inicial es gratis con uno de nuestros ingenieros: te escucha y te cuenta qué te conviene. Respóndeme «sí» y buscamos la hora.»
 6. **Datos de contacto:** en el correo, en la firma (ver abajo). En WhatsApp e Instagram, no hace falta.
 7. **Salida amable:** una línea para que puedan pedir que no les escribamos más.
 
@@ -64,7 +64,7 @@ El redactor elige **un solo** ángulo de esta lista, según la ficha, y devuelve
 - Sin enlaces.
 
 ## Ejemplos aprobados
-Mensajes reales que el dueño aprobó el 2026-10-25. El redactor imita su tono, su ritmo, lo concreto de cada observación y su forma de cerrar, pero **nunca copia sus frases ni sus datos**: cada negocio es distinto. Los tres son de negocios a los que ya les va bien en Google Maps.
+Mensajes reales que el dueño aprobó el 2026-10-25 (el cierre se cambió el 2026-10-28: la consulta no promete mostrar la página). El redactor imita su tono, su ritmo, lo concreto de cada observación y su forma de cerrar, pero **nunca copia sus frases ni sus datos**: cada negocio es distinto. Los tres son de negocios a los que ya les va bien en Google Maps.
 
 ### Casa Tinto Galería-Café · Correo · ángulo `vitrina`
 *Por qué funciona: el gancho es un hecho real de la ficha (el enlace a su web da error) y el beneficio nombra lo que vende.*
@@ -75,7 +75,7 @@ Hola, equipo de Casa Tinto:
 Somos el Equipo Prismond y ayudamos a negocios de Colombia a vender más por internet.
 Vimos que en Google Maps tienes 4,7 estrellas con casi 500 reseñas: tus clientes ya hablan muy bien de ti. También vimos que el enlace a tu página muestra un error, así que quien llega por ahí se queda sin ver nada.
 Con el Paquete Presencia Digital tendrías tu propia página funcionando: tu carta de malteadas, postres, sándwiches y cócteles, fotos del lugar, cómo llegar y un botón para reservar o pedir por WhatsApp. Así, quien te descubre en Google o en Instagram pasa de mirar a visitarte.
-¿Te parece si agendamos una llamada de 15 minutos esta semana para mostrarte cómo quedaría la de Casa Tinto? La consulta inicial es gratis y la hace uno de nuestros ingenieros.
+¿Te parece si agendamos una llamada de 15 minutos esta semana? La consulta inicial es gratis: uno de nuestros ingenieros conoce cómo trabajas y te dice qué le conviene a Casa Tinto.
 Si prefieres que no te escribamos más, avísanos.
 
 ### Rancho y Leña · Instagram · ángulo `empleado`
@@ -84,7 +84,7 @@ Si prefieres que no te escribamos más, avísanos.
 Hola, equipo de Rancho y Leña. Somos el Equipo Prismond y ayudamos a negocios de Colombia a vender más por internet.
 Vimos que tienes más de 4.000 reseñas en Google Maps con 4,6 estrellas: tus clientes te recomiendan, y mucho.
 Una página propia sería tu mejor mesero fuera del local: muestra la carta y las fotos, dice cómo llegar y recibe reservas a toda hora. Y una vez montada, su sueldo son unos cafés al mes.
-¿Te gustaría ver en una llamada corta cómo quedaría la de Rancho y Leña? La consulta inicial es gratis con uno de nuestros ingenieros.
+¿Te queda bien una llamada corta esta semana? La consulta inicial es gratis con uno de nuestros ingenieros, que conoce tu negocio y te cuenta qué te conviene.
 Si prefieres que no te escribamos más, avísanos.
 
 ### Old West Steak House · WhatsApp · ángulo `busqueda`
@@ -93,5 +93,5 @@ Si prefieres que no te escribamos más, avísanos.
 Hola, equipo de Old West Steak House. Somos el Equipo Prismond y ayudamos a negocios de Colombia a vender más por internet.
 Vimos que en Google Maps tienes 4,5 estrellas con casi 4.000 reseñas, y que todavía no tienes una página propia.
 Con el Paquete Presencia Digital también te encontraría quien busca un buen corte de carne en Cúcuta sin conocer tu nombre, y antes de reservar vería tu carta, las fotos de tus platos y cómo llegar.
-¿Te parece si te llamamos 15 minutos esta semana y te mostramos cómo quedaría? La consulta inicial es gratis con uno de nuestros ingenieros.
+¿Te parece si te llamamos 15 minutos esta semana? La consulta inicial es gratis con uno de nuestros ingenieros, para conocer tu negocio y decirte qué te conviene.
 Si prefieres que no te escribamos más, avísanos.

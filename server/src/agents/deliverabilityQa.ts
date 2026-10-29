@@ -47,6 +47,16 @@ const TU_PATTERN = words('tienes|tendrás|tendrías|recibes|puedes|podrás|tu|tu
  * Vale en cualquier orden y repartida en dos frases («¿Agendamos una llamada con uno de nuestros
  * ingenieros? La consulta es gratis.»), y «sin costo» o «gratuita» cuentan como «gratis».
  */
+/**
+ * La consulta es para conocer su negocio: no se le promete mostrarle su página ni «cómo quedaría»,
+ * que todavía no existe (decisión del 2026-10-28).
+ */
+const SHOW_PAGE_PROMISE = /c[oó]mo (quedar[ií]a|se ver[ií]a|luce)|(mostrar(te|les)|ense[ñn]ar(te|les)|te (muestre|muestro|mostramos|enseñe|enseñamos))\b[^.?!\n]{0,40}(p[aá]gina|la de\b|un dise[ñn]o)/i
+
+export function promisesToShowThePage(body: string): boolean {
+  return SHOW_PAGE_PROMISE.test(body)
+}
+
 export function offersFreeConsultation(body: string): boolean {
   return /consulta|llamada|reuni[oó]n|videollamada/i.test(body) && /gratis|gratuit|sin costo/i.test(body) && /ingenier/i.test(body)
 }
@@ -209,6 +219,9 @@ export function checkDeliverability(draft: Draft, channel: Exclude<Channel, 'NON
     problems.push('No menciones su calificación ni sus reseñas de Google: es baja, y abrir con eso no ayuda.')
   }
   if (BOT_PATTERN.test(draft.body)) problems.push('No se menciona que el mensaje lo escribe un bot o una IA.')
+  if (!reply && promisesToShowThePage(draft.body)) {
+    problems.push('La consulta es para conocer su negocio y decirle qué le conviene: no prometas mostrarle su página ni «cómo quedaría».')
+  }
   if ((reply || touch !== FAREWELL_TOUCH) && !offersFreeConsultation(draft.body)) {
     problems.push('La llamada a la acción debe ofrecer la consulta inicial gratis con uno de nuestros ingenieros.')
   }

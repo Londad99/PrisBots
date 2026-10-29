@@ -66,7 +66,7 @@ test('QA: un mensaje bueno de un negocio FUERTE pasa sin falsos positivos', () =
     'Hola, equipo de NonnaPan, somos el Equipo Prismond y ayudamos a negocios de Colombia a vender más por internet.',
     'Vimos que no tienes página web propia y que en Google Maps tienes 4,6 estrellas con 106 reseñas: ya tienes la confianza de tu barrio.',
     'Con el Paquete Presencia Digital tendrás tu propia página con tu carta, tus fotos, tu horario y cómo llegar, para que quien te encuentre pida por WhatsApp el pan del desayuno la noche anterior.',
-    '¿Te parece si agendamos una llamada corta esta semana para mostrarte cómo se vería la de NonnaPan? La consulta inicial es gratis y la hace uno de nuestros ingenieros.',
+    '¿Te parece si agendamos una llamada corta esta semana? En la consulta inicial, que es gratis, uno de nuestros ingenieros conoce cómo trabajas y te dice qué le conviene a NonnaPan.',
     'Si prefieres que no te escribamos más, avísanos.',
   ].join('\n')
   const problems = checkDeliverability(
