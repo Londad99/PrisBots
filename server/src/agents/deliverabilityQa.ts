@@ -42,8 +42,14 @@ const USTEDES_PATTERN = words(
   'ustedes|les (ofrecemos|escribimos|contamos|ayudamos|proponemos)|su negocio|vimos que (no )?(tienen|reciben|usan|gestionan|venden|manejan|cuentan)',
 )
 const TU_PATTERN = words('tienes|tendrás|tendrías|recibes|puedes|podrás|tu|tus|te')
-/** Llamada a la acción de contenido/mensaje.md: consulta gratis con un ingeniero. */
-const CTA_PATTERN = /consulta[^.\n]{0,30}gratis[^.\n]{0,40}ingenier/i
+/**
+ * Llamada a la acción de contenido/mensaje.md: una consulta o llamada gratis con un ingeniero.
+ * Vale en cualquier orden y repartida en dos frases («¿Agendamos una llamada con uno de nuestros
+ * ingenieros? La consulta es gratis.»), y «sin costo» o «gratuita» cuentan como «gratis».
+ */
+export function offersFreeConsultation(body: string): boolean {
+  return /consulta|llamada|reuni[oó]n|videollamada/i.test(body) && /gratis|gratuit|sin costo/i.test(body) && /ingenier/i.test(body)
+}
 /** El cierre invita a responder con una pregunta corta, no con una afirmación. */
 const QUESTION_PATTERN = /¿[^?\n]{3,}\?/
 /** Venderle su perfil de Google Maps a quien ya le va bien ahí. */
@@ -104,9 +110,34 @@ export function mainName(businessName: string): string {
   return clean.split(/\s[-|]\s|\s?\(|,/)[0]?.trim() || clean
 }
 
-/** El saludo nombra al negocio o a su persona de contacto. */
+/**
+ * Palabras del nombre de Google Maps que no lo identifican: el rubro, la sede o artículos.
+ * «Restaurante la Terraza del Porton» se saluda como «La Terraza del Portón».
+ */
+const GENERIC_NAME_WORDS = new Set([
+  'restaurante', 'restaurant', 'panaderia', 'pasteleria', 'reposteria', 'heladeria', 'cafe', 'cafeteria', 'bar', 'bistro',
+  'tienda', 'distribuidor', 'distribuidora', 'autorizado', 'comidas', 'comida', 'rapidas', 'asadero', 'pizzeria', 'parrilla',
+  'sede', 'avenida', 'centro', 'calle', 'cc', 'plaza', 'cucuta', 'la', 'el', 'los', 'las', 'de', 'del', 'y', 'en',
+])
+
+/** Trozos seguidos del nombre que sirven para saludarlo: con al menos una palabra propia de 3 letras o más. */
+function nameChunks(businessName: string): string[] {
+  const words = normalized(mainName(businessName)).replace(/[^a-z0-9ñ&' ]+/g, ' ').split(/\s+/).filter(Boolean)
+  const chunks: string[] = []
+  for (let start = 0; start < words.length; start++) {
+    for (let end = start + 1; end <= words.length; end++) {
+      const chunk = words.slice(start, end)
+      if (chunk.some((word) => word.length >= 3 && !GENERIC_NAME_WORDS.has(word)) && chunk.join(' ').length >= 4) chunks.push(chunk.join(' '))
+    }
+  }
+  return chunks
+}
+
+/** El saludo nombra al negocio (o lo propio de su nombre, sin el rubro) o a su persona de contacto. */
 export function greetsByName(body: string, businessName: string, contactName: string | null): boolean {
   const text = normalized(body)
+  const words = ` ${text.replace(/[^a-z0-9ñ&' ]+/g, ' ').replace(/\s+/g, ' ')} `
+  if (nameChunks(businessName).some((chunk) => words.includes(` ${chunk} `))) return true
   return [...spokenNames(businessName), contactName?.split(' ')[0] ?? null]
     .filter((name): name is string => Boolean(name && name.trim().length >= 2))
     .some((name) => text.includes(normalized(name.trim())))
@@ -178,7 +209,7 @@ export function checkDeliverability(draft: Draft, channel: Exclude<Channel, 'NON
     problems.push('No menciones su calificación ni sus reseñas de Google: es baja, y abrir con eso no ayuda.')
   }
   if (BOT_PATTERN.test(draft.body)) problems.push('No se menciona que el mensaje lo escribe un bot o una IA.')
-  if ((reply || touch !== FAREWELL_TOUCH) && !CTA_PATTERN.test(draft.body)) {
+  if ((reply || touch !== FAREWELL_TOUCH) && !offersFreeConsultation(draft.body)) {
     problems.push('La llamada a la acción debe ofrecer la consulta inicial gratis con uno de nuestros ingenieros.')
   }
   if ((reply || touch !== FAREWELL_TOUCH) && !QUESTION_PATTERN.test(draft.body)) {

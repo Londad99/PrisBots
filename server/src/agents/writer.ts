@@ -72,7 +72,22 @@ export interface WriteInput {
   reply?: ReplyContext | null
 }
 
+/** Correcciones que pasan al siguiente intento: las de ahora primero. Con todas, el prompt pasaba el cupo por petición de Groq (413). */
+const MAX_FEEDBACK = 8
+/** Groq rechaza la petición entera si pasa su límite de tokens por minuto (8 000 en el plan gratis). */
+const TOO_LARGE = /respondió 413/
+
 export async function writeDraft(input: WriteInput): Promise<Draft> {
+  try {
+    return await requestDraft(input)
+  } catch (error) {
+    if (!(error instanceof Error && TOO_LARGE.test(error.message)) || !input.previous) throw error
+    // Sin la versión anterior y con menos correcciones cabe; las correcciones dicen igual qué evitar.
+    return requestDraft({ ...input, previous: null, feedback: input.feedback.slice(0, MAX_FEEDBACK / 2) })
+  }
+}
+
+async function requestDraft(input: WriteInput): Promise<Draft> {
   const parts = [
     `Guía de mensajes de Prismond:\n${input.guide}`,
     `Canal: ${CHANNEL_FORMAT[input.channel]}`,
@@ -98,11 +113,9 @@ export async function writeDraft(input: WriteInput): Promise<Draft> {
       `Lo que ya le escribimos, en orden:\n${input.reply.previousMessages.map((message) => tagged('mensaje', message)).join('\n')}`,
     )
   }
-  if (input.previous && input.feedback.length > 0) {
-    parts.push(
-      `Tu versión anterior:\n${tagged('mensaje', `${input.previous.subject ? `Asunto: ${input.previous.subject}\n` : ''}${input.previous.body}`)}`,
-      `Corrige TODO esto sin romper la guía:\n${input.feedback.map((item) => `- ${item}`).join('\n')}`,
-    )
+  if (input.feedback.length > 0) {
+    if (input.previous) parts.push(`Tu versión anterior:\n${tagged('mensaje', `${input.previous.subject ? `Asunto: ${input.previous.subject}\n` : ''}${input.previous.body}`)}`)
+    parts.push(`Corrige TODO esto sin romper la guía:\n${input.feedback.slice(0, MAX_FEEDBACK).map((item) => `- ${item}`).join('\n')}`)
   }
 
   const result = await groqChatJson({

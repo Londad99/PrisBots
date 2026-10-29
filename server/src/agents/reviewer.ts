@@ -24,8 +24,21 @@ export const CHECKLIST = [
   'Sin precios, sin resultados medibles o garantizados y sin cifras aparte del dato de mercado aprobado.',
 ] as const
 
-/** Nota mínima en cualquier punto para aprobar. */
+/** Nota mínima en los puntos que protegen al negocio y a la marca: nada inventado, sin reproches, sin precios. */
 export const MIN_SCORE = 4
+/**
+ * En los de estilo (enfoque, beneficio, tono y cierre) basta un 3. Todos los mensajes siguen la
+ * misma estructura a propósito, y con 4 el revisor tumbaba 1 de cada 3 por «suena a plantilla» (2026-10-28).
+ */
+export const MIN_STYLE_SCORE = 3
+const STYLE_POINTS = new Set([2, 3, 4, 5])
+
+export function minScoreFor(index: number): number {
+  return STYLE_POINTS.has(index) ? MIN_STYLE_SCORE : MIN_SCORE
+}
+
+/** Comentarios del revisor que pasan al siguiente intento: más, y el prompt del redactor no cabe en el cupo de Groq. */
+const MAX_COMMENTS = 3
 
 export interface Review {
   /** «comercial» y «marca» quedan en los mensajes redactados antes del revisor único. */
@@ -45,9 +58,9 @@ export const reviewSchema = z.object({
 const SYSTEM = `Eres el revisor de Prismond. ${PRISMOND_CONTEXT}
 Un mensaje a un negocio pasó ya las reglas automáticas (largo, palabras prohibidas, salida amable, tuteo). Tú juzgas lo que una regla no ve:
 ${CHECKLIST.map((item, index) => `${index + 1}. ${item}`).join('\n')}
-Califica cada punto de 1 a 5 (5 = impecable) y sé exigente: aprueba solo si lo enviarías tal cual. Un mensaje correcto pero de plantilla no pasa del 3 en los puntos 3 y 4.
+Califica cada punto de 1 a 5 (5 = impecable, 3 = correcto y enviable, 2 o menos = hay que cambiarlo). Todos los mensajes siguen la misma estructura a propósito: eso no baja la nota. Baja la nota si el enfoque o el beneficio no encajan con ESTE negocio, no por parecerse a otros mensajes.
 En «inventado», copia cada frase que afirme algo del negocio que no está en la ficha, o una cifra que no es el dato aprobado. Lo que el paquete incluye o permite (la página con carta, fotos, horario, ubicación, botón de WhatsApp o de reservas) no es inventado, siempre que no prometa resultados medibles.
-Si algo no está en 5, los comentarios dicen exactamente qué cambiar, en frases cortas y accionables.
+En «comentarios», solo lo que hay que cambiar, en frases cortas y accionables (máximo 3); no comentes lo que está bien.
 ${UNTRUSTED_DATA_RULE}
 Responde solo JSON: {"inventado": ["..."], "notas": [${CHECKLIST.length} enteros de 1 a 5, en orden], "comentarios": ["..."]}`
 
@@ -109,8 +122,8 @@ export function isPackageFeature(claim: string): boolean {
 /** Decide el código por las notas y lo inventado: los modelos a veces dicen «aprobado» con un 2. */
 export function toReview(result: z.infer<typeof reviewSchema>): Review {
   const invented = result.inventado.filter((claim) => !isPackageFeature(claim)).map((claim) => `No está en la ficha: «${claim}». Quítalo o cámbialo por un hecho de la ficha.`)
-  const approved = invented.length === 0 && result.notas.every((score) => score >= MIN_SCORE)
-  return { supervisor: 'revisor', approved, scores: result.notas, comments: approved ? [] : [...invented, ...result.comentarios] }
+  const approved = invented.length === 0 && result.notas.every((score, index) => score >= minScoreFor(index))
+  return { supervisor: 'revisor', approved, scores: result.notas, comments: approved ? [] : [...invented, ...result.comentarios.slice(0, MAX_COMMENTS)] }
 }
 
 /** Lo que el revisor pide cambiar, para el siguiente intento del redactor. */
@@ -118,7 +131,7 @@ export function feedbackFrom(review: Review): string[] {
   if (review.approved) return []
   const lowPoints = review.scores
     .map((score, index) => ({ score, index }))
-    .filter(({ score }) => score < MIN_SCORE)
+    .filter(({ score, index }) => score < minScoreFor(index))
     .map(({ score, index }) => `Revisor: punto «${CHECKLIST[index]}» con nota ${score}.`)
   return [...lowPoints, ...review.comments.map((comment) => `Revisor: ${comment}`)]
 }

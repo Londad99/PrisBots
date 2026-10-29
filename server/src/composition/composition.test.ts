@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { spaceBlocks } from '../agents/writer.js'
-import { checkDeliverability, countWords, greetsByName } from '../agents/deliverabilityQa.js'
-import { CHECKLIST, feedbackFrom, isPackageFeature, MIN_SCORE, reviewSchema, toReview } from '../agents/reviewer.js'
+import { checkDeliverability, countWords, greetsByName, offersFreeConsultation } from '../agents/deliverabilityQa.js'
+import { CHECKLIST, feedbackFrom, isPackageFeature, MIN_SCORE, MIN_STYLE_SCORE, reviewSchema, toReview } from '../agents/reviewer.js'
 import { loadMessageGuide, parseAngleIds, parseMarketFacts } from '../content/content.js'
 import { open, useDatabase } from '../db/database.js'
 import { activeDraftFor, createDraft, listDrafts, recipientTakenBy, updateDraft } from '../db/drafts.js'
@@ -41,6 +41,20 @@ test('QA: el mensaje nombra al negocio o a su contacto', () => {
   assert.equal(greetsByName('Hola, equipo de Old West Steak House.', 'Old West Steak House (Caobos)', null), true)
   assert.equal(greetsByName('Hola, equipo de Casa Tinto:', 'Casa Tinto Galería-Café', null), true)
   assert.equal(greetsByName('Hola, equipo de La Panadería Pinar Del Río.', 'La Panadería Pinar Del Río 👨‍🍳🥐☕🍰', null), true)
+  // Sin el rubro ni la sede: así se le habla al negocio (rechazos reales del 2026-10-28).
+  assert.equal(greetsByName('Hola, equipo de La Terraza del Portón: somos…', 'Restaurante la Terraza del Porton', null), true)
+  assert.equal(greetsByName('Hola, equipo de City Crem.', 'Crem Helado Distribuidor Autorizado City Crem', null), true)
+  assert.equal(greetsByName('Hola, equipo de El Intercambiador.', 'Restaurante el Intercambiador', null), true)
+  // Solo el rubro no cuenta como nombrarlo.
+  assert.equal(greetsByName('Hola, equipo del restaurante.', 'Restaurante el Intercambiador', null), false)
+})
+
+test('QA: la consulta gratis con un ingeniero vale en cualquier orden y con sinónimos', () => {
+  assert.ok(offersFreeConsultation('¿Agendamos una llamada corta con uno de nuestros ingenieros? La consulta es gratis.'))
+  assert.ok(offersFreeConsultation('¿Les parece agendar una llamada corta sin costo con uno de nuestros ingenieros?'))
+  assert.ok(offersFreeConsultation('Te ofrecemos una consulta inicial gratuita con un ingeniero.'))
+  assert.ok(!offersFreeConsultation('¿Agendamos una llamada corta? La consulta es gratis.'))
+  assert.ok(!offersFreeConsultation('¿Hablamos con uno de nuestros ingenieros esta semana?'))
 })
 
 test('QA: reconoce las formas habituales de la salida amable', () => {
@@ -109,12 +123,17 @@ test('el revisor: decide el código por las notas y lo inventado, y el rechazo d
   const perfect = Array(CHECKLIST.length).fill(5)
   assert.equal(toReview({ inventado: [], notas: perfect, comentarios: [] }).approved, true)
 
-  const lowScore = toReview({ inventado: [], notas: perfect.map((score, index) => (index === 3 ? MIN_SCORE - 1 : score)), comentarios: ['Di qué pide una panadería, no «más ventas».'] })
+  const lowScore = toReview({ inventado: [], notas: perfect.map((score, index) => (index === 3 ? MIN_STYLE_SCORE - 1 : score)), comentarios: ['Di qué pide una panadería, no «más ventas».'] })
   assert.equal(lowScore.approved, false)
   const feedback = feedbackFrom(lowScore)
   assert.equal(feedback.length, 2)
-  assert.ok(feedback[0]?.includes('nota 3'))
+  assert.ok(feedback[0]?.includes('nota 2'))
   assert.ok(feedback[1]?.includes('panadería'))
+
+  // Enfoque, beneficio, tono y cierre aprueban con 3; no inventar, no reprochar y sin precios piden 4.
+  assert.equal(toReview({ inventado: [], notas: perfect.map((score, index) => ([2, 3, 4, 5].includes(index) ? 3 : score)), comentarios: [] }).approved, true)
+  assert.equal(toReview({ inventado: [], notas: perfect.map((score, index) => (index === 1 ? MIN_SCORE - 1 : score)), comentarios: [] }).approved, false)
+  assert.equal(toReview({ inventado: [], notas: perfect.map((score, index) => (index === 3 ? 2 : score)), comentarios: ['a', 'b', 'c', 'd', 'e'] }).comments.length, 3)
 
   // Con todo en 5, una frase inventada igual rechaza.
   const invented = toReview({ inventado: ['tienes más de 2.000 seguidores'], notas: perfect, comentarios: [] })

@@ -4,6 +4,12 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
+**Menos rechazos al redactar (2026-10-28):**
+- **Revisor:** enfoque, beneficio, tono y cierre aprueban con 3 (antes 4, y la instrucción bajaba a 3 todo lo que «sonara a plantilla»); no inventar, no reprochar y sin precios siguen pidiendo 4. Máximo 3 comentarios por rechazo.
+- **Nombre del negocio:** vale lo propio del nombre sin el rubro ni la sede («La Terraza del Portón» por «Restaurante la Terraza del Porton»).
+- **Llamada a la acción:** consulta o llamada + gratis (o «sin costo», «gratuita») + ingeniero, en cualquier orden.
+- **Groq 413** (petición más grande que el cupo por minuto): el redactor reintenta sin la versión anterior y con menos correcciones; nunca pasan más de 8.
+
 **Pestaña «Paquetes» (2026-10-27):**
 - Los 6 de Prismond: Presencia Digital, Tienda en Línea, Gestión a la Medida, Asistente de WhatsApp, Plan mensual de redes (Community Manager) y Soporte y mantenimiento, con precio, cómo se cobra, oferta, qué incluye y para quién. Debajo, las modalidades de pago (Express, Plan mensual, Propio) y las condiciones generales.
 - Tú editas desde ahí (`PUT /api/packages/{id}`, `PUT /api/packages/terms`): se guarda en `paquetes/*.md` y `paquetes/condiciones.yaml` conservando los comentarios, y las propuestas lo usan enseguida. La operadora la ve sin poder editar.
