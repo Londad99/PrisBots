@@ -27,7 +27,7 @@ export interface OutboxDraft {
   status: 'EN_CURSO' | 'APROBADO' | 'PROGRAMADO' | 'APLAZADO' | 'ENVIADO' | 'DESCARTADO'
   attempts: number
   packageId: string | null
-  strategy: { angleId?: string; angle: string; observations: string[]; benefit: string } | null
+  strategy: { angleId?: string; angle: string; observations: string[]; benefit: string; variant?: 'A' | 'B' | 'C' } | null
   subject: string | null
   body: string | null
   signature: string | null
@@ -50,6 +50,18 @@ export interface OutboxDraft {
   hasLogo: boolean
   /** La revisión final lo retuvo: no sale ni se le pasa a la operadora. */
   held: string | null
+  /** Instagram enviado sin respuesta: se puede marcar «No lo ha visto». */
+  canMarkNotSeen: boolean
+}
+
+/** Respuestas a cada alternativa del primer mensaje; ANTERIOR es el mensaje largo de antes. */
+export interface VariantResult {
+  id: 'A' | 'B' | 'C' | 'ANTERIOR'
+  label: string
+  active: boolean
+  sent: number
+  replied: number
+  interested: number
 }
 
 export interface OutboxResponse {

@@ -5,6 +5,7 @@ import type { Channel } from '../db/leadState.js'
 import { groqChatJson } from '../llm/groq.js'
 import type { ServicePackage } from '../packages/packages.js'
 import { CHANNEL_FORMAT, PRISMOND_CONTEXT, tagged, UNTRUSTED_DATA_RULE } from './prompts.js'
+import type { MessageVariant } from './variants.js'
 import type { Draft } from './writer.js'
 
 /**
@@ -17,11 +18,11 @@ import type { Draft } from './writer.js'
 export const CHECKLIST = [
   'Todo lo que dice del negocio sale de la ficha: nada inventado.',
   'No supone problemas ni dificultades que la ficha no muestre, y no le reprocha nada al negocio.',
-  'El enfoque tiene sentido para ESTE negocio, según su ficha y su línea «Google Maps».',
-  'El beneficio es concreto para su tipo de negocio, no genérico («aumentar tus ventas» no vale).',
-  'Suena natural y cálido, como lo escribiría una persona del equipo, con ortografía y tildes perfectas.',
-  'Cierra con una pregunta fácil de contestar que invita a la consulta inicial gratis con un ingeniero.',
-  'Sin precios, sin resultados medibles o garantizados y sin cifras aparte del dato de mercado aprobado.',
+  'Hace lo que pide la guía para este mensaje (la alternativa, el toque o la respuesta) y tiene sentido para ESTE negocio, según su ficha y su línea «Google Maps».',
+  'Lo que dice es concreto para ESTE negocio y su tipo de negocio, no genérico («aumentar tus ventas» no vale).',
+  'Suena natural y cálido, como lo escribiría una persona, con ortografía y tildes perfectas.',
+  'Cierra con una sola pregunta fácil de contestar: la que pide la guía para este mensaje.',
+  'Sin precios, sin resultados medibles o garantizados y sin cifras aparte de su nota y reseñas de Google o del dato de mercado aprobado.',
 ] as const
 
 /** Nota mínima en los puntos que protegen al negocio y a la marca: nada inventado, sin reproches, sin precios. */
@@ -75,16 +76,30 @@ export interface ReviewInput {
   touch?: number
   /** Respuesta a quien mostró interés (contenido/respuesta.md). */
   reply?: boolean
+  /** Primer mensaje: la alternativa que le tocó. */
+  variant?: MessageVariant | null
 }
 
 function situation(input: ReviewInput): string {
   if (input.reply) {
     return 'Es la RESPUESTA a un negocio que nos contestó con interés o con una pregunta (su mensaje está al final de la ficha). Debe responder lo que preguntó sin inventar, presentar la propuesta que va con el mensaje (sin escribir precios) e invitar a la consulta. Mencionar que la propuesta trae la inversión, sin cifras, está bien.'
   }
+  const noOffer = 'No nombra el paquete, ni cita datos de mercado, ni ofrece la consulta: eso va cuando responda, y está bien que no lo haga.'
   if (input.touch) {
-    return `Es el TOQUE ${input.touch} de seguimiento (no respondió antes): más corto que el primer mensaje y sin repetirlo.${input.touch === 3 ? ' Es una despedida sin llamada a la acción: califica el punto 6 con 5 si no presiona.' : ''}`
+    return `Es el TOQUE ${input.touch} de seguimiento (no respondió antes): corto, trae algo nuevo y no repite el primer mensaje. ${noOffer}${input.touch === 3 ? ' Es una despedida sin pregunta: califica el punto 6 con 5 si no presiona.' : ''}`
   }
-  return 'Es el PRIMER mensaje a este negocio.'
+  return `Es el PRIMER mensaje a este negocio${input.variant ? `, con la alternativa ${input.variant} de la guía` : ''}: corto, solo abre la conversación. ${noOffer}`
+}
+
+/** El paquete y el dato solo importan en la respuesta: el primer mensaje y los toques no los nombran. */
+function offerContext(input: ReviewInput): string[] {
+  if (!input.reply) return []
+  return [
+    `Paquete ofrecido: ${input.servicePackage.name}\n${input.servicePackage.body}`,
+    input.fact
+      ? `Dato de mercado aprobado: «${citedFact(input.fact, input.channel)}» — ${input.fact.fuente}`
+      : 'No hay dato de mercado aprobado: el mensaje no debe llevar cifras de mercado.',
+  ]
 }
 
 export async function reviewDraft(input: ReviewInput): Promise<Review> {
@@ -92,10 +107,7 @@ export async function reviewDraft(input: ReviewInput): Promise<Review> {
     `Guía de mensajes de Prismond:\n${input.guide}`,
     `Canal: ${CHANNEL_FORMAT[input.channel]}`,
     situation(input),
-    `Paquete ofrecido: ${input.servicePackage.name}\n${input.servicePackage.body}`,
-    input.fact
-      ? `Dato de mercado aprobado: «${citedFact(input.fact, input.channel)}» — ${input.fact.fuente}`
-      : 'No hay dato de mercado aprobado: el mensaje no debe llevar cifras.',
+    ...offerContext(input),
     tagged('ficha', input.dossierMarkdown),
     tagged('mensaje', `${input.draft.subject ? `Asunto: ${input.draft.subject}\n` : ''}${input.draft.body}`),
   ].join('\n\n')

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { MarketFact } from '../content/content.js'
 import type { ServicePackage } from '../packages/packages.js'
+import type { MessageVariant } from './variants.js'
 
 /**
  * La estrategia del primer mensaje: qué ofrecer y desde qué ángulo. Desde el 2026-10-25 la decide
@@ -19,6 +20,8 @@ export interface Strategy {
   /** Dato de mercado a citar (id de datos-de-mercado.md) o null. */
   marketFactId: string | null
   reasoning: string
+  /** Alternativa del primer mensaje (agents/variants.ts). Los redactados antes del 2026-11-01 no la tienen. */
+  variant?: MessageVariant
 }
 
 export const strategySchema = z.object({

@@ -4,7 +4,9 @@ import { composeJob, pendingToCompose, startComposition } from '../composition/c
 import { assistedLink } from '../composition/recipient.js'
 import { listDrafts, retiredPendingCount, type DraftRecord } from '../db/drafts.js'
 import { getInboxMessage } from '../db/inbox.js'
-import { colombiaDatePlusDays, discardDraft, markSent, markSentBatch, redraftAll, redraftDraft, retryCrmRegistration, SendError } from '../execution/markSent.js'
+import { variantStats } from '../composition/variantStats.js'
+import { getLeadState } from '../db/leadState.js'
+import { canMarkNotSeen, colombiaDatePlusDays, discardDraft, markNotSeen, markSent, markSentBatch, redraftAll, redraftDraft, retryCrmRegistration, SendError } from '../execution/markSent.js'
 import { renderOperatorHtml } from '../execution/operatorFile.js'
 import { formatProposalDate } from '../proposal/forDraft.js'
 import { getLogo } from '../proposal/logos.js'
@@ -23,6 +25,8 @@ export interface OutboxDraft extends DraftRecord {
   hasLogo: boolean
   /** La revisión final lo retuvo (enlace de otro sitio, pedazo de la guía…): no se le pasa a la operadora. */
   held: string | null
+  /** Instagram enviado sin respuesta: se puede marcar «No lo ha visto». */
+  canMarkNotSeen: boolean
 }
 
 export interface OutboxResponse {
@@ -52,6 +56,7 @@ async function withLink(draft: DraftRecord, gate: GateContext): Promise<OutboxDr
     theirMessage: inbound ? (inbound.body ?? inbound.summary) : null,
     hasLogo: (await getLogo(draft.leadId)) !== null,
     held: problems.length > 0 ? heldMessage(problems) : null,
+    canMarkNotSeen: canMarkNotSeen(draft, getLeadState(draft.leadId)?.stage ?? null),
   }
 }
 
@@ -121,6 +126,10 @@ export const outboxRoutes = new Hono()
   .post('/:id/crm-retry', (c) => handle(c.req.param('id'), retryCrmRegistration))
   .post('/:id/redraft', (c) => handle(c.req.param('id'), redraftDraft))
   .post('/:id/discard', (c) => handle(c.req.param('id'), discardDraft))
+  // Instagram: el primer mensaje sigue sin abrir, no se le mandan los toques.
+  .post('/:id/not-seen', (c) => handle(c.req.param('id'), markNotSeen))
+  // Cuántos respondieron a cada alternativa del primer mensaje.
+  .get('/variants', (c) => c.json(variantStats()))
 
 type DraftAction = (id: number) => DraftRecord | Promise<DraftRecord>
 

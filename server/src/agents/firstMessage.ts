@@ -1,10 +1,11 @@
 import { MODELS } from '../config/models.js'
-import { citedFact, parseAngleIds, type MarketFact } from '../content/content.js'
+import { parseAngleIds, type MarketFact } from '../content/content.js'
 import type { Channel } from '../db/leadState.js'
 import { groqChatJson } from '../llm/groq.js'
 import { packagesForPrompt, type ServicePackage } from '../packages/packages.js'
 import { CHANNEL_FORMAT, PRISMOND_CONTEXT, tagged, UNTRUSTED_DATA_RULE } from './prompts.js'
 import { factsFor, STRATEGY_RULES, strategySchema, toStrategy, type Strategy } from './strategist.js'
+import type { MessageVariant } from './variants.js'
 import { draftSchema, toDraft, WRITING_RULES, type Draft } from './writer.js'
 
 /**
@@ -32,12 +33,13 @@ export interface FirstMessageInput {
   guide: string
   suggestedPackage: string | null
   strongGoogleMaps: boolean
+  variant: MessageVariant
 }
 
-/** Los datos de mercado en la versión que se cita en este canal, para copiarla tal cual. */
-function factsForChannel(facts: MarketFact[], channel: Exclude<Channel, 'NONE'>): string {
-  if (facts.length === 0) return 'No hay datos de mercado aprobados: el mensaje no lleva cifras.'
-  return facts.map((fact) => `- [${fact.id}] «${citedFact(fact, channel)}» (Fuente: ${fact.fuente}) · paquetes: ${fact.paquetes.join(', ')}`).join('\n')
+/** Los datos de mercado, solo para elegir el que irá en la respuesta: el primer mensaje no los cita. */
+function factIds(facts: MarketFact[]): string {
+  if (facts.length === 0) return 'No hay datos de mercado aprobados: dato = null.'
+  return facts.map((fact) => `- [${fact.id}] paquetes: ${fact.paquetes.join(', ')}`).join('\n')
 }
 
 export async function writeFirstMessage(input: FirstMessageInput): Promise<{ strategy: Strategy; draft: Draft }> {
@@ -48,8 +50,9 @@ export async function writeFirstMessage(input: FirstMessageInput): Promise<{ str
     `Ids de ángulos disponibles: ${angleIds.map((id) => `«${id}»`).join(', ')}.`,
     `Canal: ${CHANNEL_FORMAT[input.channel]}`,
     `Paquetes:\n${packagesForPrompt(input.packages)}`,
-    `Datos de mercado aprobados (si citas uno, copia su frase tal cual y empieza por la fuente):\n${factsForChannel(facts, input.channel)}`,
+    `Ids de datos de mercado (para la respuesta; el primer mensaje no los cita):\n${factIds(facts)}`,
     input.suggestedPackage ? `El analista de valor sugirió el paquete «${input.suggestedPackage}»; puedes cambiarlo si otro encaja mejor.` : '',
+    `El enfoque (paquete, ángulo, beneficio) es para cuando responda. El mensaje que escribes ahora es el PRIMERO, con la alternativa ${input.variant}: sigue la sección «Alternativa ${input.variant}» de la guía. No nombres el paquete, no cites datos ni ofrezcas la consulta.`,
     tagged('ficha', input.dossierMarkdown),
   ].filter(Boolean).join('\n\n')
 
@@ -63,7 +66,7 @@ export async function writeFirstMessage(input: FirstMessageInput): Promise<{ str
     reasoningEffort: 'medium',
   })
   return {
-    strategy: toStrategy(result, { packages: input.packages, facts, angleIds, suggestedPackage: input.suggestedPackage }),
+    strategy: { ...toStrategy(result, { packages: input.packages, facts, angleIds, suggestedPackage: input.suggestedPackage }), variant: input.variant },
     draft: toDraft(result, input.channel, input.businessName),
   }
 }

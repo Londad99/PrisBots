@@ -11,7 +11,7 @@ export type DraftStatus = 'EN_CURSO' | 'APROBADO' | 'PROGRAMADO' | 'APLAZADO' | 
 /** CONTACTO: primer mensaje o toque · RESPUESTA: contesta a quien mostró interés, con la propuesta y el precio. */
 export type DraftKind = 'CONTACTO' | 'RESPUESTA'
 /** Versión de las reglas de redacción. Súbela cuando cambie la guía: el piloto retira lo redactado con una anterior. */
-export const DRAFT_TEXT_VERSION = 2
+export const DRAFT_TEXT_VERSION = 3
 /** Motivo con el que queda un mensaje retirado por versión: sirve para avisar en «Para enviar». */
 export const RETIRED_REASON = 'Versión anterior de la redacción'
 

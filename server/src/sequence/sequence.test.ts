@@ -9,15 +9,18 @@ import { runSequenceCheck } from './sequenceJob.js'
 const words = (count: number) => Array.from({ length: count }, (_, index) => `palabra${index}`).join(' ')
 const context = (touch: number) => ({ businessName: 'La Espiga', contactName: null, touch })
 
-test('QA de los toques: más cortos, y la despedida no necesita llamada a la acción', () => {
-  const reminder = `Hola, equipo de La Espiga. ${words(18)}. ¿Pudiste verlo? Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros. Si prefieres que no te escribamos más, avísanos.`
-  assert.deepEqual(checkDeliverability({ subject: null, body: reminder }, 'WHATSAPP', context(1)), [])
-  // El mismo texto es demasiado corto para un primer mensaje.
-  assert.ok(checkDeliverability({ subject: null, body: reminder }, 'WHATSAPP', context(0)).some((p) => p.startsWith('Muy corto')))
+test('QA de los toques: traen algo nuevo, sin consulta, y la despedida no necesita pregunta', () => {
+  const tip = `Un consejo para La Espiga: ${words(18)}. ¿Te sirvió?`
+  assert.deepEqual(checkDeliverability({ subject: null, body: tip }, 'WHATSAPP', context(1)), [])
+  // El primer mensaje por chat sí se presenta como Ana.
+  assert.ok(checkDeliverability({ subject: null, body: tip }, 'WHATSAPP', context(0)).some((p) => p.includes('soy Ana')))
+  // El «¿pudiste verlo?» con la consulta de antes ya no va: la consulta es para cuando responda.
+  const reminder = `Hola, equipo de La Espiga. ${words(10)}. ¿Pudiste verlo? Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros.`
+  assert.ok(checkDeliverability({ subject: null, body: reminder }, 'WHATSAPP', context(1)).some((p) => p.includes('ofrezcas la consulta')))
 
-  const farewell = `Hola, equipo de La Espiga. ${words(20)}. No te volveremos a escribir; si algún día lo necesitas, aquí estamos.`
+  const farewell = `No te escribo más por ahora. ${words(10)}. Si algún día quieres tu página, aquí estoy. ¡Éxitos con La Espiga!`
   assert.deepEqual(checkDeliverability({ subject: null, body: farewell }, 'WHATSAPP', context(3)), [])
-  assert.ok(checkDeliverability({ subject: null, body: farewell }, 'WHATSAPP', context(2)).some((p) => p.includes('llamada a la acción')))
+  assert.ok(checkDeliverability({ subject: null, body: farewell }, 'WHATSAPP', context(2)).some((p) => p.includes('pregunta')))
 })
 
 test('el programador marca el toque pendiente cuando llega el día', async () => {

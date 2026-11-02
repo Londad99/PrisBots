@@ -116,6 +116,16 @@ export function latestInterestedReply(leadId: number): InboxMessage | null {
   return row ? fromRow(row) : null
 }
 
+/** Cómo respondió cada negocio (null = sin clasificar todavía): para comparar las alternativas del primer mensaje. */
+export function replyClassesByLead(): Map<number, Array<ReplyClass | null>> {
+  const rows = db()
+    .prepare("SELECT lead_id, classification FROM inbox_message WHERE kind = 'RESPUESTA' AND lead_id IS NOT NULL")
+    .all() as Array<{ lead_id: number; classification: ReplyClass | null }>
+  const byLead = new Map<number, Array<ReplyClass | null>>()
+  for (const row of rows) byLead.set(row.lead_id, [...(byLead.get(row.lead_id) ?? []), row.classification])
+  return byLead
+}
+
 /** Los envíos que rebotaron (para el freno por rebotes). */
 export function bouncedDraftIds(): Set<number> {
   const rows = db().prepare("SELECT DISTINCT draft_id FROM inbox_message WHERE kind = 'REBOTE' AND draft_id IS NOT NULL").all() as Array<{ draft_id: number }>

@@ -3,6 +3,7 @@ import { checkDeliverability } from '../agents/deliverabilityQa.js'
 import { writeFirstMessage } from '../agents/firstMessage.js'
 import { feedbackFrom, reviewDraft, type Review } from '../agents/reviewer.js'
 import type { Strategy } from '../agents/strategist.js'
+import { nextVariant, type MessageVariant } from '../agents/variants.js'
 import { writeDraft, type Draft, type ReplyContext, type TouchContext } from '../agents/writer.js'
 import { citedFact, emailSignature, loadFollowUpGuide, loadMarketFacts, loadMessageGuide, loadReplyGuide, type MarketFact } from '../content/content.js'
 import { activeDraftFor, createDraft, listDrafts, recipientTakenBy, sentThread, updateDraft, type AttemptLog, type DraftRecord } from '../db/drafts.js'
@@ -142,16 +143,27 @@ async function composeFor(dossier: Dossier, suggestedPackage: string | null, sha
   const record = createDraft(dossier.id, dossier.businessName, target.channel, target.recipient)
   const markdown = toMarkdownDossier(dossier)
 
+  const variant = nextVariant(variantsInUse())
   const { strategy, draft } = await writeFirstMessage({
     dossierMarkdown: markdown, businessName: dossier.businessName, channel: target.channel, packages: shared.packages,
-    facts: shared.facts, guide: shared.guide, suggestedPackage, strongGoogleMaps: dossier.googleMaps.strong,
+    facts: shared.facts, guide: shared.guide, suggestedPackage, strongGoogleMaps: dossier.googleMaps.strong, variant,
   })
   const servicePackage = shared.packages.find((pack) => pack.id === strategy.packageId) ?? shared.packages[0]
   if (!servicePackage) throw new Error('No hay paquetes cargados.')
-  const fact = shared.facts.find((item) => item.id === strategy.marketFactId) ?? null
   Object.assign(record, { strategy, packageId: servicePackage.id })
   logLeadEvent(dossier.id, 'redactor', 'ESTRATEGIA', strategy)
-  return runAttempts({ record, dossier, markdown, channel: target.channel, strategy, servicePackage, fact, guide: shared.guide, signature: shared.signature, touch: null, reply: null, firstDraft: draft })
+  // El primer mensaje no cita datos de mercado: el dato elegido queda en la estrategia para la respuesta.
+  return runAttempts({ record, dossier, markdown, channel: target.channel, strategy, servicePackage, fact: null, guide: shared.guide, signature: shared.signature, touch: null, reply: null, variant, firstDraft: draft })
+}
+
+/** Primeros mensajes por alternativa, enviados o en camino: el siguiente negocio recibe la que va atrás. */
+function variantsInUse(): Partial<Record<MessageVariant, number>> {
+  const used: Partial<Record<MessageVariant, number>> = {}
+  for (const draft of listDrafts(['EN_CURSO', 'APROBADO', 'PROGRAMADO', 'ENVIADO'])) {
+    const variant = draft.strategy?.variant
+    if (draft.touch === 0 && draft.kind === 'CONTACTO' && variant) used[variant] = (used[variant] ?? 0) + 1
+  }
+  return used
 }
 
 /** Toque de seguimiento: mismo canal, misma estrategia y mismo paquete que el primer mensaje. */
@@ -181,6 +193,7 @@ async function composeTouch(state: LeadState, shared: Shared): Promise<boolean> 
       subject: last.channel === 'EMAIL' ? threadSubject(first.subject) : null,
     },
     reply: null,
+    variant: null,
   })
 }
 
@@ -217,6 +230,7 @@ async function composeReply(state: LeadState, shared: Shared): Promise<boolean> 
       subject: last.channel === 'EMAIL' ? threadSubject(inbound.subject ?? first.subject) : null,
       priceDefined: servicePackage.setupPriceCop !== null || servicePackage.monthlyPriceCop !== null,
     },
+    variant: null,
   })
 }
 
@@ -232,13 +246,15 @@ interface AttemptContext {
   signature: string
   touch: TouchContext | null
   reply: ReplyContext | null
+  /** Primer mensaje: la alternativa que le tocó. */
+  variant: MessageVariant | null
   /** El primer mensaje ya viene escrito junto con su enfoque: el primer intento no vuelve a llamar al redactor. */
   firstDraft?: Draft
 }
 
 /** Redactar → corregir → QA en código → revisor, hasta MAX_ATTEMPTS veces. */
 async function runAttempts(context: AttemptContext): Promise<boolean> {
-  const { record, dossier, markdown, channel, strategy, servicePackage, fact, guide, touch, reply } = context
+  const { record, dossier, markdown, channel, strategy, servicePackage, fact, guide, touch, reply, variant } = context
   const target = { channel }
   const shared = { guide, signature: context.signature }
   let previous: Draft | null = null
@@ -247,7 +263,7 @@ async function runAttempts(context: AttemptContext): Promise<boolean> {
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     const written = attempt === 1 && context.firstDraft ? context.firstDraft : await writeDraft({
       dossierMarkdown: markdown, businessName: dossier.businessName, channel: target.channel, strategy,
-      servicePackage, fact, guide: shared.guide, feedback, previous, touch, reply,
+      servicePackage, fact, guide: shared.guide, feedback, previous, touch, reply, variant,
     })
     const correction = await correctDraft(written)
     // Los toques y las respuestas por correo van en el mismo hilo: el asunto lo pone el código.
@@ -262,11 +278,12 @@ async function runAttempts(context: AttemptContext): Promise<boolean> {
         reply: reply !== null,
         strongGoogleMaps: dossier.googleMaps.strong,
         lowGoogleRating: dossier.googleMaps.level === 'NOTA_BAJA',
+        variant,
       }),
     ]
     // El QA en código es gratis: si ya encontró algo, no se gasta la llamada del revisor.
     const review = controlProblems.length === 0
-      ? await reviewDraft({ draft, channel: target.channel, dossierMarkdown: markdown, servicePackage, fact, guide: shared.guide, touch: touch?.number ?? 0, reply: reply !== null })
+      ? await reviewDraft({ draft, channel: target.channel, dossierMarkdown: markdown, servicePackage, fact, guide: shared.guide, touch: touch?.number ?? 0, reply: reply !== null, variant })
       : null
     reviews = review ? [review] : []
     const problems = review ? feedbackFrom(review) : controlProblems

@@ -9,6 +9,7 @@ import { DraftCard, PostponedItem } from './DraftCard'
 import { MessagePreview, SentCard, useMessageToggle } from './SentCard'
 import { OPERATOR_FILE_URL, useCancelScheduled, useOutbox, useRedraft, useRedraftAll, useResumeColdEmails, useRetryCrm, useStartComposition } from './outboxApi'
 import { formatColombia, type OutboxDraft } from './types'
+import { VariantStatsCard } from './VariantStatsCard'
 
 export function OutboxPage() {
   const { data, error, isPending } = useOutbox()
@@ -128,6 +129,8 @@ export function OutboxPage() {
 
       {replyFor && <ReplyForm draftId={replyFor.id} business={replyFor.business} onClose={() => setReplyFor(null)} />}
       {batchOpen && <BatchSentModal drafts={chatReady} onClose={() => setBatchOpen(false)} />}
+
+      <VariantStatsCard />
 
       {data.sentRecently.length > 0 && (
         <SentCard

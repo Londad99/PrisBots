@@ -2,28 +2,22 @@ import { ActionIcon, Alert, Anchor, Badge, Box, Button, Card, Collapse, CopyButt
 import { Check, CircleAlert, Copy, ExternalLink, Info, MoreHorizontal, RotateCcw, Send, X } from 'lucide-react'
 import { useState } from 'react'
 import { useDiscardDraft, useMarkSent, useOperatorMarkSent, useRedraft, useScheduleEmail } from './outboxApi'
-import { BusinessCardImage, ProposalImage } from './ProposalImage'
+import { ProposalImage } from './ProposalImage'
 import { CHANNEL_META, targetLabel, type OutboxDraft } from './types'
-
-/** El refresco (toque 2) por WhatsApp o Instagram va con la imagen de la propuesta. */
-const PROPOSAL_TOUCH = 2
 
 function badgeLabel(draft: OutboxDraft): string | null {
   if (draft.kind === 'RESPUESTA') return 'Respuesta con propuesta'
-  if (draft.touch === 0) return null
+  if (draft.touch === 0) return draft.strategy?.variant ? `Alternativa ${draft.strategy.variant}` : null
   return draft.touch === 3 ? 'Despedida' : `Seguimiento ${draft.touch}`
 }
 
-/** La imagen que va con el mensaje, si lleva: tarjeta, propuesta o PDF. */
+/** Desde el 2026-11-01 solo la respuesta lleva imagen (o PDF): el primer mensaje y los toques van sin ella. */
 function MessageImage({ draft }: { draft: OutboxDraft }) {
-  if (draft.kind === 'RESPUESTA') return <ProposalImage draft={draft} variant="RESPUESTA" format={draft.channel === 'EMAIL' ? 'pdf' : 'image'} />
-  if (draft.channel === 'EMAIL') return null
-  if (draft.touch === 0) return <BusinessCardImage draft={draft} />
-  if (draft.touch === PROPOSAL_TOUCH) return <ProposalImage draft={draft} variant="REFRESCO" format="image" />
-  return null
+  if (draft.kind !== 'RESPUESTA') return null
+  return <ProposalImage draft={draft} variant="RESPUESTA" format={draft.channel === 'EMAIL' ? 'pdf' : 'image'} />
 }
 
-const hasImage = (draft: OutboxDraft) => draft.kind === 'RESPUESTA' || (draft.channel !== 'EMAIL' && (draft.touch === 0 || draft.touch === PROPOSAL_TOUCH))
+const hasImage = (draft: OutboxDraft) => draft.kind === 'RESPUESTA'
 
 /**
  * Un mensaje aprobado: lo abres, lo pegas (con su imagen) y marcas «Ya lo envié».

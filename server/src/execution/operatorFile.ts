@@ -1,6 +1,5 @@
 import type { DraftRecord } from '../db/drafts.js'
 import { COLORS, prismondLogo } from '../proposal/brand.js'
-import { cardForDraft, hasCard } from '../proposal/cardForDraft.js'
 import { proposalForDraft } from '../proposal/forDraft.js'
 import { renderProposalImage } from '../proposal/image.js'
 
@@ -28,13 +27,11 @@ function chatLink(draft: Pick<DraftRecord, 'channel' | 'recipient'>): string {
   return draft.channel === 'WHATSAPP' ? `https://wa.me/${draft.recipient}` : `https://www.instagram.com/${draft.recipient}/`
 }
 
-/** La imagen que va con el mensaje: la tarjeta en el primero (si hay logo) o la propuesta en el refresco y la respuesta. */
+/** La imagen que va con el mensaje: desde el 2026-11-01 solo la propuesta de la respuesta (el primer mensaje y los toques van sin imagen). */
 async function imageFor(draft: DraftRecord): Promise<Buffer | null> {
   try {
-    if (hasCard(draft)) return (await cardForDraft(draft.id)).png
-    const variant = draft.kind === 'RESPUESTA' ? 'RESPUESTA' : draft.touch === 2 ? 'REFRESCO' : null
-    if (!variant) return null
-    const { content, logo } = await proposalForDraft(draft.id, variant)
+    if (draft.kind !== 'RESPUESTA') return null
+    const { content, logo } = await proposalForDraft(draft.id, 'RESPUESTA')
     return await renderProposalImage(content, logo)
   } catch {
     // Sin logo o sin estrategia: el mensaje va sin imagen.

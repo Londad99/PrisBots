@@ -64,13 +64,12 @@ test('QA: rechaza el mensaje real de NonnaPan por suponer un problema', () => {
 test('QA: un mensaje bueno de un negocio FUERTE pasa sin falsos positivos', () => {
   const body = [
     'Hola, equipo de NonnaPan, somos el Equipo Prismond y ayudamos a negocios de Colombia a vender más por internet.',
-    'Vimos que no tienes página web propia y que en Google Maps tienes 4,6 estrellas con 106 reseñas: ya tienes la confianza de tu barrio.',
-    'Con el Paquete Presencia Digital tendrás tu propia página con tu carta, tus fotos, tu horario y cómo llegar, para que quien te encuentre pida por WhatsApp el pan del desayuno la noche anterior.',
-    '¿Te parece si agendamos una llamada corta esta semana? En la consulta inicial, que es gratis, uno de nuestros ingenieros conoce cómo trabajas y te dice qué le conviene a NonnaPan.',
+    'Vimos que en Google Maps tienes 4,6 estrellas con 106 reseñas: ya tienes la confianza de tu barrio.',
+    '¿Los pedidos del pan del desayuno te llegan por WhatsApp la noche anterior?',
     'Si prefieres que no te escribamos más, avísanos.',
   ].join('\n')
   const problems = checkDeliverability(
-    { subject: 'Tu carta en internet, NonnaPan', body },
+    { subject: 'Una pregunta sobre NonnaPan', body },
     'EMAIL',
     { businessName: 'NonnaPan', contactName: null, strongGoogleMaps: true },
   )

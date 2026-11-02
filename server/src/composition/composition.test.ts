@@ -13,14 +13,19 @@ import { assistedLink } from './recipient.js'
 
 const words = (count: number) => Array.from({ length: count }, (_, index) => `palabra${index}`).join(' ')
 const OPT_OUT = 'Si no es de tu interés, no te volvemos a escribir.'
-/** Un mensaje de chat válido en 4 líneas con la salida amable dada. */
-const chat = (optOut: string, wordCount = 60) => `Hola, equipo de La Espiga.
-${words(wordCount - 15)}.
-¿Te parece si agendamos una llamada corta? Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros.
+const QUESTION = '¿Los pedidos te llegan por este mismo WhatsApp?'
+/** Un primer mensaje de chat válido (alternativa A) en 2 líneas, firmado por Ana. */
+const chat = (wordCount = 30) => `Hola, soy Ana, de Prismond 👋 ¿Hablo con La Espiga?
+${words(wordCount - 18)}. ${QUESTION}`
+/** Un primer correo válido, con la salida amable dada. */
+const email = (optOut: string) => `Hola, equipo de La Espiga.
+Somos el Equipo Prismond y ayudamos a negocios de Colombia a vender más por internet.
+${words(30)}.
+${QUESTION}
 ${optOut}`
 
 test('QA: aprueba un WhatsApp correcto y señala cada regla rota', () => {
-  const ok = { subject: null, body: chat(OPT_OUT) }
+  const ok = { subject: null, body: chat() }
   assert.deepEqual(checkDeliverability(ok, 'WHATSAPP', { businessName: 'La Espiga', contactName: null }), [])
 
   const bad = { subject: null, body: `${words(120)} visita www.prismond.com por solo $200.000 COP 😀😀 ¡¡¡` }
@@ -29,8 +34,25 @@ test('QA: aprueba un WhatsApp correcto y señala cada regla rota', () => {
   assert.ok(problems.some((problem) => problem.includes('enlaces')))
   assert.ok(problems.some((problem) => problem.includes('precios')))
   assert.ok(problems.some((problem) => problem.includes('emoji')))
-  assert.ok(problems.some((problem) => problem.includes('salida amable')))
+  assert.ok(problems.some((problem) => problem.includes('soy Ana')))
   assert.ok(problems.some((problem) => problem.includes('líneas cortas')))
+  // El primer mensaje por chat es una pregunta de una persona: no lleva salida amable.
+  assert.ok(!problems.some((problem) => problem.includes('salida amable')))
+})
+
+test('QA: el primer mensaje no presenta el paquete ni ofrece la consulta, y en el correo no escribe Ana', () => {
+  const pitch = chat().replace(QUESTION, 'Con el Paquete Presencia Digital tendrías tu página. ¿Agendamos una consulta gratis con un ingeniero?')
+  assert.ok(checkDeliverability({ subject: null, body: pitch }, 'WHATSAPP').some((problem) => problem.includes('No nombres el paquete')))
+  const asAna = email(OPT_OUT).replace('Somos el Equipo Prismond', 'Hola, soy Ana, de Prismond')
+  assert.ok(checkDeliverability({ subject: 'Una pregunta sobre La Espiga', body: asAna }, 'EMAIL').some((problem) => problem.includes('Equipo Prismond, no Ana')))
+})
+
+test('QA: la alternativa B ofrece el boceto sin que cuente como promesa de la consulta', () => {
+  const offer = `Hola, soy Ana, de Prismond 👋
+Hicimos un boceto de cómo se vería la carta de La Espiga en una página propia, con su logo. ¿Te lo envío por aquí? Sin compromiso.`
+  const context = { businessName: 'La Espiga', contactName: null }
+  assert.deepEqual(checkDeliverability({ subject: null, body: offer }, 'INSTAGRAM', { ...context, variant: 'B' }), [])
+  assert.ok(checkDeliverability({ subject: null, body: offer }, 'INSTAGRAM', { ...context, variant: 'A' }).some((problem) => problem.includes('cómo quedaría')))
 })
 
 test('QA: el mensaje nombra al negocio o a su contacto', () => {
@@ -66,33 +88,31 @@ test('QA: la consulta gratis con un ingeniero vale en cualquier orden y con sin�
   assert.ok(!offersFreeConsultation('¿Hablamos con uno de nuestros ingenieros esta semana?'))
 })
 
-test('QA: reconoce las formas habituales de la salida amable', () => {
+test('QA: reconoce las formas habituales de la salida amable del correo', () => {
   for (const optOut of [
     'Si prefieres que no te contactemos más, avísanos.',
     'si prefieres no recibir más mensajes, avísanos.',
     'Si no es de tu interés, no te volvemos a escribir.',
     'Si no deseas más contactos, avísanos.',
   ]) {
-    assert.deepEqual(checkDeliverability({ subject: null, body: chat(optOut) }, 'WHATSAPP'), [], optOut)
+    assert.deepEqual(checkDeliverability({ subject: 'Una pregunta sobre La Espiga', body: email(optOut) }, 'EMAIL'), [], optOut)
   }
+  const withoutOptOut = checkDeliverability({ subject: 'Una pregunta sobre La Espiga', body: email('') }, 'EMAIL')
+  assert.ok(withoutOptOut.some((problem) => problem.includes('salida amable')))
 })
 
 test('QA: bloquea jerga técnica, «solo» y la mezcla de tú con ustedes', () => {
   const problems = checkDeliverability(
-    {
-      subject: null,
-      body: chat('Si prefieres que no te escribamos más, avísanos.').replace(
-        'Te ofrecemos',
-        'Vimos que tienen linktree y venden solo por chat. Con una landing page y dominio propio tendrás más visibilidad online. Te ofrecemos',
-      ),
-    },
+    { subject: null, body: chat().replace(QUESTION, `Vimos que tienen linktree y venden solo por chat, sin landing page ni dominio online. ${QUESTION}`) },
     'WHATSAPP',
   )
   assert.ok(problems.some((problem) => problem.includes('landing') && problem.includes('dominio') && problem.includes('online')))
   assert.ok(problems.some((problem) => problem.includes('«solo»')))
   assert.ok(problems.some((problem) => problem.includes('ustedes')))
-  // «Paquete Presencia Digital» es el nombre del paquete, no jerga; «te» dentro de «internet» no cuenta como tuteo.
-  const clean = checkDeliverability({ subject: null, body: chat(OPT_OUT).replace('Te ofrecemos', 'Con el Paquete Presencia Digital, más gente te encuentra en internet. Te ofrecemos') }, 'WHATSAPP')
+  // «Presencia Digital» es el nombre de un paquete, no jerga; «te» dentro de «internet» no cuenta como tuteo.
+  const named = checkDeliverability({ subject: null, body: chat().replace(QUESTION, `Presencia Digital. ${QUESTION}`) }, 'WHATSAPP')
+  assert.ok(!named.some((problem) => problem.includes('técnico')))
+  const clean = checkDeliverability({ subject: null, body: chat().replace(QUESTION, `Más gente te encuentra en internet. ${QUESTION}`) }, 'WHATSAPP')
   assert.deepEqual(clean, [])
 })
 
@@ -106,7 +126,7 @@ test('el priorizador no gasta el cupo en negocios con respuesta muy baja', () =>
 })
 
 test('QA: el asunto del correo es corto y sin palabras de spam', () => {
-  const body = `Hola, Marta. ${words(100)}. ¿Te parece si agendamos una llamada corta? Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros. ${OPT_OUT}`
+  const body = email(OPT_OUT)
   assert.deepEqual(checkDeliverability({ subject: 'Una idea para La Espiga', body }, 'EMAIL'), [])
   const problems = checkDeliverability({ subject: 'OFERTA GRATIS para tu negocio hoy mismo ya', body }, 'EMAIL')
   assert.ok(problems.some((problem) => problem.includes('Asunto largo')))
@@ -115,17 +135,15 @@ test('QA: el asunto del correo es corto y sin palabras de spam', () => {
 })
 
 test('QA: el cierre debe ser una pregunta fácil de contestar', () => {
-  const withoutQuestion = `Hola, equipo de La Espiga.
-${words(40)}.
-Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros.
-${OPT_OUT}`
+  const withoutQuestion = `Hola, soy Ana, de Prismond. Vi que La Espiga tiene muy buenas reseñas.
+${words(15)}. Los pedidos te llegan por este mismo WhatsApp.`
   const problems = checkDeliverability(
     { subject: null, body: withoutQuestion },
     'WHATSAPP',
     { businessName: 'La Espiga', contactName: null },
   )
   assert.ok(problems.some((problem) => problem.includes('pregunta')))
-  assert.deepEqual(checkDeliverability({ subject: null, body: chat(OPT_OUT) }, 'WHATSAPP', { businessName: 'La Espiga', contactName: null }), [])
+  assert.deepEqual(checkDeliverability({ subject: null, body: chat() }, 'WHATSAPP', { businessName: 'La Espiga', contactName: null }), [])
 })
 
 test('el revisor: decide el código por las notas y lo inventado, y el rechazo da correcciones concretas', () => {

@@ -1,5 +1,5 @@
 import { crm } from '../crm/crmClient.js'
-import { getDraft, listDrafts, sentThread, updateDraft, type DraftRecord } from '../db/drafts.js'
+import { getDraft, listDrafts, sentThread, unsentDraftsFor, updateDraft, type DraftRecord } from '../db/drafts.js'
 import { getLeadState, logLeadEvent, saveLeadState, type LeadStage } from '../db/leadState.js'
 
 /**
@@ -161,6 +161,37 @@ export function discardDraft(draftId: number): DraftRecord {
   if (state) saveLeadState({ ...state, stage: 'DESCARTADO', updatedAt: new Date().toISOString() })
   logLeadEvent(draft.leadId, 'tú', 'DESCARTADO', { draftId })
   return discarded
+}
+
+/** Mientras dura la secuencia de toques: después de esto ya respondió o terminó. */
+const IN_SEQUENCE: LeadStage[] = ['CONTACTADO', 'SEGUIMIENTO_PENDIENTE', 'LISTO_PARA_ENVIAR', 'APLAZADO']
+
+export function canMarkNotSeen(draft: Pick<DraftRecord, 'channel' | 'status'>, stage: LeadStage | null): boolean {
+  return draft.channel === 'INSTAGRAM' && draft.status === 'ENVIADO' && stage !== null && IN_SEQUENCE.includes(stage)
+}
+
+/**
+ * «No lo ha visto»: el mensaje de Instagram sigue como solicitud sin abrir. No se le mandan los
+ * toques (decisión del 2026-11-01): se descartan los pendientes y termina la secuencia.
+ */
+export async function markNotSeen(draftId: number): Promise<DraftRecord> {
+  const draft = getDraft(draftId)
+  if (!draft) throw new SendError('El mensaje no existe.', 404)
+  const state = getLeadState(draft.leadId)
+  if (!state || !canMarkNotSeen(draft, state.stage)) {
+    throw new SendError('Solo se marca un mensaje de Instagram enviado a un negocio que todavía no ha respondido.', 409)
+  }
+  for (const pending of unsentDraftsFor(draft.leadId)) updateDraft({ ...pending, status: 'DESCARTADO', error: 'No vio el primer mensaje' })
+  saveLeadState({ ...state, stage: 'SIN_RESPUESTA', updatedAt: new Date().toISOString() })
+  logLeadEvent(draft.leadId, 'tú', 'NO_LO_VIO', { draftId })
+  await crm
+    .post(`/api/leads/${draft.leadId}/interactions`, {
+      type: 'OTRO',
+      subject: 'No vio el mensaje (PrisBots)',
+      description: 'El mensaje de Instagram sigue sin abrir: PrisBots no le enviará seguimientos.',
+    })
+    .catch(() => undefined)
+  return draft
 }
 
 /** «Redactar de nuevo todos»: lo que está en «Para enviar» y lo aplazado vuelve a la cola del piloto. */

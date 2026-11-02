@@ -1,4 +1,5 @@
 import type { Channel } from '../db/leadState.js'
+import type { MessageVariant } from './variants.js'
 import type { Draft } from './writer.js'
 
 /**
@@ -9,12 +10,12 @@ import type { Draft } from './writer.js'
 type Limits = Record<Exclude<Channel, 'NONE'>, { min: number; max: number }>
 
 /** Palabras por canal y por toque (contenido/mensaje.md y contenido/seguimiento.md). Índice = número de toque. */
-const FIRST_MESSAGE_LIMITS: Limits = { EMAIL: { min: 90, max: 160 }, WHATSAPP: { min: 60, max: 110 }, INSTAGRAM: { min: 60, max: 110 } }
+const FIRST_MESSAGE_LIMITS: Limits = { EMAIL: { min: 40, max: 90 }, WHATSAPP: { min: 15, max: 45 }, INSTAGRAM: { min: 15, max: 45 } }
 const LIMITS_BY_TOUCH: Limits[] = [
   FIRST_MESSAGE_LIMITS,
-  { EMAIL: { min: 40, max: 90 }, WHATSAPP: { min: 30, max: 70 }, INSTAGRAM: { min: 30, max: 70 } },
-  { EMAIL: { min: 60, max: 120 }, WHATSAPP: { min: 40, max: 90 }, INSTAGRAM: { min: 40, max: 90 } },
-  { EMAIL: { min: 30, max: 70 }, WHATSAPP: { min: 25, max: 60 }, INSTAGRAM: { min: 25, max: 60 } },
+  { EMAIL: { min: 40, max: 90 }, WHATSAPP: { min: 20, max: 55 }, INSTAGRAM: { min: 20, max: 55 } },
+  { EMAIL: { min: 40, max: 90 }, WHATSAPP: { min: 20, max: 50 }, INSTAGRAM: { min: 20, max: 50 } },
+  { EMAIL: { min: 25, max: 60 }, WHATSAPP: { min: 15, max: 45 }, INSTAGRAM: { min: 15, max: 45 } },
 ]
 /** Respuesta a quien mostró interés (contenido/respuesta.md). */
 const REPLY_LIMITS: Limits = { EMAIL: { min: 60, max: 150 }, WHATSAPP: { min: 40, max: 100 }, INSTAGRAM: { min: 40, max: 100 } }
@@ -81,6 +82,7 @@ const BOT_PATTERN = /\b(soy un bot|somos bots|inteligencia artificial|asistente 
 const OPT_OUT_PATTERN = new RegExp(
   [
     /no (te|les) (volvemos|volveremos|vuelvo|volver[eé]) a (escribir|contactar)/.source,
+    /no (te|les) (escribo|escribimos|escribiremos) m[aá]s/.source,
     /(prefier|dese|quier)\S*\s+(que\s+)?no\b/.source,
     /no\s+(\S+\s+){0,3}m[aá]s\s+(mensajes|contactos|correos)/.source,
     /dejar de recibir/.source,
@@ -90,8 +92,12 @@ const OPT_OUT_PATTERN = new RegExp(
   'i',
 )
 const OPT_OUT_EXAMPLE = '«Si prefieres que no te escribamos más, avísanos.»'
-/** WhatsApp e Instagram: el mensaje se lee mejor en 3 o 4 líneas cortas (contenido/mensaje.md). */
-const CHAT_MIN_LINES = 3
+/** WhatsApp e Instagram: el primer mensaje va en 2 o 3 líneas cortas (contenido/mensaje.md). */
+const CHAT_MIN_LINES = 2
+/** En el chat escribe Ana (decisión del 2026-11-01); en el correo, el Equipo Prismond. */
+const ANA_PATTERN = /\bsoy ana\b/i
+/** Lo que desde el 2026-11-01 va solo en la respuesta: el paquete y la consulta. */
+const OFFER_PATTERN = /\bpaquete\b|\bconsulta\b|\bingenier/i
 const EMOJI_PATTERN = /\p{Extended_Pictographic}/gu
 
 export function countWords(text: string): number {
@@ -166,6 +172,21 @@ export interface QaContext {
   strongGoogleMaps?: boolean
   /** Menos de 4★: no se menciona la nota. */
   lowGoogleRating?: boolean
+  /** Primer mensaje: la alternativa que le tocó (la B ofrece el boceto de su página). */
+  variant?: MessageVariant | null
+}
+
+/** Quién escribe y qué no va todavía: el primer mensaje y los toques solo abren la conversación. */
+function conversationProblems(draft: Draft, channel: Exclude<Channel, 'NONE'>, touch: number): string[] {
+  const problems: string[] = []
+  if (channel === 'EMAIL' && ANA_PATTERN.test(draft.body)) problems.push('En el correo escribe el Equipo Prismond, no Ana.')
+  if (channel !== 'EMAIL' && touch === 0 && !(ANA_PATTERN.test(draft.body) && /prismond/i.test(draft.body))) {
+    problems.push('Empieza con «Hola, soy Ana, de Prismond».')
+  }
+  if (OFFER_PATTERN.test(draft.body)) {
+    problems.push('No nombres el paquete ni ofrezcas la consulta: eso va cuando responda. Sigue la alternativa o el toque de la guía.')
+  }
+  return problems
 }
 
 export function checkDeliverability(draft: Draft, channel: Exclude<Channel, 'NONE'>, context?: QaContext): string[] {
@@ -177,7 +198,7 @@ export function checkDeliverability(draft: Draft, channel: Exclude<Channel, 'NON
   }
   // Las líneas separadas solo se exigen al primer mensaje: los toques son tan cortos que caben en una o dos.
   if (channel !== 'EMAIL' && touch === 0 && !reply && draft.body.split('\n').filter((line) => line.trim()).length < CHAT_MIN_LINES) {
-    problems.push('Separa el mensaje en 3 o 4 líneas cortas, con un salto de línea entre cada parte.')
+    problems.push('Separa el mensaje en 2 o 3 líneas cortas, con un salto de línea entre cada parte.')
   }
   const words = countWords(draft.body)
   const { min, max } = (reply ? REPLY_LIMITS : (LIMITS_BY_TOUCH[touch] ?? FIRST_MESSAGE_LIMITS))[channel]
@@ -219,16 +240,19 @@ export function checkDeliverability(draft: Draft, channel: Exclude<Channel, 'NON
     problems.push('No menciones su calificación ni sus reseñas de Google: es baja, y abrir con eso no ayuda.')
   }
   if (BOT_PATTERN.test(draft.body)) problems.push('No se menciona que el mensaje lo escribe un bot o una IA.')
-  if (!reply && promisesToShowThePage(draft.body)) {
-    problems.push('La consulta es para conocer su negocio y decirle qué le conviene: no prometas mostrarle su página ni «cómo quedaría».')
+  // La B ofrece el boceto («cómo se vería la carta…»): ahí no es una promesa de la consulta.
+  if (!reply && context?.variant !== 'B' && promisesToShowThePage(draft.body)) {
+    problems.push('No prometas mostrarle su página ni «cómo quedaría»: todavía no existe.')
   }
-  if ((reply || touch !== FAREWELL_TOUCH) && !offersFreeConsultation(draft.body)) {
-    problems.push('La llamada a la acción debe ofrecer la consulta inicial gratis con uno de nuestros ingenieros.')
+  if (reply) {
+    if (!offersFreeConsultation(draft.body)) problems.push('La llamada a la acción debe ofrecer la consulta inicial gratis con uno de nuestros ingenieros.')
+  } else {
+    problems.push(...conversationProblems(draft, channel, touch))
   }
   if ((reply || touch !== FAREWELL_TOUCH) && !QUESTION_PATTERN.test(draft.body)) {
-    problems.push('El cierre debe ser una pregunta fácil de contestar («¿Te parece si agendamos una llamada corta?»), no una afirmación.')
+    problems.push('Cierra con una pregunta fácil de contestar, no con una afirmación.')
   }
-  if (!reply && !OPT_OUT_PATTERN.test(draft.body)) {
+  if (!reply && channel === 'EMAIL' && !OPT_OUT_PATTERN.test(draft.body)) {
     problems.push(`Falta la salida amable al final, por ejemplo ${OPT_OUT_EXAMPLE}`)
   }
   if ((draft.body.match(EMOJI_PATTERN) ?? []).length > 1) problems.push('Máximo un emoji.')

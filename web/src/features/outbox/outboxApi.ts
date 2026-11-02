@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { JobState } from '@/components/JobProgress'
 import { api, type ApiError } from '@/lib/api'
-import type { OutboxDraft, OutboxResponse } from './types'
+import type { OutboxDraft, OutboxResponse, VariantResult } from './types'
 
 const POLL_MS = 3_000
 
@@ -50,4 +50,11 @@ export function useOperatorMarkSent() {
 }
 
 export const OPERATOR_FILE_URL = '/api/outbox/operator.html'
+export const useMarkNotSeen = () => useOutboxMutation<number, OutboxDraft>((id) => api.post<OutboxDraft>(`/outbox/${id}/not-seen`))
+
+/** Respuestas por alternativa del primer mensaje; se invalida con todo lo de «outbox». */
+export function useVariantStats() {
+  return useQuery<VariantResult[], ApiError>({ queryKey: ['outbox', 'variants'], queryFn: () => api.get<VariantResult[]>('/outbox/variants') })
+}
+
 export const useDiscardDraft = () => useOutboxMutation<number, OutboxDraft>((id) => api.post<OutboxDraft>(`/outbox/${id}/discard`))

@@ -29,8 +29,10 @@ function inbound(leadId: number, receivedAt: string, classification: 'INTERESADO
 test('QA de la respuesta: sin salida amable, con la consulta y sin precios escritos', () => {
   const body = `Hola, equipo de La Espiga. Gracias por responder. ${words(40)}. Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros: ¿qué día te queda bien?`
   assert.deepEqual(checkDeliverability({ subject: null, body }, 'WHATSAPP', replyContext), [])
-  // Sin el contexto de respuesta, el mismo texto pediría la salida amable.
-  assert.ok(checkDeliverability({ subject: null, body }, 'WHATSAPP', { businessName: 'La Espiga', contactName: null, touch: 1 }).some((p) => p.includes('salida amable')))
+  // Sin el contexto de respuesta, un toque por correo pediría la salida amable y no ofrecería la consulta.
+  const asTouch = checkDeliverability({ subject: 'Re: Hola', body }, 'EMAIL', { businessName: 'La Espiga', contactName: null, touch: 1 })
+  assert.ok(asTouch.some((p) => p.includes('salida amable')))
+  assert.ok(asTouch.some((p) => p.includes('ofrezcas la consulta')))
 
   const withPrice = `${body} La inversión es de $300.000 al mes.`
   assert.ok(checkDeliverability({ subject: null, body: withPrice }, 'WHATSAPP', replyContext).some((p) => p.includes('la inversión va en la propuesta')))

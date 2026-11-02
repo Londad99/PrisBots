@@ -1,6 +1,7 @@
 import { Badge, Button, Card, Group, SegmentedControl, Stack, Text, Title } from '@mantine/core'
 import { Eye, EyeOff } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { useMarkNotSeen } from './outboxApi'
 import { CHANNEL_META, CRM_PENDING_PREFIX, formatColombia, type OutboxDraft } from './types'
 
 /** El mensaje tal cual salió o saldrá: asunto, cuerpo y firma. */
@@ -74,6 +75,7 @@ export function SentCard({ drafts, onReply, crmPending }: { drafts: OutboxDraft[
 
 function SentRow({ draft, onReply, crmPending }: { draft: OutboxDraft; onReply: () => void; crmPending: ReactNode }) {
   const { open, button } = useMessageToggle('Ver mensaje')
+  const notSeen = useMarkNotSeen()
   return (
     <Stack gap="xs" py={6} style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}>
       <Group justify="space-between" wrap="wrap">
@@ -94,11 +96,21 @@ function SentRow({ draft, onReply, crmPending }: { draft: OutboxDraft; onReply: 
         </div>
         <Group gap={6} wrap="wrap" justify="flex-end">
           {button}
+          {draft.canMarkNotSeen && (
+            <Button size="compact-sm" variant="default" loading={notSeen.isPending} onClick={() => notSeen.mutate(draft.id)}>
+              No lo ha visto
+            </Button>
+          )}
           <Button size="compact-sm" variant="light" onClick={onReply}>
             Registrar respuesta
           </Button>
         </Group>
       </Group>
+      {notSeen.error && (
+        <Text size="xs" c="red">
+          {notSeen.error.message}
+        </Text>
+      )}
       {open && <MessagePreview draft={draft} />}
     </Stack>
   )

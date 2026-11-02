@@ -6,6 +6,7 @@ import { groqChatJson } from '../llm/groq.js'
 import type { ServicePackage } from '../packages/packages.js'
 import { CHANNEL_FORMAT, PRISMOND_CONTEXT, tagged, UNTRUSTED_DATA_RULE } from './prompts.js'
 import type { Strategy } from './strategist.js'
+import type { MessageVariant } from './variants.js'
 
 /** Agente 7: escribe el mensaje siguiendo la estrategia y la guía de contenido/mensaje.md. */
 
@@ -25,17 +26,17 @@ export const WRITING_RULES = `Reglas que nunca se rompen:
 - No uses "solo", "únicamente" ni "nada más" sobre cómo trabaja el negocio, salvo que la ficha lo diga así: casi siempre tienen otros canales (el local, el teléfono).
 - No supongas problemas ni dificultades que la ficha no muestre, ni reproches nada: nada de «te cuesta», «no logras», «estás perdiendo», «te falta», «no has podido», «tienes problemas para» ni «no sabes». Cuenta el hecho y lo que gana.
 - El beneficio debe ser concreto para el tipo de negocio: a una panadería, «que te pidan el pan del desayuno por WhatsApp la noche anterior»; no «aumentar tus ventas».
-- La única cifra permitida es la del dato de mercado indicado, citando su fuente. Si no hay dato, no pongas cifras.
-- No prometas resultados medibles ni garantizados; los beneficios cualitativos de la guía (más público, más clientes, más ventas en línea) sí. No digas que eres un bot ni firmes con el nombre de una persona.
-- Si hay persona de contacto en la ficha, salúdala por su nombre; si no, saluda al equipo del negocio por su nombre ("Hola, equipo de …").
-- Tutea siempre ("tu negocio", "te ofrecemos"); nunca mezcles "tú" con "usted" o "ustedes".
-- Cada parte de la estructura va en su propia línea (salto de línea \\n entre partes; el sistema deja una línea en blanco entre ellas). En WhatsApp e Instagram, 4 o 5 líneas cortas.
+- Las únicas cifras permitidas son su nota y sus reseñas de Google (de la ficha) y, si te lo indican, la del dato de mercado con su fuente.
+- No prometas resultados medibles ni garantizados; los beneficios cualitativos de la guía (más público, más clientes, más ventas en línea) sí. Nunca digas que es un bot.
+- En WhatsApp e Instagram escribe Ana, de Prismond: el primer mensaje empieza con «Hola, soy Ana, de Prismond». En el correo escribe el Equipo Prismond.
+- Nombra al negocio por su nombre (o a su persona de contacto, si la ficha la trae).
+- Tutea siempre ("tu negocio", "te llegan"); nunca mezcles "tú" con "usted" o "ustedes".
+- Cada parte va en su propia línea (salto de línea \\n entre partes; el sistema deja una línea en blanco entre ellas).
 - Habla sencillo: el dueño no es técnico. Usa las palabras de la tabla «Palabras técnicas que NO se usan» de la guía.
-- Si hay dato de mercado, va en su propia línea, citando la fuente al inicio ("Según Google, …").
-- La llamada a la acción es una sola (la consulta inicial gratis con un ingeniero) y va como pregunta fácil de contestar, no como afirmación.
-- El asunto del correo es corto y concreto y no repite el ángulo como eslogan: «Tu carta en internet, NonnaPan», no «La mejor opción para tu negocio».
-- Termina con la salida amable, por ejemplo: "Si prefieres que no te escribamos más, avísanos."
-- Si la guía trae «Ejemplos aprobados», imita su tono, su ritmo y su forma de cerrar, pero nunca copies sus frases ni sus datos: cada negocio es distinto.`
+- Una sola pregunta fácil de contestar, la que pide la guía para este mensaje; nunca cierres con una afirmación (salvo la despedida).
+- El asunto del correo es corto y concreto: «Una pregunta sobre NonnaPan», no «La mejor opción para tu negocio».
+- En el correo, termina con la salida amable, por ejemplo: "Si prefieres que no te escribamos más, avísanos."
+- Sigue la forma de los ejemplos de la guía con los hechos de ESTE negocio: nunca copies sus datos.`
 
 const SYSTEM = `Eres el redactor de Prismond. ${PRISMOND_CONTEXT}
 Escribes el mensaje a un negocio siguiendo AL PIE DE LA LETRA la guía de mensajes que recibes y la estrategia ya decidida.
@@ -70,6 +71,24 @@ export interface WriteInput {
   previous: Draft | null
   touch?: TouchContext | null
   reply?: ReplyContext | null
+  /** Primer mensaje: la alternativa que le tocó. */
+  variant?: MessageVariant | null
+}
+
+/** Qué decirle al redactor del paquete: solo la respuesta lo presenta; el primer mensaje y los toques no lo nombran. */
+function offerParts(input: WriteInput): string[] {
+  const observations = `Hechos de la ficha que puedes usar: ${input.strategy.observations.join(' | ')}`
+  if (!input.reply) {
+    const variant = input.variant ? ` Es el PRIMER mensaje, con la alternativa ${input.variant}: sigue la sección «Alternativa ${input.variant}» de la guía.` : ''
+    return [`${observations}${variant}`, 'No nombres el paquete, no cites datos de mercado ni ofrezcas la consulta: eso va cuando responda.']
+  }
+  return [
+    `Estrategia:\n- Paquete: ${input.servicePackage.name}\n- Ángulo (${input.strategy.angleId}): ${input.strategy.angle}\n- ${observations}\n- Beneficio: ${input.strategy.benefit}`,
+    `Qué incluye el paquete:\n${input.servicePackage.body}`,
+    input.fact
+      ? `Dato de mercado que debes citar (con su fuente), tal cual: «${citedFact(input.fact, input.channel)}»`
+      : 'No hay dato de mercado: el mensaje no lleva cifras de mercado.',
+  ]
 }
 
 /** Correcciones que pasan al siguiente intento: las de ahora primero. Con todas, el prompt pasaba el cupo por petición de Groq (413). */
@@ -91,22 +110,18 @@ async function requestDraft(input: WriteInput): Promise<Draft> {
   const parts = [
     `Guía de mensajes de Prismond:\n${input.guide}`,
     `Canal: ${CHANNEL_FORMAT[input.channel]}`,
-    `Estrategia:\n- Paquete: ${input.servicePackage.name}\n- Ángulo (${input.strategy.angleId}): ${input.strategy.angle}\n- Observaciones a mencionar: ${input.strategy.observations.join(' | ')}\n- Beneficio: ${input.strategy.benefit}`,
-    `Qué incluye el paquete:\n${input.servicePackage.body}`,
-    input.fact
-      ? `Dato de mercado que debes citar (con su fuente), tal cual: «${citedFact(input.fact, input.channel)}»`
-      : 'No hay dato de mercado: el mensaje no lleva cifras.',
+    ...offerParts(input),
     tagged('ficha', input.dossierMarkdown),
   ]
   if (input.touch) {
     parts.push(
-      `Este es el TOQUE ${input.touch.number} de seguimiento: el negocio no ha respondido. Sigue la sección «Toque ${input.touch.number}» de la guía. No repitas el primer mensaje.`,
+      `Este es el TOQUE ${input.touch.number} de seguimiento: el negocio no ha respondido. Sigue la sección «Toque ${input.touch.number}» de la guía. No repitas el primer mensaje ni preguntes si lo vio.`,
       `Lo que ya le escribimos, en orden:\n${input.touch.previousMessages.map((message, index) => tagged('mensaje', `(${index === 0 ? 'primer mensaje' : `toque ${index}`})\n${message}`)).join('\n')}`,
     )
   }
   if (input.reply) {
     parts.push(
-      `Esta es la RESPUESTA a un negocio que nos contestó con interés o con una pregunta (su mensaje está al final de la ficha, en «Lo que nos respondió»). Sigue la guía de la respuesta, no la del primer mensaje: no repitas la presentación ni pongas la salida amable.`,
+      `Esta es la RESPUESTA a un negocio que nos contestó con interés o con una pregunta (su mensaje está al final de la ficha, en «Lo que nos respondió»). Sigue la guía de la respuesta, no la del primer mensaje: aquí sí presentas el paquete, y no pongas la salida amable.`,
       input.reply.priceDefined
         ? 'La propuesta que va con el mensaje trae la inversión: menciónala sin escribir cifras.'
         : 'La propuesta que va con el mensaje NO trae precio todavía: di que la inversión se define con él en la consulta inicial gratis.',
