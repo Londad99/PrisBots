@@ -46,7 +46,7 @@ Punto de partida (2026-11-01): 48 negocios contactados (17 WhatsApp, 22 Instagra
    - Un tablero por nicho muestra contactados, respuestas, interesados y anticipos, y el resultado. Usa el mismo conteo de respuestas que la prueba A/B/C.
    - El primer nicho se elige aparte, cuando lo demás esté funcionando.
 9. **Primeros nichos (2026-11-02):** se prueba uno a la vez.
-   - **Primero, consultorios odontológicos:** «Agenda y recordatorios por WhatsApp» (`paquetes/agenda-odontologia.md`, en «Borrador»). Recordatorio la víspera, el paciente confirma con «SÍ» o «NO» y, si cancela, se le ofrece otra hora. Precio: $150.000 al mes, sin pago inicial; los primeros 10 consultorios pagan $100.000 al mes, fijo durante 12 meses (precio de lanzamiento).
+   - **Primero, consultorios odontológicos:** «Agenda y recordatorios por WhatsApp» (`paquetes/agenda-odontologia.md`, en «Probando» desde el 2026-11-02; la categoría la crea la migración V24 del CRM). Recordatorio la víspera, el paciente confirma con «SÍ» o «NO» y, si cancela, se le ofrece otra hora. Precio: $150.000 al mes, sin pago inicial; los primeros 10 consultorios pagan $100.000 al mes, fijo durante 12 meses (precio de lanzamiento).
    - **Después, restaurantes y panaderías:** «pedidos por adelantado» desde su página al WhatsApp, aprovechando los negocios de comida que ya se prospectan.
    - Para más adelante: barberías y peluquerías (ticket bajo y competencia de Fresha y Booksy), veterinarias y talleres.
    - Datos: recordar la cita por mensaje sube la asistencia del 67,8 % al 78,6 % (revisión Cochrane); el 87,5 % de las mipymes vende por WhatsApp. No hay cifras por rubro en Colombia: la prueba de Labs es la que decide.

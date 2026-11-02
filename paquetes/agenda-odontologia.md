@@ -20,7 +20,7 @@ nicho:
     - consultorios odontológicos
     - odontólogos
     - clínicas dentales
-  estado: BORRADOR
+  estado: PROBANDO
   cupoDiario: 10
 ---
 ## Incluye
