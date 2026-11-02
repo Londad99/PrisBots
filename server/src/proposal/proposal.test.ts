@@ -26,6 +26,7 @@ const servicePackage: ServicePackage = {
   body: '',
   clientItems: ['Tu propia página web', 'Tu perfil en Google Maps', 'Tus redes al día', 'Un informe mensual', 'Sobra'],
   benefits: ['Que te encuentren en Google', 'Más clientes en tu local', 'Imagen profesional', 'Sobra'],
+  niche: null,
 }
 const strategy: Strategy = {
   packageId: 'presencia-digital',

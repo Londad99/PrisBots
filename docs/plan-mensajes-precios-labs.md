@@ -67,7 +67,8 @@ Punto de partida (2026-11-01): 48 negocios contactados (17 WhatsApp, 22 Instagra
   - Lo pedido: En «Paquetes»: la mensualidad de Presencia Digital, los tres niveles del Plan de redes con sus extras, el primer mes igual al Básico, y las condiciones (12 meses mínimo y qué pasa si cancela).
 - [x] **Parte C: imágenes** (hecha el 2026-11-02). El boceto va en la respuesta por chat, antes de la propuesta; la imagen de Google, en el día 7 y solo si no tiene página propia; la tarjeta vieja se quitó. La alternativa B entró al reparto.
   - Lo pedido: El boceto de la página en un celular (sin Groq), que reemplaza la tarjeta de hoy, y la imagen de su búsqueda en Google para el seguimiento del día 7.
-- **Parte D: Labs.** La sección, los paquetes de nicho, el reparto del cupo y el tablero con la regla 100/150 y 3 anticipos.
+- [x] **Parte D: Labs** (hecha el 2026-11-02). Un nicho es un paquete con la sección «nicho» (plantilla en `docs/plantilla-nicho.md`). En «Probando» se busca primero en Google Maps, sus negocios se reconocen por la categoría del CRM y tienen su propio cupo, y solo se les ofrece su producto. La pestaña «Labs» muestra el avance, los anticipos (los anotas tú) y lo que dice la regla; la etapa la cambias tú. Falta elegir el primer nicho.
+  - Lo pedido: La sección, los paquetes de nicho, el reparto del cupo y el tablero con la regla 100/150 y 3 anticipos.
 
 ### Qué no cambia
 

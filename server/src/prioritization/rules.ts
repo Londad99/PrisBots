@@ -88,6 +88,8 @@ export function selectForToday(
   states: LeadState[],
   quotas: DailyQuotas,
   minResponseScore = 0,
+  /** Lo que queda hoy a cada nicho de Labs en prueba (id del paquete → negocios). */
+  nicheQuotas: Record<string, number> = {},
 ): Map<number, 'SELECCIONADO' | 'EN_ESPERA'> {
   // Los aplazados (4 intentos rechazados) van al final de la cola.
   const postponedLast = (state: LeadState) => (state.stage === 'APLAZADO' ? 1 : 0)
@@ -98,9 +100,22 @@ export function selectForToday(
         postponedLast(a) - postponedLast(b) || (b.priorityScore ?? 0) - (a.priorityScore ?? 0) || a.leadId - b.leadId,
     )
   const remaining = { ...quotas }
+  const nicheRemaining = { ...nicheQuotas }
   const result = new Map<number, 'SELECCIONADO' | 'EN_ESPERA'>()
   for (const state of ranked) {
     const group = state.channel === 'EMAIL' ? 'email' : 'assisted'
+    const niche = state.likelyPackage !== null && state.likelyPackage in nicheRemaining ? state.likelyPackage : null
+    if (niche !== null) {
+      // El nicho tiene su propio cupo y la prueba necesita a todos (sin el mínimo de respuesta);
+      // un correo sigue respetando el calentamiento del correo.
+      const fits = (nicheRemaining[niche] ?? 0) > 0 && (group !== 'email' || remaining.email > 0)
+      if (fits) {
+        nicheRemaining[niche] = (nicheRemaining[niche] ?? 0) - 1
+        if (group === 'email') remaining.email--
+      }
+      result.set(state.leadId, fits ? 'SELECCIONADO' : 'EN_ESPERA')
+      continue
+    }
     // Con una probabilidad de respuesta muy baja no se gasta el cupo: espera a la próxima puntuación.
     if (remaining[group] > 0 && (state.responseScore ?? 0) >= minResponseScore) {
       remaining[group]--
@@ -110,6 +125,11 @@ export function selectForToday(
     }
   }
   return result
+}
+
+/** Lo que queda hoy a cada nicho: su cupo menos sus mensajes enviados hoy o esperando en la bandeja. */
+export function remainingNicheQuotas(niches: Array<{ id: string; dailyQuota: number }>, used: Array<Pick<DraftRecord, 'packageId'>>): Record<string, number> {
+  return Object.fromEntries(niches.map((niche) => [niche.id, Math.max(niche.dailyQuota - used.filter((draft) => draft.packageId === niche.id).length, 0)]))
 }
 
 /** Lo que queda del cupo de hoy: se descuentan los enviados hoy y los que ya esperan en la bandeja. */

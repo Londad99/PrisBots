@@ -19,6 +19,8 @@ export interface ServicePackage {
   idealFor: string[]
   notRecommendedIf: string[]
   body: string
+  /** Prismond Labs: su prueba se ve en la pestaña «Labs». */
+  niche: { category: string; state: string } | null
 }
 
 export interface PackageOption {

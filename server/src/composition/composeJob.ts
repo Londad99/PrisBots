@@ -16,7 +16,7 @@ import { runReceptor } from '../intake/receptor.js'
 import { BackgroundJob } from '../jobs/backgroundJob.js'
 import { colombiaClock } from '../llm/groq.js'
 import { budgetPausedUntil, COST } from '../llm/dailyBudget.js'
-import { loadPackages, type ServicePackage } from '../packages/packages.js'
+import { loadAllPackages, loadPackages, type ServicePackage } from '../packages/packages.js'
 import { threadSubject } from '../sequence/rules.js'
 import { recipientFor } from './recipient.js'
 
@@ -32,6 +32,8 @@ export const MAX_ATTEMPTS = 2
 
 interface Shared {
   packages: ServicePackage[]
+  /** Nichos de Labs: solo se les ofrecen a sus negocios, con su guía sumada a la general. */
+  niches: ServicePackage[]
   facts: MarketFact[]
   guide: string
   followUpGuide: string
@@ -63,12 +65,13 @@ export function startComposition(options: { leadIds?: number[] } = {}): boolean 
     const queue = options.leadIds ? pending.filter((state) => options.leadIds?.includes(state.leadId)) : pending
     if (queue.length === 0) return
     const needsReceptor = queue.some((state) => state.stage === 'SELECCIONADO')
-    const [entries, packages, facts, guide, followUpGuide, replyGuide, signature] = await Promise.all([
-      needsReceptor ? runReceptor() : Promise.resolve([]), loadPackages(), loadMarketFacts(), loadMessageGuide(),
+    const [entries, packages, allPackages, facts, guide, followUpGuide, replyGuide, signature] = await Promise.all([
+      needsReceptor ? runReceptor() : Promise.resolve([]), loadPackages(), loadAllPackages(), loadMarketFacts(), loadMessageGuide(),
       loadFollowUpGuide(), loadReplyGuide(), emailSignature(),
     ])
     const dossiers = new Map(entries.map((entry) => [entry.dossier.id, entry.dossier]))
-    const shared: Shared = { packages, facts, guide, followUpGuide, replyGuide, signature }
+    const niches = allPackages.filter((pack) => pack.niche !== null)
+    const shared: Shared = { packages, niches, facts, guide, followUpGuide, replyGuide, signature }
     progress.setTotal(queue.length)
 
     for (const state of queue) {
@@ -144,16 +147,30 @@ async function composeFor(dossier: Dossier, suggestedPackage: string | null, sha
   const markdown = toMarkdownDossier(dossier)
 
   const variant = nextVariant(variantsInUse())
+  // Un negocio de un nicho de Labs solo recibe la oferta de su nicho, con su guía sumada a la general.
+  const niche = shared.niches.find((pack) => pack.id === suggestedPackage) ?? null
+  const packages = niche ? [niche] : shared.packages
+  const guide = niche ? withNicheGuide(shared.guide, niche) : shared.guide
   const { strategy, draft } = await writeFirstMessage({
-    dossierMarkdown: markdown, businessName: dossier.businessName, channel: target.channel, packages: shared.packages,
-    facts: shared.facts, guide: shared.guide, suggestedPackage, strongGoogleMaps: dossier.googleMaps.strong, variant,
+    dossierMarkdown: markdown, businessName: dossier.businessName, channel: target.channel, packages,
+    facts: shared.facts, guide, suggestedPackage, strongGoogleMaps: dossier.googleMaps.strong, variant,
   })
-  const servicePackage = shared.packages.find((pack) => pack.id === strategy.packageId) ?? shared.packages[0]
+  const servicePackage = packages.find((pack) => pack.id === strategy.packageId) ?? packages[0]
   if (!servicePackage) throw new Error('No hay paquetes cargados.')
   Object.assign(record, { strategy, packageId: servicePackage.id })
   logLeadEvent(dossier.id, 'redactor', 'ESTRATEGIA', strategy)
   // El primer mensaje no cita datos de mercado: el dato elegido queda en la estrategia para la respuesta.
-  return runAttempts({ record, dossier, markdown, channel: target.channel, strategy, servicePackage, fact: null, guide: shared.guide, signature: shared.signature, touch: null, reply: null, variant, firstDraft: draft })
+  return runAttempts({ record, dossier, markdown, channel: target.channel, strategy, servicePackage, fact: null, guide, signature: shared.signature, touch: null, reply: null, variant, firstDraft: draft })
+}
+
+/** La guía general manda en la forma; la del nicho dice de qué hablarle a ese rubro. */
+function withNicheGuide(guide: string, niche: ServicePackage): string {
+  return niche.niche?.guide ? `${guide}\n\n---\n## Para este nicho (${niche.name})\n${niche.niche.guide}` : guide
+}
+
+/** El paquete del primer mensaje, sea de los de siempre o un nicho de Labs. */
+function packageOf(shared: Shared, packageId: string | null): ServicePackage | undefined {
+  return [...shared.packages, ...shared.niches].find((pack) => pack.id === packageId) ?? shared.packages[0]
 }
 
 /** Primeros mensajes por alternativa, enviados o en camino: el siguiente negocio recibe la que va atrás. */
@@ -176,7 +193,7 @@ async function composeTouch(state: LeadState, shared: Shared): Promise<boolean> 
     return false
   }
   const dossier = await loadDossier(state.leadId)
-  const servicePackage = shared.packages.find((pack) => pack.id === first.packageId) ?? shared.packages[0]
+  const servicePackage = packageOf(shared, first.packageId)
   if (!servicePackage) throw new Error('No hay paquetes cargados.')
   setStage(state.leadId, 'EN_REDACCION')
   const record = createDraft(state.leadId, state.businessName, last.channel, last.recipient, { touch: last.touch + 1, parentId: last.id })
@@ -211,7 +228,7 @@ async function composeReply(state: LeadState, shared: Shared): Promise<boolean> 
     return false
   }
   const dossier = await loadDossier(state.leadId)
-  const servicePackage = shared.packages.find((pack) => pack.id === first.packageId) ?? shared.packages[0]
+  const servicePackage = packageOf(shared, first.packageId)
   if (!servicePackage) throw new Error('No hay paquetes cargados.')
   setStage(state.leadId, 'EN_REDACCION')
   const record = createDraft(state.leadId, state.businessName, last.channel, last.recipient, {

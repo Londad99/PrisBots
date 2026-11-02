@@ -27,6 +27,23 @@ const optionSchema = z
 
 const extraSchema = z.object({ nombre: z.string().trim().min(1), precioCOP: price })
 
+/** Etapas de un nicho de Prismond Labs (docs/plan-mensajes-precios-labs.md, tema 7). */
+export const NICHE_STATES = ['BORRADOR', 'PROBANDO', 'CONSTRUIR', 'DESCARTADO'] as const
+export type NicheState = (typeof NICHE_STATES)[number]
+
+/**
+ * Prismond Labs: un producto para un nicho que se ofrece antes de construirlo. Sus negocios se
+ * reconocen por la categoría del CRM y tienen su propio cupo diario mientras se prueba.
+ */
+const nicheSchema = z.object({
+  /** Categoría del CRM con la que se importan sus negocios. */
+  categoria: z.string().trim().min(1),
+  /** Lo que se busca en Google Maps para encontrarlos. */
+  busquedas: z.array(z.string().trim().min(1)).min(1),
+  estado: z.enum(NICHE_STATES).default('BORRADOR'),
+  cupoDiario: z.number().int().min(1).max(50).default(10),
+})
+
 const headerSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   nombre: z.string().min(1),
@@ -47,7 +64,18 @@ const headerSchema = z.object({
   opciones: z.array(optionSchema).default([]),
   /** Lo que se suma suelto a cualquier opción (p. ej. una publicación adicional). */
   extras: z.array(extraSchema).default([]),
+  nicho: nicheSchema.nullable().default(null),
 })
+
+export interface Niche {
+  /** Categoría del CRM de sus negocios. */
+  category: string
+  searchTerms: string[]
+  state: NicheState
+  dailyQuota: number
+  /** «## Primer mensaje del nicho» del cuerpo: se suma a la guía general al redactarles. */
+  guide: string
+}
 
 export interface PackageOption {
   name: string
@@ -79,11 +107,13 @@ export interface ServicePackage {
   extras: PackageExtra[]
   idealFor: string[]
   notRecommendedIf: string[]
-  /** Markdown con lo que incluye y el beneficio en una frase. */
+  /** Markdown con lo que incluye y el beneficio en una frase (y, en un nicho, su primer mensaje). */
   body: string
   /** «Qué recibes» y «Beneficios»: en palabras sencillas, para la imagen y el PDF de la propuesta. */
   clientItems: string[]
   benefits: string[]
+  /** Prismond Labs: null en los paquetes de siempre. */
+  niche: Niche | null
 }
 
 export class PackageError extends Error {
@@ -126,7 +156,39 @@ export function parsePackage(fileName: string, content: string): ServicePackage 
     body: (match[2] ?? '').trim(),
     clientItems: bulletsUnder(match[2] ?? '', 'Qué recibes'),
     benefits: bulletsUnder(match[2] ?? '', 'Beneficios'),
+    niche: data.nicho && {
+      category: data.nicho.categoria,
+      searchTerms: data.nicho.busquedas,
+      state: data.nicho.estado,
+      dailyQuota: data.nicho.cupoDiario,
+      guide: sectionText(match[2] ?? '', 'Primer mensaje del nicho'),
+    },
   }
+}
+
+/** El texto de una sección «## Título» del Markdown (hasta la siguiente sección). */
+export function sectionText(markdown: string, heading: string): string {
+  const lines = markdown.replace(/\r\n/g, '\n').split('\n')
+  const start = lines.findIndex((line) => line.trim().toLowerCase() === `## ${heading}`.toLowerCase())
+  if (start === -1) return ''
+  const end = lines.findIndex((line, index) => index > start && line.startsWith('## '))
+  return lines.slice(start + 1, end === -1 ? undefined : end).join('\n').trim()
+}
+
+/** Los nichos de Labs que se están probando: sus negocios tienen cupo propio y se buscan en Google Maps. */
+export async function loadTestingNiches(): Promise<Array<ServicePackage & { niche: Niche }>> {
+  return (await loadAllPackages()).filter((pack): pack is ServicePackage & { niche: Niche } => pack.niche?.state === 'PROBANDO')
+}
+
+/** Igual que el CRM: «Odontología» y «odontologia » son la misma categoría. */
+export function sameCategory(first: string | null, second: string): boolean {
+  const normalize = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
+  return first !== null && normalize(first) === normalize(second)
+}
+
+/** El nicho en prueba al que pertenece un negocio, por su categoría del CRM. */
+export function nicheFor<T extends { niche: Niche }>(category: string | null, niches: T[]): T | null {
+  return niches.find((pack) => sameCategory(category, pack.niche.category)) ?? null
 }
 
 /** Viñetas de una sección «## Título» del Markdown (hasta la siguiente sección). */
@@ -217,6 +279,28 @@ export async function savePackage(id: string, changes: PackageChanges): Promise<
   const path = `${PACKAGES_DIR}${found.file}`
   const next = applyPackageChanges(found.file, await readFile(path, 'utf8'), changes)
   // Escribir a un temporal y renombrar evita dejar el archivo a medias si algo falla.
+  await writeFile(`${path}.tmp`, next, 'utf8')
+  await rename(`${path}.tmp`, path)
+  return parsePackage(found.file, next)
+}
+
+/** Cambia la etapa de un nicho («PROBANDO», «CONSTRUIR»…) sobre el YAML original: los comentarios se conservan. */
+export function applyNicheState(fileName: string, content: string, state: NicheState): string {
+  const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/)
+  if (!match) throw new PackageError(`${fileName}: falta la cabecera entre líneas ---.`)
+  const header = parseDocument(match[1] ?? '')
+  if (!header.has('nicho')) throw new PackageError(`${fileName}: no es un nicho de Labs.`)
+  header.setIn(['nicho', 'estado'], state)
+  const next = `---\n${header.toString({ lineWidth: 0 }).trimEnd()}\n---\n${(match[2] ?? '').replace(/\r\n/g, '\n').trim()}\n`
+  parsePackage(fileName, next)
+  return next
+}
+
+export async function saveNicheState(id: string, state: NicheState): Promise<ServicePackage> {
+  const found = (await packageFiles()).find(({ pack }) => pack.id === id)
+  if (!found) throw new PackageError(`No existe el nicho «${id}».`)
+  const path = `${PACKAGES_DIR}${found.file}`
+  const next = applyNicheState(found.file, await readFile(path, 'utf8'), state)
   await writeFile(`${path}.tmp`, next, 'utf8')
   await rename(`${path}.tmp`, path)
   return parsePackage(found.file, next)

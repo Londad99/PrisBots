@@ -5,7 +5,7 @@ import { toMarkdownDossier } from '../format/markdownDossier.js'
 import type { Dossier } from '../intake/dossier.js'
 import { runReceptor } from '../intake/receptor.js'
 import { BackgroundJob } from '../jobs/backgroundJob.js'
-import { loadPackages } from '../packages/packages.js'
+import { loadPackages, loadTestingNiches, nicheFor } from '../packages/packages.js'
 import { getSettings } from '../settings/settingsStore.js'
 import { listDrafts } from '../db/drafts.js'
 import {
@@ -14,6 +14,7 @@ import {
   LOCKED_STAGES,
   needsScoring,
   priorityScore,
+  remainingNicheQuotas,
   remainingQuotas,
   selectForToday,
   type DailyQuotas,
@@ -38,12 +39,23 @@ export async function currentQuotas(): Promise<DailyQuotas> {
 
 /** Cupo que queda hoy: lo enviado hoy (hora de Colombia) y lo que ya espera en la bandeja también cuenta. */
 export async function availableQuotas(): Promise<DailyQuotas> {
+  // Los mensajes de un nicho de Labs gastan su propio cupo, no el general.
+  const nicheIds = new Set((await loadTestingNiches()).map((pack) => pack.id))
+  return remainingQuotas(await currentQuotas(), usedToday().filter((draft) => !nicheIds.has(draft.packageId ?? '')))
+}
+
+/** Lo que queda hoy a cada nicho de Labs en prueba. */
+export async function availableNicheQuotas(): Promise<Record<string, number>> {
+  const niches = (await loadTestingNiches()).map((pack) => ({ id: pack.id, dailyQuota: pack.niche.dailyQuota }))
+  return remainingNicheQuotas(niches, usedToday())
+}
+
+function usedToday() {
   const todayStart = colombiaDayStartIso()
-  const used = [
+  return [
     ...listDrafts(['ENVIADO']).filter((draft) => (draft.sentAt ?? '') >= todayStart),
     ...listDrafts(['EN_CURSO', 'APROBADO', 'PROGRAMADO']),
   ]
-  return remainingQuotas(await currentQuotas(), used)
 }
 
 /** Medianoche de hoy en Colombia (UTC−5, sin horario de verano), en ISO UTC. */
@@ -54,7 +66,7 @@ function colombiaDayStartIso(now = new Date()): string {
 
 export function startPrioritization(options: { forceRescore: boolean }): boolean {
   return prioritizationJob.start(async (progress) => {
-    const [entries, packages, settings] = await Promise.all([runReceptor(), loadPackages(), getSettings()])
+    const [entries, packages, settings, niches] = await Promise.all([runReceptor(), loadPackages(), getSettings(), loadTestingNiches()])
     // Los excluidos no se contactan; los "sin correo" sí, por el canal asistido.
     const candidates = entries.filter((entry) => entry.classification.lane !== 'EXCLUIDO').map((entry) => entry.dossier)
     progress.setTotal(candidates.length)
@@ -67,7 +79,7 @@ export function startPrioritization(options: { forceRescore: boolean }): boolean
         continue
       }
       try {
-        await scoreLead(dossier, packages, settings.responseWeight, options.forceRescore)
+        await scoreLead(dossier, packages, settings.responseWeight, options.forceRescore, nicheFor(dossier.category, niches)?.id ?? null)
         progress.step(true)
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Error inesperado'
@@ -80,7 +92,7 @@ export function startPrioritization(options: { forceRescore: boolean }): boolean
         }
       }
     }
-    applyTodaySelection(await availableQuotas(), new Set(candidates.map((dossier) => dossier.id)), settings.minResponseScore)
+    applyTodaySelection(await availableQuotas(), await availableNicheQuotas(), new Set(candidates.map((dossier) => dossier.id)), settings.minResponseScore)
   })
 }
 
@@ -89,6 +101,8 @@ async function scoreLead(
   packages: Awaited<ReturnType<typeof loadPackages>>,
   responseWeight: number,
   forceRescore: boolean,
+  /** Nicho de Labs en prueba al que pertenece por su categoría: es su paquete, diga lo que diga el analista. */
+  nicheId: string | null,
 ): Promise<void> {
   const channel = chooseChannel(dossier)
   const markdown = toMarkdownDossier(dossier)
@@ -100,7 +114,10 @@ async function scoreLead(
   const legacyHash = createHash('sha256').update(`${channel}\n${markdown}`).digest('hex').slice(0, 16)
   const previous = stored?.dossierHash === legacyHash ? { ...stored, dossierHash } : stored
   const now = new Date()
-  const base = { leadId: dossier.id, businessName: dossier.businessName, channel, dossierHash, updatedAt: now.toISOString() }
+  const base = {
+    leadId: dossier.id, businessName: dossier.businessName, channel, dossierHash, updatedAt: now.toISOString(),
+    ...(nicheId !== null && { likelyPackage: nicheId }),
+  }
 
   if (channel === 'NONE') {
     saveLeadState({ ...emptyScores(), ...base, stage: 'SIN_CANAL' })
@@ -121,7 +138,7 @@ async function scoreLead(
     stage: previous?.stage === 'APLAZADO' ? 'APLAZADO' : 'PUNTUADO',
     valueScore: value.score,
     valueReason: value.reason,
-    likelyPackage: value.likelyPackage,
+    likelyPackage: nicheId ?? value.likelyPackage,
     responseScore: response.score,
     responseReason: response.reason,
     priorityScore: priorityScore(value.score, response.score, responseWeight),
@@ -148,9 +165,9 @@ function emptyScores() {
 }
 
 /** Solo se reparte entre los que siguen en la cola del CRM; los demás conservan su etapa. */
-function applyTodaySelection(quotas: DailyQuotas, inQueue: Set<number>, minResponseScore: number): void {
+function applyTodaySelection(quotas: DailyQuotas, nicheQuotas: Record<string, number>, inQueue: Set<number>, minResponseScore: number): void {
   const states = listLeadStates().filter((state) => inQueue.has(state.leadId) && state.stage !== 'SIN_CANAL')
-  const selection = selectForToday(states, quotas, minResponseScore)
+  const selection = selectForToday(states, quotas, minResponseScore, nicheQuotas)
   const now = new Date().toISOString()
   for (const state of states) {
     const stage = selection.get(state.leadId)

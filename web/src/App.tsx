@@ -1,11 +1,12 @@
 import { Alert, Button, Center, Container, Group, Loader, Menu, Stack, Tabs, Text, Title } from '@mantine/core'
-import { Activity, CircleAlert, Package, Bot, ChevronDown, Inbox, ListOrdered, MapPinned, MessagesSquare, Send, Settings, Sparkles } from 'lucide-react'
+import { Activity, CircleAlert, FlaskConical, Package, Bot, ChevronDown, Inbox, ListOrdered, MapPinned, MessagesSquare, Send, Settings, Sparkles } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useAccess } from '@/features/access/accessApi'
 import { OperatorApp } from '@/features/access/OperatorApp'
 import { AutopilotBar } from '@/features/autopilot/AutopilotBar'
 import { DemosPage } from '@/features/demos/DemosPage'
 import { IntakePage } from '@/features/intake/IntakePage'
+import { LabsPage } from '@/features/labs/LabsPage'
 import { OutboxPage } from '@/features/outbox/OutboxPage'
 import { PackagesPage } from '@/features/packages/PackagesPage'
 import { PrioritizationPage } from '@/features/prioritization/PrioritizationPage'
@@ -27,6 +28,7 @@ const MAIN: Section[] = [
   { value: 'replies', label: 'Respuestas', icon: <MessagesSquare size={16} aria-hidden />, page: <RepliesPage /> },
   { value: 'demos', label: 'Demos', icon: <Sparkles size={16} aria-hidden />, page: <DemosPage /> },
   { value: 'packages', label: 'Paquetes', icon: <Package size={16} aria-hidden />, page: <PackagesPage editable /> },
+  { value: 'labs', label: 'Labs', icon: <FlaskConical size={16} aria-hidden />, page: <LabsPage /> },
   { value: 'prospecting', label: 'Prospección', icon: <MapPinned size={16} aria-hidden />, page: <ProspectingPage /> },
 ]
 

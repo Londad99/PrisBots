@@ -1,6 +1,7 @@
 import { importedToday, logProspectSearch } from '../db/prospectLog.js'
 import { BackgroundJob, type JobProgress } from '../jobs/backgroundJob.js'
-import { getSettings, type Settings } from '../settings/settingsStore.js'
+import { loadTestingNiches } from '../packages/packages.js'
+import { getSettings, type ProspectTerm, type Settings } from '../settings/settingsStore.js'
 import {
   botBacklog, botUserId, categoryIds, categoryKey, importPlaces, placesUsage, searchHistory, searchPlaces,
 } from './crmPlaces.js'
@@ -27,12 +28,18 @@ export interface ProspectPreview {
   pendingSearches: number
 }
 
+/** Los nichos de Labs en prueba se buscan primero, con su categoría del CRM: sin negocios no hay prueba. */
+async function withNicheTerms(terms: ProspectTerm[]): Promise<ProspectTerm[]> {
+  const niches = await loadTestingNiches()
+  return [...niches.flatMap((pack) => pack.niche.searchTerms.map((term) => ({ term, category: pack.niche.category }))), ...terms]
+}
+
 /** Cupo, reserva y plan de hoy, leídos del CRM. No busca nada. */
 async function assess(settings: Settings) {
   const [usage, history, ownerId] = await Promise.all([placesUsage(), searchHistory(), botUserId()])
   const backlog = await botBacklog(ownerId)
   const today = importedToday()
-  const plan = planSearches({ terms: settings.prospectTerms, zones: settings.prospectZones, city: settings.prospectCity, region: settings.prospectRegion, history, now: new Date() })
+  const plan = planSearches({ terms: await withNicheTerms(settings.prospectTerms), zones: settings.prospectZones, city: settings.prospectCity, region: settings.prospectRegion, history, now: new Date() })
   return { usage, ownerId, backlog, today, plan, allowance: allowanceFor(allowanceInput(settings, today, backlog, usage)) }
 }
 

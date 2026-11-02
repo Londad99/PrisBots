@@ -9,6 +9,7 @@ import { intakeRoutes } from './routes/intake.js'
 import { mailRoutes } from './routes/mail.js'
 import { operatorRoutes } from './routes/operator.js'
 import { outboxRoutes } from './routes/outbox.js'
+import { labsRoutes } from './routes/labs.js'
 import { packagesRoutes } from './routes/packages.js'
 import { prioritizationRoutes } from './routes/prioritization.js'
 import { accessRoutes } from './routes/access.js'
@@ -36,6 +37,7 @@ const app = new Hono()
   .route('/prioritization', prioritizationRoutes)
   .route('/outbox', outboxRoutes)
   .route('/packages', packagesRoutes)
+  .route('/labs', labsRoutes)
   .route('/mail', mailRoutes)
   .route('/replies', repliesRoutes)
   .route('/proposal', proposalRoutes)

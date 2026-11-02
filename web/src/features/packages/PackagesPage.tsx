@@ -66,6 +66,11 @@ function PackageCard({ pack, onEdit }: { pack: ServicePackage; onEdit: (() => vo
                 Lo ofrecen los agentes
               </Badge>
             )}
+            {pack.niche && (
+              <Badge variant="light" color="grape">
+                Nicho de Labs · {pack.niche.category}
+              </Badge>
+            )}
           </Group>
         </div>
         {onEdit && (
