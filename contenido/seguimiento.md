@@ -21,6 +21,7 @@ Reglas para todos los toques (desde el 2026-11-01):
 - Cuenta, sin juzgar, lo que ve quien lo busca en Google hoy: su ficha de Google Maps, pero no una página propia (si la ficha dice que no tiene página web).
 - Pregunta si le gustaría que ahí apareciera su propia página con la carta (o con lo que vende).
 - Si la ficha dice que ya tiene página, habla de otra cosa de la ficha que pueda mejorar, sin reproches.
+- En WhatsApp e Instagram, si no tiene página, PrisBots manda antes una imagen de cómo lo ven hoy quien lo busca: el texto puede decir «te muestro cómo te ve hoy quien te busca», sin describirla entera.
 - Correo: 40 a 90 palabras. Chat: 20 a 50.
 
 ## Toque 3 (día 14): despedida corta

@@ -5,7 +5,7 @@ import { colombiaDatePlusDays } from '../execution/markSent.js'
 import { PackageError } from '../packages/packages.js'
 import type { ProposalVariant } from '../proposal/content.js'
 import { formatProposalDate as formatDate, proposalFileName as fileName, ProposalError, proposalForDraft } from '../proposal/forDraft.js'
-import { cardForDraft } from '../proposal/cardForDraft.js'
+import { googleViewForDraft, sketchForDraft } from '../proposal/visualsForDraft.js'
 import { renderProposalImage } from '../proposal/image.js'
 import { fetchLogoFromWebsite, getLogo, parseDataUrl, removeLogo, saveLogo } from '../proposal/logos.js'
 import { renderProposalPdf } from '../proposal/pdf.js'
@@ -27,6 +27,16 @@ async function renderOr404<T>(work: () => Promise<T>): Promise<T | Response> {
     if (error instanceof ProposalError || error instanceof PackageError) return Response.json({ message: error.message }, { status: 404 })
     throw error
   }
+}
+
+async function visualResponse(rawId: string, render: (id: number) => Promise<{ png: Buffer; business: string }>, prefix: string): Promise<Response> {
+  const id = idParam(rawId)
+  if (!id) return Response.json({ message: 'Id inválido' }, { status: 400 })
+  const result = await renderOr404(() => render(id))
+  if (result instanceof Response) return result
+  return new Response(new Uint8Array(result.png), {
+    headers: { 'Content-Type': 'image/png', 'Content-Disposition': `inline; filename="${fileName(result.business, 'png').replace('propuesta-', prefix)}"` },
+  })
 }
 
 export const proposalRoutes = new Hono()
@@ -56,16 +66,9 @@ export const proposalRoutes = new Hono()
       headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${fileName(result.business, 'pdf')}"` },
     })
   })
-  // Tarjeta del primer mensaje por chat: solo con el logo del negocio.
-  .get('/drafts/:id/card', async (c) => {
-    const id = idParam(c.req.param('id'))
-    if (!id) return c.json({ message: 'Id inválido' }, 400)
-    const result = await renderOr404(() => cardForDraft(id))
-    if (result instanceof Response) return result
-    return new Response(new Uint8Array(result.png), {
-      headers: { 'Content-Type': 'image/png', 'Content-Disposition': `inline; filename="${fileName(result.business, 'png').replace('propuesta-', 'tarjeta-')}"` },
-    })
-  })
+  // Boceto de su página (respuesta por chat) e imagen de cómo lo ven hoy en Google (día 7).
+  .get('/drafts/:id/sketch', (c) => visualResponse(c.req.param('id'), sketchForDraft, 'boceto-'))
+  .get('/drafts/:id/google', (c) => visualResponse(c.req.param('id'), googleViewForDraft, 'google-'))
   .get('/logos/:leadId', async (c) => {
     const leadId = idParam(c.req.param('leadId'))
     const logo = leadId ? await getLogo(leadId) : null

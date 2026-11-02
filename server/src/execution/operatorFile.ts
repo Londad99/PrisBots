@@ -1,6 +1,7 @@
 import type { DraftRecord } from '../db/drafts.js'
 import { COLORS, prismondLogo } from '../proposal/brand.js'
 import { proposalForDraft } from '../proposal/forDraft.js'
+import { googleViewForDraft, hasGoogleView, hasSketch, sketchForDraft } from '../proposal/visualsForDraft.js'
 import { renderProposalImage } from '../proposal/image.js'
 
 /**
@@ -27,16 +28,30 @@ function chatLink(draft: Pick<DraftRecord, 'channel' | 'recipient'>): string {
   return draft.channel === 'WHATSAPP' ? `https://wa.me/${draft.recipient}` : `https://www.instagram.com/${draft.recipient}/`
 }
 
-/** La imagen que va con el mensaje: desde el 2026-11-01 solo la propuesta de la respuesta (el primer mensaje y los toques van sin imagen). */
-async function imageFor(draft: DraftRecord): Promise<Buffer | null> {
+/** Una imagen que no se pudo armar (sin estrategia, ya tiene página…) no frena el mensaje: va sin ella. */
+async function orNull(work: () => Promise<Buffer>): Promise<Buffer | null> {
   try {
-    if (draft.kind !== 'RESPUESTA') return null
-    const { content, logo } = await proposalForDraft(draft.id, 'RESPUESTA')
-    return await renderProposalImage(content, logo)
+    return await work()
   } catch {
-    // Sin logo o sin estrategia: el mensaje va sin imagen.
     return null
   }
+}
+
+/**
+ * Las imágenes que van antes del mensaje (decisiones del 2026-11-01): en la respuesta, el boceto de
+ * su página y la propuesta; en el día 7, cómo lo ven hoy en Google. Lo demás va sin imagen.
+ */
+async function imagesFor(draft: DraftRecord): Promise<Buffer[]> {
+  const images: Array<Buffer | null> = []
+  if (hasSketch(draft)) images.push(await orNull(async () => (await sketchForDraft(draft.id)).png))
+  if (draft.kind === 'RESPUESTA') {
+    images.push(await orNull(async () => {
+      const { content, logo } = await proposalForDraft(draft.id, 'RESPUESTA')
+      return renderProposalImage(content, logo)
+    }))
+  }
+  if (hasGoogleView(draft)) images.push(await orNull(async () => (await googleViewForDraft(draft.id)).png))
+  return images.filter((image): image is Buffer => image !== null)
 }
 
 export function escapeHtml(text: string): string {
@@ -45,12 +60,13 @@ export function escapeHtml(text: string): string {
 
 const pngData = (png: Buffer) => `data:image/png;base64,${png.toString('base64')}`
 
-function draftSection(draft: DraftRecord, image: Buffer | null, index: number, total: number): string {
-  const imageBlock = image
-    ? `<div class="step">1.º La imagen</div>
+function draftSection(draft: DraftRecord, images: Buffer[], index: number, total: number): string {
+  const imageBlocks = images.map((image, position) => `<div class="step">${position + 1}.º ${images.length > 1 ? `Imagen ${position + 1}` : 'La imagen'}</div>
     <img class="card" src="${pngData(image)}" alt="Imagen para ${escapeHtml(draft.business)}">
-    <button type="button" data-copy-image>Copiar imagen</button>
-    <div class="step">2.º El mensaje</div>`
+    <button type="button" data-copy-image>Copiar imagen</button>`)
+  const imageBlock = images.length > 0
+    ? `${imageBlocks.join('\n    ')}
+    <div class="step">${images.length + 1}.º El mensaje</div>`
     : '<div class="step">El mensaje</div>'
   return `<section class="draft" data-id="${draft.id}">
     <div class="count">${index + 1} de ${total}</div>
@@ -139,7 +155,7 @@ const SCRIPT = `
     if (!button) return;
     const section = button.closest('.draft');
     if (button.hasAttribute('data-copy-text')) copyText(button, section.querySelector('.message'));
-    if (button.hasAttribute('data-copy-image')) copyImage(button, section.querySelector('img.card'));
+    if (button.hasAttribute('data-copy-image')) copyImage(button, button.previousElementSibling);
   });
   document.addEventListener('change', (event) => {
     if (!event.target.matches('[data-sent]')) return;
@@ -159,7 +175,7 @@ const SCRIPT = `
 
 export async function renderOperatorHtml(drafts: DraftRecord[], date: string, batchId: string): Promise<string> {
   const sections: string[] = []
-  for (const [index, draft] of drafts.entries()) sections.push(draftSection(draft, await imageFor(draft), index, drafts.length))
+  for (const [index, draft] of drafts.entries()) sections.push(draftSection(draft, await imagesFor(draft), index, drafts.length))
   return `<!doctype html>
 <html lang="es">
 <head>
@@ -176,7 +192,7 @@ export async function renderOperatorHtml(drafts: DraftRecord[], date: string, ba
   <ol>
     <li>Ábrelo en Chrome (en el PC o en el celular), no en la vista previa de WhatsApp o del correo.</li>
     <li>En cada negocio, toca «Abrir el chat».</li>
-    <li>Si tiene imagen: «Copiar imagen», pégala en el chat y envíala. Después, el mensaje.</li>
+    <li>Si tiene imágenes: «Copiar imagen», pégala en el chat y envíala, una por una y en orden. Después, el mensaje.</li>
     <li>«Copiar mensaje», pégalo tal cual, sin cambiar nada, y envíalo.</li>
     <li>Marca «Enviado». Al terminar, avisa cuáles NO pudiste enviar.</li>
   </ol>

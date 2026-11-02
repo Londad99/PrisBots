@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, Download, FileText } from 'lucide-react'
 import { useState } from 'react'
 import { CopyImageButton, LogoButtons } from './LogoControls'
-import { cardUrl, proposalFileUrl, type ProposalVariant } from './proposalApi'
+import { proposalFileUrl, visualUrl, type ProposalVariant, type VisualKind } from './proposalApi'
 import type { OutboxDraft } from './types'
 
 const TITLES: Record<ProposalVariant, Record<'image' | 'pdf', string>> = {
@@ -66,23 +66,41 @@ export function ProposalImage({ draft, variant, format }: { draft: OutboxDraft; 
   )
 }
 
-/** Tarjeta del primer mensaje por chat: con logo, se ve y se copia; sin logo, se pide subirlo. */
-export function BusinessCardImage({ draft }: { draft: OutboxDraft }) {
+const VISUAL_TEXT: Record<VisualKind, { title: string; alt: string; unavailable: string }> = {
+  sketch: {
+    title: 'Boceto de su página (envíalo primero)',
+    alt: 'Boceto de la página de',
+    unavailable: 'No se pudo armar el boceto: el mensaje va sin él.',
+  },
+  google: {
+    title: 'Cómo lo ven hoy en Google (envíala antes del mensaje)',
+    alt: 'Cómo ven hoy en Google a',
+    unavailable: 'Ya tiene página propia: este seguimiento va sin imagen.',
+  },
+}
+
+/**
+ * Boceto de su página (respuesta) o cómo lo ven hoy en Google (día 7). El boceto usa su logo y sus
+ * colores: con logo queda mucho mejor, por eso se ofrece subirlo.
+ */
+export function VisualImage({ draft, kind }: { draft: OutboxDraft; kind: VisualKind }) {
   const [version, refresh] = useLogoRefresh()
   const [error, setError] = useState<string | null>(null)
-  const url = cardUrl(draft.id, version)
+  const [failed, setFailed] = useState(false)
+  const url = visualUrl(draft.id, kind, version)
+  const copy = VISUAL_TEXT[kind]
 
   return (
     <Stack gap="xs">
       <Text size="sm" fw={600}>
-        {draft.hasLogo ? 'Tarjeta (envíala antes del mensaje)' : 'Tarjeta con su logo'}
+        {copy.title}
       </Text>
-      {draft.hasLogo ? (
-        <Image src={url} alt={`Tarjeta para ${draft.business}`} maw={280} radius="md" style={{ border: '1px solid var(--mantine-color-gray-3)' }} />
-      ) : (
+      {failed ? (
         <Text size="sm" c="dimmed">
-          Sube su logo (por ejemplo, una captura de su foto de perfil) y aquí aparece la tarjeta lista para copiar. Sin logo, el mensaje va solo.
+          {copy.unavailable}
         </Text>
+      ) : (
+        <Image src={url} alt={`${copy.alt} ${draft.business}`} maw={280} radius="md" style={{ border: '1px solid var(--mantine-color-gray-3)' }} onError={() => setFailed(true)} />
       )}
       {error && (
         <Alert color="red" icon={<CircleAlert size={16} />}>
@@ -90,8 +108,8 @@ export function BusinessCardImage({ draft }: { draft: OutboxDraft }) {
         </Alert>
       )}
       <Group gap="xs" wrap="wrap">
-        {draft.hasLogo && <CopyImageButton url={url} onError={setError} />}
-        <LogoButtons leadId={draft.leadId} hasLogo={draft.hasLogo} onChange={refresh} onError={setError} />
+        {!failed && <CopyImageButton url={url} onError={setError} />}
+        {kind === 'sketch' && <LogoButtons leadId={draft.leadId} hasLogo={draft.hasLogo} onChange={() => { setFailed(false); refresh() }} onError={setError} />}
       </Group>
     </Stack>
   )

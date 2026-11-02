@@ -12,8 +12,8 @@ export const VARIANT_LABEL: Record<MessageVariant, string> = {
   C: 'Buscar al encargado',
 }
 
-/** La B ofrece el boceto de su página: entra cuando PrisBots sepa armarlo (Parte C del plan). */
-export const ACTIVE_VARIANTS: readonly MessageVariant[] = ['A', 'C']
+/** La B (el boceto) entró el 2026-11-02, cuando PrisBots aprendió a armarlo: va por turnos hasta alcanzar a las otras. */
+export const ACTIVE_VARIANTS: readonly MessageVariant[] = ['A', 'B', 'C']
 
 /** Le toca la alternativa activa con menos mensajes; si empatan, la primera. */
 export function nextVariant(used: Partial<Record<MessageVariant, number>>, active: readonly MessageVariant[] = ACTIVE_VARIANTS): MessageVariant {

@@ -17,4 +17,7 @@ export const useUploadLogo = () =>
 export const useFindLogo = () => useLogoMutation<number>((leadId) => api.post(`/proposal/logos/${leadId}/auto`))
 export const useRemoveLogo = () => useLogoMutation<number>((leadId) => api.post(`/proposal/logos/${leadId}/remove`))
 
-export const cardUrl = (draftId: number, version: number) => `/api/proposal/drafts/${draftId}/card?v=${version}`
+/** sketch: boceto de su página (respuesta por chat) · google: cómo lo ven hoy (día 7). */
+export type VisualKind = 'sketch' | 'google'
+
+export const visualUrl = (draftId: number, kind: VisualKind, version: number) => `/api/proposal/drafts/${draftId}/${kind}?v=${version}`

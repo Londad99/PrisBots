@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { open, useDatabase } from '../db/database.js'
 import { createDraft, getDraft, updateDraft, type DraftRecord } from '../db/drafts.js'
 import { getLeadState, saveLeadState } from '../db/leadState.js'
-import { benefitsFor, hasCard, ratingForCard } from '../proposal/cardForDraft.js'
+import { hasGoogleView, hasOwnWebsite, hasSketch, ratingToShow } from '../proposal/visualsForDraft.js'
 import { redraftAll } from './markSent.js'
 import { formatMobile, renderOperatorHtml, targetLabel } from './operatorFile.js'
 
@@ -21,16 +21,17 @@ function withStatus(draft: DraftRecord, status: DraftRecord['status']): DraftRec
   return next
 }
 
-test('tarjeta: solo en el primer mensaje por chat, con beneficios de su rubro y sin nota baja', () => {
-  assert.equal(hasCard({ channel: 'INSTAGRAM', touch: 0, kind: 'CONTACTO' }), true)
-  assert.equal(hasCard({ channel: 'EMAIL', touch: 0, kind: 'CONTACTO' }), false)
-  assert.equal(hasCard({ channel: 'WHATSAPP', touch: 1, kind: 'CONTACTO' }), false)
-  assert.equal(hasCard({ channel: 'WHATSAPP', touch: 0, kind: 'RESPUESTA' }), false)
-  assert.ok(benefitsFor('busqueda', true).includes('Tu carta y tus fotos a un clic'))
-  assert.ok(benefitsFor('busqueda', false).includes('Tus productos y fotos a un clic'))
-  assert.equal(benefitsFor('desconocido', true).length, 3)
-  assert.deepEqual(ratingForCard({ googleMaps: { rating: 4.6, reviews: 4107, level: 'FUERTE', strong: true } }), { rating: 4.6, reviews: 4107 })
-  assert.equal(ratingForCard({ googleMaps: { rating: 3.4, reviews: 300, level: 'NOTA_BAJA', strong: false } }), null)
+test('imágenes: el boceto en la respuesta por chat, Google en el día 7 sin página propia, y nunca una nota baja', () => {
+  assert.equal(hasSketch({ channel: 'INSTAGRAM', kind: 'RESPUESTA' }), true)
+  assert.equal(hasSketch({ channel: 'EMAIL', kind: 'RESPUESTA' }), false)
+  assert.equal(hasSketch({ channel: 'WHATSAPP', kind: 'CONTACTO' }), false)
+  assert.equal(hasGoogleView({ channel: 'WHATSAPP', kind: 'CONTACTO', touch: 2 }), true)
+  assert.equal(hasGoogleView({ channel: 'WHATSAPP', kind: 'CONTACTO', touch: 0 }), false)
+  assert.equal(hasGoogleView({ channel: 'EMAIL', kind: 'CONTACTO', touch: 2 }), false)
+  assert.equal(hasOwnWebsite({ website: null, research: null }), false)
+  assert.equal(hasOwnWebsite({ website: 'https://pan.co', research: null }), true)
+  assert.deepEqual(ratingToShow({ googleMaps: { rating: 4.6, reviews: 4107, level: 'FUERTE', strong: true } }), { rating: 4.6, reviews: 4107 })
+  assert.equal(ratingToShow({ googleMaps: { rating: 3.4, reviews: 300, level: 'NOTA_BAJA', strong: false } }), null)
 })
 
 test('archivo del operador: a quién escribir como lo buscaría, con botones para copiar y el texto escapado', async () => {

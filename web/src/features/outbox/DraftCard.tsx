@@ -2,7 +2,7 @@ import { ActionIcon, Alert, Anchor, Badge, Box, Button, Card, Collapse, CopyButt
 import { Check, CircleAlert, Copy, ExternalLink, Info, MoreHorizontal, RotateCcw, Send, X } from 'lucide-react'
 import { useState } from 'react'
 import { useDiscardDraft, useMarkSent, useOperatorMarkSent, useRedraft, useScheduleEmail } from './outboxApi'
-import { ProposalImage } from './ProposalImage'
+import { ProposalImage, VisualImage } from './ProposalImage'
 import { CHANNEL_META, targetLabel, type OutboxDraft } from './types'
 
 function badgeLabel(draft: OutboxDraft): string | null {
@@ -11,13 +11,28 @@ function badgeLabel(draft: OutboxDraft): string | null {
   return draft.touch === 3 ? 'Despedida' : `Seguimiento ${draft.touch}`
 }
 
-/** Desde el 2026-11-01 solo la respuesta lleva imagen (o PDF): el primer mensaje y los toques van sin ella. */
+/** El seguimiento del día 7 por chat va con cómo lo ven hoy en Google. */
+const GOOGLE_VIEW_TOUCH = 2
+
+/**
+ * Desde el 2026-11-01: la respuesta por chat lleva el boceto de su página y la propuesta (por correo,
+ * el PDF); el día 7, cómo lo ven hoy en Google. El primer mensaje y los demás toques van sin imagen.
+ */
 function MessageImage({ draft }: { draft: OutboxDraft }) {
-  if (draft.kind !== 'RESPUESTA') return null
-  return <ProposalImage draft={draft} variant="RESPUESTA" format={draft.channel === 'EMAIL' ? 'pdf' : 'image'} />
+  if (draft.kind === 'RESPUESTA') {
+    if (draft.channel === 'EMAIL') return <ProposalImage draft={draft} variant="RESPUESTA" format="pdf" />
+    return (
+      <Stack gap="md">
+        <VisualImage draft={draft} kind="sketch" />
+        <ProposalImage draft={draft} variant="RESPUESTA" format="image" />
+      </Stack>
+    )
+  }
+  if (draft.channel !== 'EMAIL' && draft.touch === GOOGLE_VIEW_TOUCH) return <VisualImage draft={draft} kind="google" />
+  return null
 }
 
-const hasImage = (draft: OutboxDraft) => draft.kind === 'RESPUESTA'
+const hasImage = (draft: OutboxDraft) => draft.kind === 'RESPUESTA' || (draft.channel !== 'EMAIL' && draft.touch === GOOGLE_VIEW_TOUCH)
 
 /**
  * Un mensaje aprobado: lo abres, lo pegas (con su imagen) y marcas «Ya lo envié».

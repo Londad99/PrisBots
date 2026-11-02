@@ -28,7 +28,7 @@ const OPERATOR_ROUTES: Array<[method: string, path: RegExp]> = [
   ['GET', /^\/packages$/],
   ['POST', /^\/operator\/drafts\/\d+\/sent$/],
   ['GET', /^\/outbox\/operator\.html$/],
-  ['GET', /^\/proposal\/drafts\/\d+\/(card|image)$/],
+  ['GET', /^\/proposal\/drafts\/\d+\/(sketch|google|image)$/],
   ['GET', /^\/proposal\/logos\/\d+$/],
   ['POST', /^\/proposal\/logos\/\d+(\/auto|\/remove)?$/],
 ]
