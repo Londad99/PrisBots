@@ -11,8 +11,10 @@ modalidades:
     queEs: "Software a medida cuyo código queda del cliente: repositorio, documentación, manuales y capacitación."
     condiciones: La más costosa. Cesión de derechos por escrito y garantía contra errores.
 condiciones:
-  - Tienda en Línea y Gestión a la Medida se venden en una de las tres modalidades. Presencia Digital es un pago único y el Asistente de WhatsApp siempre se cobra por instalación.
-  - El cliente paga directamente su dirección web, su alojamiento y el consumo de las APIs. Prismond cobra por montarlo y configurarlo, y deja topes de uso con avisos.
+  - Tienda en Línea y Gestión a la Medida se venden en una de las tres modalidades. Presencia Digital se paga de una vez o en mensualidad, y el Asistente de WhatsApp siempre se cobra por instalación.
+  - "Presencia Digital en mensualidad: sin pago inicial y con 12 meses mínimo. Si cancela antes, paga los meses que faltan o se da de baja la página. A los 12 meses la página pasa a ser suya, o sigue con Soporte y mantenimiento."
+  - El cliente paga directamente su dirección web, su alojamiento y el consumo de las APIs (salvo en la mensualidad de Presencia Digital, que los incluye). Prismond cobra por montarlo y configurarlo, y deja topes de uso con avisos.
+  - El Plan de redes tiene tres niveles con precio fijo (Básico, Activo y Pro); lo que pidan de más se cobra con los extras.
   - Si no paga, se suspende el servicio; también se acepta el pago por adelantado.
   - Cuota de implementación con 50 % de anticipo. Nada empieza sin anticipo.
   - A los clientes no se les muestra «Desde $X»; si no hay precio fijo, se define en la consulta inicial gratis.

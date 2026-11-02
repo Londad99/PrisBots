@@ -13,9 +13,25 @@ export interface ServicePackage {
   monthlyPriceMaxCop: number | null
   priceNote: string | null
   offer: string | null
+  /** Formas de pago o niveles; vacío = solo el precio de arriba. */
+  options: PackageOption[]
+  extras: PackageExtra[]
   idealFor: string[]
   notRecommendedIf: string[]
   body: string
+}
+
+export interface PackageOption {
+  name: string
+  setupPriceCop: number | null
+  monthlyPriceCop: number | null
+  minMonths: number | null
+  detail: string
+}
+
+export interface PackageExtra {
+  name: string
+  priceCop: number
 }
 
 export interface PaymentModality {
@@ -36,7 +52,7 @@ export interface PackagesResponse {
 
 export type PackageChanges = Pick<
   ServicePackage,
-  'name' | 'setupPriceCop' | 'monthlyPriceCop' | 'monthlyPriceMaxCop' | 'priceNote' | 'offer' | 'idealFor' | 'notRecommendedIf' | 'body'
+  'name' | 'setupPriceCop' | 'monthlyPriceCop' | 'monthlyPriceMaxCop' | 'priceNote' | 'offer' | 'options' | 'extras' | 'idealFor' | 'notRecommendedIf' | 'body'
 >
 
 export function usePackages() {
@@ -59,6 +75,14 @@ const COP = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP',
 
 export function formatCop(value: number): string {
   return COP.format(value)
+}
+
+/** «$1.500.000», «$130.000 al mes (mínimo 12 meses)» o «$X + $Y al mes». */
+export function optionPriceLabel(option: PackageOption): string {
+  const monthly = option.monthlyPriceCop !== null
+    ? `${formatCop(option.monthlyPriceCop)} al mes${option.minMonths ? ` (mínimo ${option.minMonths} meses)` : ''}`
+    : null
+  return [option.setupPriceCop !== null ? formatCop(option.setupPriceCop) : null, monthly].filter(Boolean).join(' + ')
 }
 
 /** «$1.500.000 pago único», «$150.000 al mes», «$50.000 a $80.000 al mes» o «Se define en la consulta». */

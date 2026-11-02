@@ -23,6 +23,21 @@ const packageSchema = z
     monthlyPriceMaxCop: price,
     priceNote: optionalText(600),
     offer: optionalText(600),
+    options: z
+      .array(
+        z
+          .object({
+            name: text(60).min(1, 'Falta el nombre de la opción'),
+            setupPriceCop: price,
+            monthlyPriceCop: price,
+            minMonths: z.number().int().positive('Los meses tienen que ser más de cero').max(60).nullable(),
+            detail: text(400).min(1, 'Falta qué incluye la opción'),
+          })
+          .refine((option) => option.setupPriceCop !== null || option.monthlyPriceCop !== null, 'Cada opción necesita un precio'),
+      )
+      .max(6)
+      .default([]),
+    extras: z.array(z.object({ name: text(80).min(1, 'Falta el nombre del extra'), priceCop: price.unwrap() })).max(10).default([]),
     idealFor: lines.refine((items) => items.length > 0, 'Escribe al menos un tipo de negocio ideal'),
     notRecommendedIf: lines,
     body: text(8_000).min(1, 'Escribe lo que incluye'),

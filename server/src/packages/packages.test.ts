@@ -27,6 +27,8 @@ const changes: PackageChanges = {
   monthlyPriceMaxCop: null,
   priceNote: 'Básico',
   offer: null,
+  options: [],
+  extras: [],
   idealFor: ['negocios sin tiempo para publicar', 'clientes de Presencia Digital'],
   notRecommendedIf: [],
   body: '## Incluye\r\n- 3 publicaciones por semana',
@@ -35,7 +37,7 @@ const changes: PackageChanges = {
 test('editar un paquete cambia precio y textos, y conserva los comentarios', () => {
   const next = applyPackageChanges('plan-redes.md', FILE, changes)
   assert.match(next, /# Comentario que se tiene que conservar\./)
-  assert.doesNotMatch(next, /ofertaPropuesta/)
+  assert.doesNotMatch(next, /ofertaPropuesta|opciones|extras/)
   const pack = parsePackage('plan-redes.md', next)
   assert.equal(pack.monthlyPriceCop, 180000)
   assert.equal(pack.name, 'Plan mensual de redes')
@@ -47,6 +49,31 @@ test('editar un paquete cambia precio y textos, y conserva los comentarios', () 
 
 test('no guarda un paquete que quedaría inválido', () => {
   assert.throws(() => applyPackageChanges('plan-redes.md', FILE, { ...changes, idealFor: [] }), PackageError)
+  const withoutPrice = { name: 'Gratis', setupPriceCop: null, monthlyPriceCop: null, minMonths: null, detail: 'Nada' }
+  assert.throws(() => applyPackageChanges('plan-redes.md', FILE, { ...changes, options: [withoutPrice] }), PackageError)
+})
+
+test('las opciones y los extras se guardan y se vuelven a leer', () => {
+  const options = [
+    { name: 'Básico', setupPriceCop: null, monthlyPriceCop: 200000, minMonths: null, detail: '4 publicaciones al mes' },
+    { name: 'Mensualidad', setupPriceCop: null, monthlyPriceCop: 130000, minMonths: 12, detail: 'Sin pago inicial' },
+  ]
+  const extras = [{ name: 'Reel adicional', priceCop: 80000 }]
+  const pack = parsePackage('plan-redes.md', applyPackageChanges('plan-redes.md', FILE, { ...changes, options, extras }))
+  assert.deepEqual(pack.options, options)
+  assert.deepEqual(pack.extras, extras)
+})
+
+test('los paquetes reales: Presencia Digital en dos formas de pago y el Plan de redes en tres niveles', async () => {
+  const all = await loadAllPackages()
+  const presence = all.find((pack) => pack.id === 'presencia-digital')
+  const social = all.find((pack) => pack.id === 'plan-redes')
+  assert.deepEqual(presence?.options.map((option) => [option.name, option.setupPriceCop, option.monthlyPriceCop, option.minMonths]), [
+    ['Pago único', 1500000, null, null],
+    ['Mensualidad', null, 130000, 12],
+  ])
+  assert.deepEqual(social?.options.map((option) => [option.name, option.monthlyPriceCop]), [['Básico', 200000], ['Activo', 350000], ['Pro', 550000]])
+  assert.deepEqual(social?.extras.map((extra) => extra.priceCop), [40000, 80000])
 })
 
 test('los agentes solo ven los paquetes que se prospectan', async () => {

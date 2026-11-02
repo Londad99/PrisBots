@@ -1,7 +1,8 @@
 import { ActionIcon, Alert, Button, Group, Modal, NumberInput, SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core'
 import { CircleAlert, Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { useSavePackage, useSaveTerms, type CommercialTerms, type PaymentModality, type ServicePackage } from './packagesApi'
+import { ExtrasEditor, OptionsEditor } from './PackageOptions'
+import { useSavePackage, useSaveTerms, type CommercialTerms, type PackageExtra, type PackageOption, type PaymentModality, type ServicePackage } from './packagesApi'
 
 const toLines = (text: string) => text.split('\n').map((line) => line.trim()).filter(Boolean)
 const toPrice = (value: number | string) => (typeof value === 'number' && value > 0 ? Math.round(value) : null)
@@ -34,6 +35,8 @@ export function PackageEditModal({ pack, onClose }: { pack: ServicePackage; onCl
   const [monthlyMax, setMonthlyMax] = useState<number | string>(pack.monthlyPriceMaxCop ?? '')
   const [priceNote, setPriceNote] = useState(pack.priceNote ?? '')
   const [offer, setOffer] = useState(pack.offer ?? '')
+  const [options, setOptions] = useState<PackageOption[]>(pack.options)
+  const [extras, setExtras] = useState<PackageExtra[]>(pack.extras)
   const [idealFor, setIdealFor] = useState(pack.idealFor.join('\n'))
   const [notRecommendedIf, setNotRecommendedIf] = useState(pack.notRecommendedIf.join('\n'))
   const [body, setBody] = useState(pack.body)
@@ -48,6 +51,8 @@ export function PackageEditModal({ pack, onClose }: { pack: ServicePackage; onCl
       monthlyPriceMaxCop: toPrice(monthlyMax),
       priceNote: emptyToNull(priceNote),
       offer: emptyToNull(offer),
+      options: options.map((option) => ({ ...option, name: option.name.trim(), detail: option.detail.trim() })),
+      extras: extras.map((extra) => ({ ...extra, name: extra.name.trim() })),
       idealFor: toLines(idealFor),
       notRecommendedIf: toLines(notRecommendedIf),
       body,
@@ -83,6 +88,8 @@ export function PackageEditModal({ pack, onClose }: { pack: ServicePackage; onCl
             onChange={(event) => setOffer(event.currentTarget.value)}
             error={fieldErrors.offer}
           />
+          <OptionsEditor items={options} onChange={setOptions} fieldErrors={fieldErrors} />
+          <ExtrasEditor items={extras} onChange={setExtras} fieldErrors={fieldErrors} />
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
             <Textarea label="Ideal para" description="Uno por línea." autosize minRows={3} value={idealFor} onChange={(event) => setIdealFor(event.currentTarget.value)} error={fieldErrors.idealFor} />
             <Textarea

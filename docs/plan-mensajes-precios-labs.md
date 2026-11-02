@@ -63,7 +63,8 @@ Punto de partida (2026-11-01): 48 negocios contactados (17 WhatsApp, 22 Instagra
   - Por ahora se reparten solo A y C: la B ofrece el boceto y entra con la Parte C.
   - El primer mensaje y los toques ya no llevan imagen (la tarjeta y la imagen de la propuesta del día 7 se dejaron de usar); la respuesta sigue con la propuesta.
   - La guía subió a la versión 3: el piloto retira y vuelve a redactar los mensajes pendientes escritos con la anterior.
-- **Parte B: precios.** En «Paquetes»: la mensualidad de Presencia Digital, los tres niveles del Plan de redes con sus extras, el primer mes igual al Básico, y las condiciones (12 meses mínimo y qué pasa si cancela).
+- [x] **Parte B: precios** (hecha el 2026-11-01). Los paquetes tienen «opciones» (formas de pago o niveles) y «extras», que se ven y se editan en «Paquetes» y salen todas en la propuesta. La oferta de Presencia Digital ($1.550.000 con 3 meses de redes) se dejó igual; solo cambió el precio del Plan de redes después.
+  - Lo pedido: En «Paquetes»: la mensualidad de Presencia Digital, los tres niveles del Plan de redes con sus extras, el primer mes igual al Básico, y las condiciones (12 meses mínimo y qué pasa si cancela).
 - **Parte C: imágenes.** El boceto de la página en un celular (sin Groq), que reemplaza la tarjeta de hoy, y la imagen de su búsqueda en Google para el seguimiento del día 7.
 - **Parte D: Labs.** La sección, los paquetes de nicho, el reparto del cupo y el tablero con la regla 100/150 y 3 anticipos.
 

@@ -1,6 +1,6 @@
 import type { Strategy } from '../agents/strategist.js'
 import type { MarketFact } from '../content/content.js'
-import type { ServicePackage } from '../packages/packages.js'
+import type { PackageOption, ServicePackage } from '../packages/packages.js'
 import { ownerObservations } from './observations.js'
 
 /**
@@ -48,8 +48,19 @@ const cop = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP',
 /** «$1.500.000», sin el espacio que pone Intl: igual que se escriben las ofertas en los paquetes. */
 const money = (value: number) => cop.format(value).replace(/\s/gu, '')
 
+/** «Mensualidad: $130.000 al mes (mínimo 12 meses)» o «Implementación: $X + $Y al mes». */
+export function optionPriceText(option: PackageOption): string {
+  const monthly = option.monthlyPriceCop !== null
+    ? `${money(option.monthlyPriceCop)} al mes${option.minMonths ? ` (mínimo ${option.minMonths} meses)` : ''}`
+    : null
+  const amount = [option.setupPriceCop !== null ? money(option.setupPriceCop) : null, monthly].filter(Boolean).join(' + ')
+  return `${option.name}: ${amount}`
+}
+
 export function priceText(servicePackage: ServicePackage): string {
   const { setupPriceCop, monthlyPriceCop } = servicePackage
+  // Con opciones (pago único o mensualidad), el cliente elige: van todas.
+  if (servicePackage.options.length > 0) return servicePackage.options.map(optionPriceText).join(' · o ')
   if (setupPriceCop === null && monthlyPriceCop === null) return 'La inversión se define contigo en la consulta inicial gratis.'
   // Sin mensualidad es un pago único; con ella, la implementación se paga al empezar.
   if (monthlyPriceCop === null && setupPriceCop !== null) return `Pago único: ${money(setupPriceCop)}`

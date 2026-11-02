@@ -11,6 +11,22 @@ import { z } from 'zod'
 
 const PACKAGES_DIR = fileURLToPath(new URL('../../../paquetes/', import.meta.url))
 
+const price = z.number().int().positive()
+
+/** Una forma de pagar el paquete o un nivel del plan (2026-11-01): «Pago único» y «Mensualidad», o «Básico», «Activo» y «Pro». */
+const optionSchema = z
+  .object({
+    nombre: z.string().trim().min(1),
+    precioImplementacionCOP: price.nullable().default(null),
+    mensualidadCOP: price.nullable().default(null),
+    /** Permanencia mínima de la mensualidad. */
+    mesesMinimos: z.number().int().positive().nullable().default(null),
+    detalle: z.string().trim().min(1),
+  })
+  .refine((option) => option.precioImplementacionCOP !== null || option.mensualidadCOP !== null, 'cada opción necesita un precio')
+
+const extraSchema = z.object({ nombre: z.string().trim().min(1), precioCOP: price })
+
 const headerSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   nombre: z.string().min(1),
@@ -28,7 +44,23 @@ const headerSchema = z.object({
   mensualidadHastaCOP: z.number().int().positive().nullable().default(null),
   /** Cómo se cobra cuando no hay precio fijo. Solo para el equipo; nunca va a los prompts. */
   notaPrecio: z.string().trim().min(1).nullable().default(null),
+  opciones: z.array(optionSchema).default([]),
+  /** Lo que se suma suelto a cualquier opción (p. ej. una publicación adicional). */
+  extras: z.array(extraSchema).default([]),
 })
+
+export interface PackageOption {
+  name: string
+  setupPriceCop: number | null
+  monthlyPriceCop: number | null
+  minMonths: number | null
+  detail: string
+}
+
+export interface PackageExtra {
+  name: string
+  priceCop: number
+}
 
 export interface ServicePackage {
   id: string
@@ -42,6 +74,9 @@ export interface ServicePackage {
   priceNote: string | null
   /** Solo en la propuesta con precio; los agentes no la ven. */
   offer: string | null
+  /** Formas de pago o niveles; vacío = solo el precio de arriba. Los agentes no los ven. */
+  options: PackageOption[]
+  extras: PackageExtra[]
   idealFor: string[]
   notRecommendedIf: string[]
   /** Markdown con lo que incluye y el beneficio en una frase. */
@@ -78,6 +113,14 @@ export function parsePackage(fileName: string, content: string): ServicePackage 
     monthlyPriceMaxCop: data.mensualidadHastaCOP,
     priceNote: data.notaPrecio,
     offer: data.ofertaPropuesta,
+    options: data.opciones.map((option) => ({
+      name: option.nombre,
+      setupPriceCop: option.precioImplementacionCOP,
+      monthlyPriceCop: option.mensualidadCOP,
+      minMonths: option.mesesMinimos,
+      detail: option.detalle,
+    })),
+    extras: data.extras.map((extra) => ({ name: extra.nombre, priceCop: extra.precioCOP })),
     idealFor: data.idealPara,
     notRecommendedIf: data.noRecomendadoSi,
     body: (match[2] ?? '').trim(),
@@ -125,6 +168,8 @@ export interface PackageChanges {
   monthlyPriceMaxCop: number | null
   priceNote: string | null
   offer: string | null
+  options: PackageOption[]
+  extras: PackageExtra[]
   idealFor: string[]
   notRecommendedIf: string[]
   body: string
@@ -145,12 +190,20 @@ export function applyPackageChanges(fileName: string, content: string, changes: 
     mensualidadHastaCOP: changes.monthlyPriceMaxCop,
     notaPrecio: changes.priceNote,
     ofertaPropuesta: changes.offer,
+    opciones: changes.options.map((option) => ({
+      nombre: option.name,
+      ...(option.setupPriceCop !== null && { precioImplementacionCOP: option.setupPriceCop }),
+      ...(option.monthlyPriceCop !== null && { mensualidadCOP: option.monthlyPriceCop }),
+      ...(option.minMonths !== null && { mesesMinimos: option.minMonths }),
+      detalle: option.detail,
+    })),
+    extras: changes.extras.map((extra) => ({ nombre: extra.name, precioCOP: extra.priceCop })),
     idealPara: changes.idealFor,
     noRecomendadoSi: changes.notRecommendedIf,
   }
   for (const [key, value] of Object.entries(fields)) {
-    // Un campo opcional vacío que no estaba no se agrega como «null».
-    if (value === null && !header.has(key)) continue
+    // Un campo opcional vacío que no estaba no se agrega como «null» ni como lista vacía.
+    if ((value === null || (Array.isArray(value) && value.length === 0)) && !header.has(key)) continue
     header.set(key, value)
   }
   const next = `---\n${header.toString({ lineWidth: 0 }).trimEnd()}\n---\n${changes.body.replace(/\r\n/g, '\n').trim()}\n`

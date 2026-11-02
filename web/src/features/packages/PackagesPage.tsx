@@ -3,6 +3,7 @@ import { CircleAlert, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { SimpleMarkdown } from '@/components/SimpleMarkdown'
 import { PackageEditModal, TermsEditModal } from './PackageEditModal'
+import { OptionsList } from './PackageOptions'
 import { priceLabel, usePackages, type CommercialTerms, type ServicePackage } from './packagesApi'
 
 /**
@@ -74,9 +75,12 @@ function PackageCard({ pack, onEdit }: { pack: ServicePackage; onEdit: (() => vo
         )}
       </Group>
 
-      <Text fw={700} size="lg" c="brand.7">
-        {priceLabel(pack)}
-      </Text>
+      {pack.options.length === 0 && (
+        <Text fw={700} size="lg" c="brand.7">
+          {priceLabel(pack)}
+        </Text>
+      )}
+      {(pack.options.length > 0 || pack.extras.length > 0) && <OptionsList options={pack.options} extras={pack.extras} />}
       {pack.priceNote && (
         <Text size="sm" c="dimmed">
           {pack.priceNote}

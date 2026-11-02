@@ -19,6 +19,8 @@ const servicePackage: ServicePackage = {
   monthlyPriceMaxCop: null,
   priceNote: null,
   offer: null,
+  options: [],
+  extras: [],
   idealFor: [],
   notRecommendedIf: [],
   body: '',
@@ -69,6 +71,14 @@ test('el precio se formatea en pesos colombianos', () => {
   assert.match(text, /^Implementación: .*1\.500\.000 · Mensualidad: .*300\.000$/)
   assert.doesNotMatch(priceText({ ...servicePackage, monthlyPriceCop: 300_000 }), /Implementación/)
   assert.match(priceText({ ...servicePackage, setupPriceCop: 1_500_000 }), /^Pago único: .*1\.500\.000$/)
+})
+
+test('con formas de pago, la propuesta las muestra todas para que el cliente elija', () => {
+  const options = [
+    { name: 'Pago único', setupPriceCop: 1_500_000, monthlyPriceCop: null, minMonths: null, detail: 'x' },
+    { name: 'Mensualidad', setupPriceCop: null, monthlyPriceCop: 130_000, minMonths: 12, detail: 'x' },
+  ]
+  assert.equal(priceText({ ...servicePackage, setupPriceCop: 1_500_000, options }), 'Pago único: $1.500.000 · o Mensualidad: $130.000 al mes (mínimo 12 meses)')
 })
 
 test('la oferta del paquete solo sale junto al precio', () => {
