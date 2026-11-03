@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { open, useDatabase } from '../db/database.js'
 import { importedToday, logProspectSearch, recentProspectSearches } from '../db/prospectLog.js'
 import { categoryKey } from './crmPlaces.js'
-import { allowanceFor, areaFor, pickPlaces, planSearches, searchKey, type AllowanceInput } from './rules.js'
+import { allowanceFor, areaFor, nicheAllowanceFor, pickPlaces, planSearches, searchKey, type AllowanceInput } from './rules.js'
 
 const terms = [
   { term: 'cafeterías', category: 'Restaurante' },
@@ -75,6 +75,21 @@ test('cuenta lo importado en el día de Colombia y guarda el detalle de lo salta
   logProspectSearch({ term: 'panaderías', area: 'Centro', page: 0, fromCache: true, results: 20, imported: 3, skipped: {}, error: null }, new Date('2026-10-20T14:00:00Z'))
   logProspectSearch({ term: 'heladerías', area: 'Centro', page: 0, fromCache: false, results: 20, imported: 5, skipped: {}, error: null }, new Date('2026-10-19T14:00:00Z'))
   assert.equal(importedToday(new Date('2026-10-20T22:00:00Z')), 10)
+  assert.equal(importedToday(new Date('2026-10-20T22:00:00Z'), ['panaderías']), 3)
+  assert.equal(importedToday(new Date('2026-10-20T22:00:00Z'), []), 0)
   assert.deepEqual(recentProspectSearches(1)[0]?.skipped, {})
   assert.equal(categoryKey(' Restaurante '), categoryKey('restaurante'))
+})
+
+test('el nicho de Labs busca aunque la reserva esté llena, hasta su cupo del día', () => {
+  const input = {
+    dailyImports: 30, importedToday: 10, backlogTarget: 40, backlog: 40, searchesPerRun: 4,
+    placesUsed: 100, placesLimit: 1000, placesEnabled: true, nicheQuota: 10, nicheImportedToday: 4,
+  }
+  assert.match(allowanceFor(input).reason ?? '', /sin investigar/)
+  assert.deepEqual(nicheAllowanceFor(input), { imports: 6, searches: 4, reason: null })
+  assert.match(nicheAllowanceFor({ ...input, nicheImportedToday: 10 }).reason ?? '', /cupo del día/)
+  // El máximo del día y la cuota de Places siguen mandando.
+  assert.equal(nicheAllowanceFor({ ...input, importedToday: 28 }).imports, 2)
+  assert.match(nicheAllowanceFor({ ...input, placesUsed: 960 }).reason ?? '', /cuota/)
 })

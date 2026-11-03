@@ -59,11 +59,13 @@ export function recentProspectSearches(limit = 30): ProspectSearchLog[] {
   return rows.map(fromRow)
 }
 
-/** Negocios importados hoy (día de Colombia). */
-export function importedToday(now = new Date()): number {
+/** Negocios importados hoy (día de Colombia); con `terms`, solo los de esas búsquedas. */
+export function importedToday(now = new Date(), terms?: string[]): number {
   const { start, end } = colombiaDayBounds(colombiaTime(now).date)
+  if (terms?.length === 0) return 0
+  const byTerm = terms ? ` AND term IN (${terms.map(() => '?').join(', ')})` : ''
   const row = db()
-    .prepare('SELECT COALESCE(SUM(imported), 0) AS total FROM prospect_search WHERE created_at >= ? AND created_at < ?')
-    .get(start, end) as { total: number }
+    .prepare(`SELECT COALESCE(SUM(imported), 0) AS total FROM prospect_search WHERE created_at >= ? AND created_at < ?${byTerm}`)
+    .get(start, end, ...(terms ?? [])) as { total: number }
   return row.total
 }

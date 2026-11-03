@@ -141,3 +141,22 @@ export function allowanceFor(input: AllowanceInput): Allowance {
   if (byBacklog <= 0) return { imports: 0, searches: 0, reason: `Ya hay ${input.backlog} negocios sin investigar: no hace falta buscar más por ahora.` }
   return { imports: Math.min(byDay, byBacklog), searches, reason: null }
 }
+
+export interface NicheAllowanceInput extends AllowanceInput {
+  /** Suma del cupo diario de los nichos en prueba. */
+  nicheQuota: number
+  nicheImportedToday: number
+}
+
+/**
+ * Los nichos de Labs en prueba tienen su propio cupo diario y no esperan a que baje la reserva sin
+ * investigar: si esperaran, la prueba nunca arrancaría mientras haya negocios de los demás rubros.
+ * Siguen valiendo la cuota de Places y el máximo del día.
+ */
+export function nicheAllowanceFor(input: NicheAllowanceInput): Allowance {
+  const general = allowanceFor({ ...input, backlog: 0, backlogTarget: Number.MAX_SAFE_INTEGER })
+  if (general.reason) return general
+  const byQuota = input.nicheQuota - input.nicheImportedToday
+  if (byQuota <= 0) return { imports: 0, searches: 0, reason: `Ya se importaron ${input.nicheImportedToday} negocios de los nichos de Labs hoy (su cupo del día).` }
+  return { imports: Math.min(general.imports, byQuota), searches: general.searches, reason: null }
+}
