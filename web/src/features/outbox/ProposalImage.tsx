@@ -2,6 +2,7 @@ import { Alert, Button, Group, Image, Stack, Text } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, Download, FileText } from 'lucide-react'
 import { useState } from 'react'
+import { useCachedImageSrc } from '@/lib/imageCache'
 import { CopyImageButton, LogoButtons } from './LogoControls'
 import { proposalFileUrl, visualUrl, type ProposalVariant, type VisualKind } from './proposalApi'
 import type { OutboxDraft } from './types'
@@ -33,6 +34,7 @@ export function ProposalImage({ draft, variant, format }: { draft: OutboxDraft; 
   const [version, refresh] = useLogoRefresh()
   const [error, setError] = useState<string | null>(null)
   const url = proposalFileUrl(draft.id, format, variant, version)
+  const src = useCachedImageSrc(url)
 
   return (
     <Stack gap="xs">
@@ -40,7 +42,7 @@ export function ProposalImage({ draft, variant, format }: { draft: OutboxDraft; 
         {TITLES[variant][format]}
       </Text>
       {format === 'image' && (
-        <Image src={url} alt={`Propuesta para ${draft.business}`} maw={280} radius="md" style={{ border: '1px solid var(--mantine-color-gray-3)' }} />
+        <Image src={src} alt={`Propuesta para ${draft.business}`} maw={280} radius="md" style={{ border: '1px solid var(--mantine-color-gray-3)' }} />
       )}
       {error && (
         <Alert color="red" icon={<CircleAlert size={16} />}>
@@ -51,7 +53,7 @@ export function ProposalImage({ draft, variant, format }: { draft: OutboxDraft; 
         {format === 'image' ? (
           <>
             <CopyImageButton url={url} onError={setError} />
-            <Button component="a" href={url} download variant="default" leftSection={<Download size={16} aria-hidden />}>
+            <Button component="a" href={src} download="propuesta.png" variant="default" leftSection={<Download size={16} aria-hidden />}>
               Descargar
             </Button>
           </>
@@ -88,6 +90,7 @@ export function VisualImage({ draft, kind }: { draft: OutboxDraft; kind: VisualK
   const [error, setError] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   const url = visualUrl(draft.id, kind, version)
+  const src = useCachedImageSrc(url)
   const copy = VISUAL_TEXT[kind]
 
   return (
@@ -100,7 +103,7 @@ export function VisualImage({ draft, kind }: { draft: OutboxDraft; kind: VisualK
           {copy.unavailable}
         </Text>
       ) : (
-        <Image src={url} alt={`${copy.alt} ${draft.business}`} maw={280} radius="md" style={{ border: '1px solid var(--mantine-color-gray-3)' }} onError={() => setFailed(true)} />
+        <Image src={src} alt={`${copy.alt} ${draft.business}`} maw={280} radius="md" style={{ border: '1px solid var(--mantine-color-gray-3)' }} onError={() => setFailed(true)} />
       )}
       {error && (
         <Alert color="red" icon={<CircleAlert size={16} />}>

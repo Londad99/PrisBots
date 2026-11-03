@@ -1,20 +1,32 @@
 import { Button, FileButton } from '@mantine/core'
-import { Check, Copy, Globe, ImageUp, Trash2 } from 'lucide-react'
+import { Check, Copy, Download, Globe, ImageUp, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { cachedBlob, useCachedImageSrc } from '@/lib/imageCache'
 import { useFindLogo, useRemoveLogo, useUploadLogo } from './proposalApi'
 
 const COPIED_MS = 2_000
 
-/** Copia la imagen al portapapeles: se pega con Ctrl+V en el chat de Instagram o WhatsApp Web. */
+/**
+ * Copia la imagen al portapapeles: se pega con Ctrl+V en el chat de Instagram o WhatsApp Web.
+ * Por Tailscale (http) el navegador no deja copiar imágenes: ahí el botón la descarga.
+ */
 export function CopyImageButton({ url, onError, primary = false }: { url: string; onError: (message: string | null) => void; primary?: boolean }) {
   const [copied, setCopied] = useState(false)
+  const src = useCachedImageSrc(url)
+  if (!window.isSecureContext || typeof ClipboardItem === 'undefined') {
+    return (
+      <Button component="a" href={src} download="imagen.png" variant={primary ? 'filled' : 'default'} leftSection={<Download size={16} aria-hidden />}>
+        Descargar imagen
+      </Button>
+    )
+  }
   const copy = async () => {
     onError(null)
     try {
       // La promesa va dentro del ClipboardItem: así el navegador no pierde el permiso del clic mientras descarga.
-      const png = fetch(url).then((response) => {
-        if (!response.ok) throw new Error('imagen')
-        return response.blob()
+      const png = cachedBlob(url).then((blob) => {
+        if (!blob) throw new Error('imagen')
+        return blob
       })
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
       setCopied(true)

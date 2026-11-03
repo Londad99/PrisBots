@@ -4,6 +4,13 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
+**Panel de la operadora: respuestas, sin conexión y asistente (2026-11-03):**
+- **Respuestas:** sus chats enviados del último mes; registra lo que contestaron (`POST /api/operator/drafts/:id/reply`, la misma lógica que «Respuestas» del dueño) y enseguida ve qué pasa después y los textos de la guía para ese tipo.
+- **Qué responder:** textos para copiar de `contenido/respuestas-rapidas.md` (se lee en cada uso), en «tú» y con cómo registrar cada uno.
+- **Copiar por Tailscale:** la página llega por `http`, donde el navegador no da el portapapeles moderno: el texto se copia con el método antiguo y las imágenes se descargan.
+- **Sin conexión:** si este PC se suspende, el panel se queda con lo cargado (imágenes en memoria incluidas); «Ya lo envié» y las respuestas quedan en una fila del navegador y se suben solas al volver. No se puede recargar la pestaña mientras tanto.
+- **Asistente:** su propio OpenCode (`opencode serve` en su IP de Tailscale, puerto `PRISBOTS_ASSISTANT_PORT`, 4096 por defecto). PrisBots le habla de servidor a servidor, porque el navegador bloquea que una página por `http` llame a programas locales. Cada mensaje va con las herramientas apagadas y con `contenido/asistente-ana.md`, la guía y los paquetes como instrucciones. Si su modelo no tiene cupo, lo dice enseguida.
+
 **Menos rechazos al redactar (2026-10-28):**
 - **Revisor:** enfoque, beneficio, tono y cierre aprueban con 3 (antes 4, y la instrucción bajaba a 3 todo lo que «sonara a plantilla»); no inventar, no reprochar y sin precios siguen pidiendo 4. Máximo 3 comentarios por rechazo.
 - **Nombre del negocio:** vale lo propio del nombre sin el rubro ni la sede («La Terraza del Portón» por «Restaurante la Terraza del Porton»).

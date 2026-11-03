@@ -46,6 +46,14 @@ test('la operadora solo llega a «Para enviar» y con sesión', async () => {
   useDatabase(open(':memory:'))
   assert.equal((await call('/access', fromTailscale)).status, 200)
   assert.equal((await call('/operator/drafts', fromTailscale)).status, 401)
+  // Sus chats enviados, anotar la respuesta y la guía: también con sesión.
+  assert.equal((await call('/operator/sent', fromTailscale)).status, 401)
+  assert.equal((await call('/operator/quick-replies', fromTailscale)).status, 401)
+  assert.equal((await call('/operator/assistant', fromTailscale)).status, 401)
+  assert.equal((await call('/operator/assistant/messages', { ...fromTailscale, 'content-type': 'application/json' }, 'POST')).status, 401)
+  assert.equal((await call('/operator/drafts/1/reply', { ...fromTailscale, 'content-type': 'application/json' }, 'POST')).status, 401)
+  // Las respuestas del dueño, no.
+  assert.equal((await call('/replies/manual', { ...fromTailscale, 'content-type': 'application/json' }, 'POST')).status, 403)
   assert.equal((await call('/settings', fromTailscale)).status, 403)
   assert.equal((await call('/outbox/1/send', { ...fromTailscale, 'content-type': 'application/json' }, 'POST')).status, 403)
   // La wifi de la casa u otra red: nada.

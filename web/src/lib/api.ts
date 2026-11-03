@@ -12,13 +12,19 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** `timeoutMs`: si el PC de PrisBots está suspendido, Tailscale no contesta: sin límite, la espera es larga. */
+interface RequestOptions {
+  timeoutMs?: number
+}
+
+async function request<T>(method: string, path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
   let response: Response
   try {
     response = await fetch(`/api${path}`, {
       method,
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: options.timeoutMs ? AbortSignal.timeout(options.timeoutMs) : undefined,
     })
   } catch {
     throw new ApiError('No se pudo conectar con el servidor de PrisBots. ¿Está encendido?', 0)
@@ -36,7 +42,10 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 export const api = {
-  get: <T>(path: string) => request<T>('GET', path),
-  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
+  get: <T>(path: string, options?: RequestOptions) => request<T>('GET', path, undefined, options),
+  post: <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>('POST', path, body ?? {}, options),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
 }
+
+/** No llegó al servidor (apagado, suspendido o sin red): distinto de que el servidor dijera que no. */
+export const isConnectionError = (error: unknown): boolean => error instanceof ApiError && error.status === 0

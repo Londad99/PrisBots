@@ -1,12 +1,16 @@
 import { Alert, Button, Card, Container, Group, Loader, PinInput, Stack, Tabs, Text, Title } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
-import { Bot, CircleAlert, FileDown, LogOut, Package, Send } from 'lucide-react'
+import { BookOpen, Bot, CircleAlert, FileDown, LogOut, MessageSquareReply, Package, Send, Sparkles } from 'lucide-react'
 import { DraftCard } from '@/features/outbox/DraftCard'
 import { OPERATOR_FILE_URL, useOperatorDrafts } from '@/features/outbox/outboxApi'
 import { PackagesPage } from '@/features/packages/PackagesPage'
 import { useLock, useUnlock } from './accessApi'
+import { OfflineBanner, useQueueSync } from './OfflineBanner'
+import { OperatorAssistant } from './OperatorAssistant'
+import { useOfflineState } from './offline'
+import { OperatorSentChats, QuickRepliesGuide } from './OperatorReplies'
 
-/** Lo que ve la operadora cuando entra por Tailscale: el PIN y, después, «Para enviar» y «Paquetes». */
+/** Lo que ve la operadora cuando entra por Tailscale: el PIN y, después, sus pestañas. */
 export function OperatorApp({ unlocked }: { unlocked: boolean }) {
   return (
     <Container size="md" py="xl" px="md">
@@ -18,7 +22,7 @@ export function OperatorApp({ unlocked }: { unlocked: boolean }) {
               PrisBots
             </Title>
             <Text size="sm" c="dimmed">
-              Mensajes por WhatsApp e Instagram, y paquetes
+              Mensajes por WhatsApp e Instagram, respuestas, asistente y paquetes
             </Text>
           </div>
         </Group>
@@ -28,25 +32,50 @@ export function OperatorApp({ unlocked }: { unlocked: boolean }) {
   )
 }
 
-/** Lo suyo: los mensajes por enviar y, para responder dudas de clientes, los paquetes (sin editar). */
+/**
+ * Lo suyo: los mensajes por enviar, los enviados para anotar lo que respondieron, qué contestar, su
+ * asistente y, para responder dudas de clientes, los paquetes (sin editar).
+ */
 function OperatorTabs() {
+  useQueueSync()
   return (
-    <Tabs defaultValue="outbox" keepMounted={false}>
-      <Tabs.List mb="lg">
-        <Tabs.Tab value="outbox" leftSection={<Send size={16} aria-hidden />}>
-          Para enviar
-        </Tabs.Tab>
-        <Tabs.Tab value="packages" leftSection={<Package size={16} aria-hidden />}>
-          Paquetes
-        </Tabs.Tab>
-      </Tabs.List>
-      <Tabs.Panel value="outbox">
-        <OperatorOutbox />
-      </Tabs.Panel>
-      <Tabs.Panel value="packages">
-        <PackagesPage editable={false} />
-      </Tabs.Panel>
-    </Tabs>
+    <Stack gap="md">
+      <OfflineBanner />
+      <Tabs defaultValue="outbox" keepMounted={false}>
+        <Tabs.List mb="lg">
+          <Tabs.Tab value="outbox" leftSection={<Send size={16} aria-hidden />}>
+            Para enviar
+          </Tabs.Tab>
+          <Tabs.Tab value="replies" leftSection={<MessageSquareReply size={16} aria-hidden />}>
+            Respuestas
+          </Tabs.Tab>
+          <Tabs.Tab value="guide" leftSection={<BookOpen size={16} aria-hidden />}>
+            Qué responder
+          </Tabs.Tab>
+          <Tabs.Tab value="assistant" leftSection={<Sparkles size={16} aria-hidden />}>
+            Asistente
+          </Tabs.Tab>
+          <Tabs.Tab value="packages" leftSection={<Package size={16} aria-hidden />}>
+            Paquetes
+          </Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="outbox">
+          <OperatorOutbox />
+        </Tabs.Panel>
+        <Tabs.Panel value="replies">
+          <OperatorSentChats />
+        </Tabs.Panel>
+        <Tabs.Panel value="guide">
+          <QuickRepliesGuide />
+        </Tabs.Panel>
+        <Tabs.Panel value="assistant">
+          <OperatorAssistant />
+        </Tabs.Panel>
+        <Tabs.Panel value="packages">
+          <PackagesPage editable={false} />
+        </Tabs.Panel>
+      </Tabs>
+    </Stack>
   )
 }
 
@@ -85,16 +114,18 @@ function PinScreen() {
 }
 
 function OperatorOutbox() {
-  const { data, error, isPending } = useOperatorDrafts()
+  const { data: loaded, error, isPending } = useOperatorDrafts()
+  const { queue } = useOfflineState()
   const lock = useLock()
   const queryClient = useQueryClient()
 
   if (isPending) return <Loader size="sm" aria-label="Cargando los mensajes" />
-  if (error) {
+  // Sin conexión se sigue con lo último que llegó: el aviso de arriba lo explica.
+  if (!loaded) {
     return (
       <Alert color="red" icon={<CircleAlert size={16} />}>
-        {error.message}{' '}
-        {error.status === 401 && (
+        {error?.message}{' '}
+        {error?.status === 401 && (
           <Button size="compact-sm" variant="white" onClick={() => void queryClient.invalidateQueries({ queryKey: ['access'] })}>
             Volver a entrar
           </Button>
@@ -102,6 +133,8 @@ function OperatorOutbox() {
       </Alert>
     )
   }
+  const queuedSent = new Set(queue.filter((change) => change.kind === 'sent').map((change) => change.draftId))
+  const data = loaded.filter((draft) => !queuedSent.has(draft.id))
 
   return (
     <Stack gap="lg">

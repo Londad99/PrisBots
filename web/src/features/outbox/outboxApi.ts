@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { JobState } from '@/components/JobProgress'
-import { api, type ApiError } from '@/lib/api'
+import { enqueue, OPERATOR_TIMEOUT_MS, trackConnection } from '@/features/access/offline'
+import { api, isConnectionError, type ApiError } from '@/lib/api'
 import type { OutboxDraft, OutboxResponse, VariantResult } from './types'
 
 const POLL_MS = 3_000
@@ -36,16 +37,33 @@ export const useMarkSentBatch = () =>
   useOutboxMutation<number[], { sent: number; failed: string[] }>((ids) => api.post<{ sent: number; failed: string[] }>('/outbox/sent-batch', { ids }))
 export const useResumeColdEmails = () => useOutboxMutation<void, { ok: boolean }>(() => api.post<{ ok: boolean }>('/outbox/resume-cold-emails'))
 
-/** Lo que ve la operadora por Tailscale (solo WhatsApp e Instagram listos). */
+/** Lo que ve la operadora por Tailscale (solo WhatsApp e Instagram listos). Sin conexión, se queda con lo último. */
 export function useOperatorDrafts() {
-  return useQuery<OutboxDraft[], ApiError>({ queryKey: ['operator', 'drafts'], queryFn: () => api.get<OutboxDraft[]>('/operator/drafts'), refetchInterval: 60_000 })
+  return useQuery<OutboxDraft[], ApiError>({
+    queryKey: ['operator', 'drafts'],
+    queryFn: () => trackConnection(api.get<OutboxDraft[]>('/operator/drafts', { timeoutMs: OPERATOR_TIMEOUT_MS })),
+    refetchInterval: 60_000,
+    retry: (count, error) => !isConnectionError(error) && count < 2,
+  })
 }
 
+/** «Ya lo envié»: si PrisBots no contesta, queda en la fila y se sube cuando vuelva (null = en la fila). */
 export function useOperatorMarkSent() {
   const queryClient = useQueryClient()
-  return useMutation<OutboxDraft, ApiError, number>({
-    mutationFn: (id) => api.post<OutboxDraft>(`/operator/drafts/${id}/sent`),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['operator'] }),
+  return useMutation<OutboxDraft | null, ApiError, number>({
+    mutationFn: async (id) => {
+      try {
+        return await api.post<OutboxDraft>(`/operator/drafts/${id}/sent`, undefined, { timeoutMs: OPERATOR_TIMEOUT_MS })
+      } catch (error) {
+        if (!isConnectionError(error)) throw error
+        const business = queryClient.getQueryData<OutboxDraft[]>(['operator', 'drafts'])?.find((draft) => draft.id === id)?.business ?? `Mensaje ${id}`
+        enqueue({ kind: 'sent', draftId: id, business })
+        return null
+      }
+    },
+    onSuccess: (result) => {
+      if (result) void queryClient.invalidateQueries({ queryKey: ['operator'] })
+    },
   })
 }
 

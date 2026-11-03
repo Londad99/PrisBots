@@ -1,17 +1,26 @@
 import { Alert, Button, Group, Modal, Select, Stack, Textarea, TextInput } from '@mantine/core'
 import { CircleAlert } from 'lucide-react'
 import { useState } from 'react'
+import { useOperatorReply } from '@/features/access/operatorApi'
 import { useManualReply } from './repliesApi'
 import { MANUAL_CLASSES, REPLY_CLASS_META, type ReplyClass } from './types'
 
 const CLASS_OPTIONS = MANUAL_CLASSES.map((value) => ({ value, label: REPLY_CLASS_META[value].label }))
 
-/** Registrar a mano lo que respondió un negocio por WhatsApp o Instagram (Meta no deja leerlo por API). */
-export function ReplyForm({ draftId, business, onClose }: { draftId: number; business: string; onClose: () => void }) {
+/**
+ * Registrar a mano lo que respondió un negocio por WhatsApp o Instagram (Meta no deja leerlo por API).
+ * `operator`: lo anota la operadora desde su panel, por su propia ruta. `onSaved` recibe lo que se
+ * anotó, para mostrarle después qué contestar.
+ */
+export function ReplyForm({
+  draftId, business, onClose, onSaved, operator = false,
+}: { draftId: number; business: string; onClose: () => void; onSaved?: (classification: ReplyClass) => void; operator?: boolean }) {
   const [classification, setClassification] = useState<ReplyClass>('INTERESADO')
   const [note, setNote] = useState('')
   const [date, setDate] = useState('')
-  const save = useManualReply()
+  const ownerSave = useManualReply()
+  const operatorSave = useOperatorReply()
+  const save = operator ? operatorSave : ownerSave
 
   return (
     <Modal opened onClose={onClose} title={`Respuesta de ${business}`}>
@@ -55,7 +64,7 @@ export function ReplyForm({ draftId, business, onClose }: { draftId: number; bus
             onClick={() =>
               save.mutate(
                 { draftId, classification, note: note.trim(), date: classification === 'MAS_ADELANTE' && date ? date : null },
-                { onSuccess: onClose },
+                { onSuccess: () => (onSaved ? onSaved(classification) : onClose()) },
               )
             }
           >

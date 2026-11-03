@@ -37,6 +37,38 @@ export async function loadReplyGuide(): Promise<string> {
   return (await readFile(`${CONTENT_DIR}respuesta.md`, 'utf8')).trim()
 }
 
+/** Una respuesta tipo para la operadora (contenido/respuestas-rapidas.md). */
+export interface QuickReply {
+  title: string
+  /** Cómo se registra en «Respuestas», tal como lo escribió el dueño. */
+  registerAs: string | null
+  /** El texto para copiar. */
+  reply: string
+  note: string
+}
+
+/** Cada «## Título» con su línea «Regístrala como:», el texto en citas (`>`) y lo demás como nota. */
+export function parseQuickReplies(markdown: string): QuickReply[] {
+  return markdown
+    .split(/^## /m)
+    .slice(1)
+    .map((section) => {
+      const [title = '', ...lines] = section.split(/\r?\n/)
+      const registerAs = lines.map((line) => line.match(/^Regístrala como:\s*(.+)$/i)?.[1]?.trim()).find(Boolean) ?? null
+      const reply = lines.filter((line) => line.startsWith('>')).map((line) => line.replace(/^>\s?/, '')).join('\n').trim()
+      const note = lines
+        .filter((line) => !line.startsWith('>') && !/^Regístrala como:/i.test(line))
+        .join('\n')
+        .trim()
+      return { title: title.trim(), registerAs, reply, note }
+    })
+    .filter((item) => item.title && item.reply)
+}
+
+export async function loadQuickReplies(): Promise<QuickReply[]> {
+  return parseQuickReplies(await readFile(`${CONTENT_DIR}respuestas-rapidas.md`, 'utf8').catch(() => ''))
+}
+
 const marketFactSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   dato: z.string().min(10),

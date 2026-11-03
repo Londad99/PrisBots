@@ -16,10 +16,11 @@ export function PackagesPage({ editable }: { editable: boolean }) {
   const [editingTerms, setEditingTerms] = useState(false)
 
   if (isPending) return <Loader size="sm" aria-label="Cargando los paquetes" />
-  if (error) {
+  // Si se cae la conexión, se siguen mostrando los últimos que llegaron.
+  if (!data) {
     return (
       <Alert color="red" icon={<CircleAlert size={16} />}>
-        {error.message}
+        {error?.message}
       </Alert>
     )
   }

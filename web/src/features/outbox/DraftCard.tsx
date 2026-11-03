@@ -1,6 +1,7 @@
-import { ActionIcon, Alert, Anchor, Badge, Box, Button, Card, Collapse, CopyButton, Group, Menu, SimpleGrid, Stack, Text } from '@mantine/core'
-import { Check, CircleAlert, Copy, ExternalLink, Info, MoreHorizontal, RotateCcw, Send, X } from 'lucide-react'
+import { ActionIcon, Alert, Anchor, Badge, Box, Button, Card, Collapse, Group, Menu, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Check, CircleAlert, ExternalLink, Info, MoreHorizontal, RotateCcw, Send, X } from 'lucide-react'
 import { useState } from 'react'
+import { CopyTextButton } from '@/components/CopyTextButton'
 import { useDiscardDraft, useMarkSent, useOperatorMarkSent, useRedraft, useScheduleEmail } from './outboxApi'
 import { ProposalImage, VisualImage } from './ProposalImage'
 import { CHANNEL_META, targetLabel, type OutboxDraft } from './types'
@@ -218,18 +219,6 @@ function SendActions({ draft, fullText, dryRun, schedule, scheduling }: SendActi
       )}
       <CopyTextButton value={fullText} label="Copiar mensaje" />
     </>
-  )
-}
-
-function CopyTextButton({ value, label }: { value: string; label: string }) {
-  return (
-    <CopyButton value={value}>
-      {({ copied, copy }) => (
-        <Button variant="default" leftSection={copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />} onClick={copy}>
-          {copied ? 'Copiado' : label}
-        </Button>
-      )}
-    </CopyButton>
   )
 }
 

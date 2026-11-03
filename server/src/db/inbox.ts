@@ -116,6 +116,14 @@ export function latestInterestedReply(leadId: number): InboxMessage | null {
   return row ? fromRow(row) : null
 }
 
+/** La última respuesta registrada a cada mensaje: para que la operadora vea cuáles ya anotó. */
+export function latestReplyByDraft(): Map<number, { classification: ReplyClass | null; receivedAt: string }> {
+  const rows = db()
+    .prepare("SELECT draft_id, classification, received_at FROM inbox_message WHERE kind = 'RESPUESTA' AND draft_id IS NOT NULL ORDER BY received_at")
+    .all() as Array<{ draft_id: number; classification: ReplyClass | null; received_at: string }>
+  return new Map(rows.map((row) => [row.draft_id, { classification: row.classification, receivedAt: row.received_at }]))
+}
+
 /** Cómo respondió cada negocio (null = sin clasificar todavía): para comparar las alternativas del primer mensaje. */
 export function replyClassesByLead(): Map<number, Array<ReplyClass | null>> {
   const rows = db()

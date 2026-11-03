@@ -1,8 +1,53 @@
 import { Hono } from 'hono'
+import { z } from 'zod'
+import { askAssistant, AssistantError, assistantBase, assistantStatus } from '../assistant/assistant.js'
+import { env } from '../config/env.js'
+import { loadQuickReplies } from '../content/content.js'
+import { clientAddress } from '../localOnly.js'
+import { listDrafts, type DraftRecord } from '../db/drafts.js'
+import { latestReplyByDraft, type ReplyClass } from '../db/inbox.js'
 import { markSent, SendError } from '../execution/markSent.js'
 import { chatsForOperator } from './outbox.js'
+import { manualReplySchema, saveManualReply } from './replies.js'
 
-/** Lo que ve la operadora por Tailscale: los WhatsApp e Instagram listos, y marcar «Ya lo envié». */
+/** Lo que ve la operadora por Tailscale: los chats listos, los que ya envió con su respuesta y la guía para contestar. */
+
+const assistantSchema = z.object({
+  sessionId: z.string().regex(/^ses[\w-]+$/).nullable(),
+  text: z.string().trim().min(1).max(4_000),
+  draftId: z.number().int().positive().nullable(),
+})
+
+/** Chats enviados que todavía puede anotar: los del último mes. */
+const SENT_WINDOW_DAYS = 30
+const SENT_LIMIT = 80
+
+export interface OperatorSentChat {
+  draftId: number
+  business: string
+  channel: DraftRecord['channel']
+  recipient: string
+  sentAt: string | null
+  /** La última respuesta anotada, o null si no respondió o todavía no se anotó. */
+  reply: { classification: ReplyClass | null; receivedAt: string } | null
+}
+
+export function sentChatsForOperator(now = new Date()): OperatorSentChat[] {
+  const since = new Date(now.getTime() - SENT_WINDOW_DAYS * 86_400_000).toISOString()
+  const replies = latestReplyByDraft()
+  return listDrafts(['ENVIADO'])
+    .filter((draft) => draft.channel !== 'EMAIL' && (draft.sentAt ?? '') >= since)
+    .slice(0, SENT_LIMIT)
+    .map((draft) => ({
+      draftId: draft.id,
+      business: draft.business,
+      channel: draft.channel,
+      recipient: draft.recipient,
+      sentAt: draft.sentAt,
+      reply: replies.get(draft.id) ?? null,
+    }))
+}
+
 export const operatorRoutes = new Hono()
   .get('/drafts', async (c) => c.json(await chatsForOperator()))
   .post('/drafts/:id/sent', async (c) => {
@@ -13,6 +58,34 @@ export const operatorRoutes = new Hono()
       return c.json(await markSent(id))
     } catch (error) {
       if (error instanceof SendError) return c.json({ message: error.message }, error.status)
+      throw error
+    }
+  })
+  .get('/sent', (c) => c.json(sentChatsForOperator()))
+  .post('/drafts/:id/reply', async (c) => {
+    const id = Number(c.req.param('id'))
+    // Solo sus chats enviados: los correos se anotan desde «Respuestas».
+    if (!sentChatsForOperator().some((chat) => chat.draftId === id)) return c.json({ message: 'Ese mensaje no está en tus chats enviados.' }, 404)
+    const parsed = manualReplySchema.safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success) return c.json({ message: 'Hay datos inválidos' }, 400)
+    return saveManualReply(id, parsed.data)
+  })
+  .get('/quick-replies', async (c) => c.json(await loadQuickReplies()))
+  // Asistente: el OpenCode de quien pide, en su propia IP.
+  .get('/assistant', async (c) => {
+    const status = await assistantStatus(assistantBase(clientAddress(c)))
+    return c.json({ ...status, host: clientAddress(c).replace(/^::ffff:/, ''), port: env.PRISBOTS_ASSISTANT_PORT })
+  })
+  .post('/assistant/messages', async (c) => {
+    const parsed = assistantSchema.safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success) return c.json({ message: 'Escribe algo para el asistente (máximo 4000 caracteres).' }, 400)
+    const { draftId, ...rest } = parsed.data
+    // El contexto de un chat solo si es uno de los suyos.
+    const ownChat = draftId !== null && sentChatsForOperator().some((chat) => chat.draftId === draftId) ? draftId : null
+    try {
+      return c.json(await askAssistant(assistantBase(clientAddress(c)), { ...rest, draftId: ownChat }))
+    } catch (error) {
+      if (error instanceof AssistantError) return c.json({ message: error.message }, 502)
       throw error
     }
   })
