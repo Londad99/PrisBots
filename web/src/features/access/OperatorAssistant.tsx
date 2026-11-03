@@ -1,21 +1,15 @@
 import { Alert, Button, Card, Code, Group, List, Loader, Paper, Select, Stack, Text, Textarea, Title } from '@mantine/core'
 import { Check, CircleAlert, RefreshCw, RotateCcw, SendHorizontal } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { CopyTextButton } from '@/components/CopyTextButton'
 import { SimpleMarkdown } from '@/components/SimpleMarkdown'
 import { ReplyForm } from '@/features/replies/ReplyForm'
 import { REPLY_CLASS_META, type ReplyClass } from '@/features/replies/types'
+import { conversationTitle, emptyConversation, loadConversations, saveConversations, type ChatMessage, type Conversation, type RegisterTarget } from './assistantHistory'
 import { NEXT_STEP } from './OperatorReplies'
 import { useAskAssistant, useAssistantStatus, useOperatorReply, useOperatorSent, type AssistantStatus } from './operatorApi'
 
-/** Con qué negocio y qué pegó Ana: para registrar su respuesta con un botón. */
-interface RegisterTarget {
-  draftId: number
-  business: string
-  note: string
-}
-
-type ChatMessage = { role: 'ana'; text: string } | { role: 'assistant'; text: string; suggested: ReplyClass | null; register: RegisterTarget | null }
+const shortDate = (iso: string) => new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso))
 
 /**
  * Su asistente: su propio OpenCode, con los comandos prohibidos. Le pega lo que respondió un negocio y le dice
@@ -74,10 +68,22 @@ function SetupCard({ status, onRetry, checking }: { status: AssistantStatus; onR
 function AssistantChat() {
   const ask = useAskAssistant()
   const { data: chats } = useOperatorSent()
-  const [sessionId, setSessionId] = useState<string | null>(null)
-  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [saved, setSaved] = useState(loadConversations)
   const [text, setText] = useState('')
-  const [draftId, setDraftId] = useState<string | null>(null)
+  const { sessionId, messages, draftId } = saved.current
+
+  useEffect(() => saveConversations(saved), [saved])
+
+  const update = (changes: Partial<Conversation> | ((current: Conversation) => Partial<Conversation>)) =>
+    setSaved((all) => {
+      const next = typeof changes === 'function' ? changes(all.current) : changes
+      return { ...all, current: { ...all.current, ...next, updatedAt: new Date().toISOString() } }
+    })
+  const setSessionId = (id: string) => update({ sessionId: id })
+  const setDraftId = (id: string | null) => update({ draftId: id })
+  const setMessages = (change: (current: ChatMessage[]) => ChatMessage[]) => update((current) => ({ messages: change(current.messages) }))
+  const markRegistered = (index: number, classification: ReplyClass) =>
+    setMessages((current) => current.map((message, position) => (position === index && message.role === 'assistant' ? { ...message, registered: classification } : message)))
 
   const send = (event?: FormEvent) => {
     event?.preventDefault()
@@ -115,10 +121,19 @@ function AssistantChat() {
       },
     )
   }
+  /** La actual pasa a «Conversaciones anteriores» (si tiene algo) y se empieza una vacía. */
   const restart = () => {
-    setSessionId(null)
-    setMessages([])
-    setDraftId(null)
+    setSaved((all) => ({ current: emptyConversation(), history: all.current.messages.length > 0 ? [all.current, ...all.history] : all.history }))
+    ask.reset()
+  }
+  const reopen = (id: string | null) => {
+    if (!id) return
+    setSaved((all) => {
+      const chosen = all.history.find((conversation) => conversation.id === id)
+      if (!chosen) return all
+      const rest = all.history.filter((conversation) => conversation.id !== id)
+      return { current: chosen, history: all.current.messages.length > 0 ? [all.current, ...rest] : rest }
+    })
     ask.reset()
   }
 
@@ -138,11 +153,22 @@ function AssistantChat() {
             Nueva conversación
           </Button>
         </Group>
+        {saved.history.length > 0 && (
+          <Select
+            mt="sm"
+            size="xs"
+            label="Conversaciones anteriores"
+            placeholder="Abrir una anterior"
+            data={saved.history.map((conversation) => ({ value: conversation.id, label: `${conversationTitle(conversation)} · ${shortDate(conversation.updatedAt)}` }))}
+            value={null}
+            onChange={reopen}
+          />
+        )}
       </Card>
 
       {messages.map((message, index) => (
-        // La clave cambia al regenerar: el botón «Registrar» vuelve a empezar con la sugerencia nueva.
-        <Paper key={`${index}-${message.text.length}`} withBorder radius="md" p="md" bg={message.role === 'ana' ? 'gray.0' : undefined}>
+        // La clave cambia al regenerar o al abrir otra conversación: el botón «Registrar» se recalcula.
+        <Paper key={`${saved.current.id}-${index}-${message.text.length}`} withBorder radius="md" p="md" bg={message.role === 'ana' ? 'gray.0' : undefined}>
           <Text size="xs" c="dimmed" mb={4}>
             {message.role === 'ana' ? 'Tú' : 'Asistente'}
           </Text>
@@ -154,7 +180,7 @@ function AssistantChat() {
             <>
               <SimpleMarkdown markdown={message.text} />
               <Group justify="space-between" align="flex-start" wrap="wrap" gap="xs" mt="sm">
-                <RegisterSuggestion suggested={message.suggested} register={message.register} />
+                <RegisterSuggestion suggested={message.suggested} register={message.register} registered={message.registered ?? null} onRegistered={(classification) => markRegistered(index, classification)} />
                 <Group gap="xs">
                   <Button size="compact-sm" variant="default" leftSection={<RefreshCw size={14} aria-hidden />} loading={ask.isPending} onClick={() => regenerate(index)}>
                     Regenerar
@@ -219,9 +245,15 @@ function AssistantChat() {
  * Registrar con un toque lo que sugirió el asistente, o corregirlo en el formulario ya lleno. Nunca se
  * registra solo: una mala clasificación tiene efectos («Pidió la baja» no le vuelve a escribir).
  */
-function RegisterSuggestion({ suggested, register }: { suggested: ReplyClass | null; register: RegisterTarget | null }) {
+function RegisterSuggestion({
+  suggested, register, registered, onRegistered,
+}: { suggested: ReplyClass | null; register: RegisterTarget | null; registered: ReplyClass | null; onRegistered: (classification: ReplyClass) => void }) {
   const save = useOperatorReply()
-  const [saved, setSaved] = useState<{ classification: ReplyClass; queued: boolean } | null>(null)
+  const [saved, setSaved] = useState<{ classification: ReplyClass; queued: boolean } | null>(registered ? { classification: registered, queued: false } : null)
+  const done = (classification: ReplyClass, queued: boolean) => {
+    setSaved({ classification, queued })
+    onRegistered(classification)
+  }
   const [editing, setEditing] = useState(false)
   if (!register) {
     return (
@@ -253,7 +285,7 @@ function RegisterSuggestion({ suggested, register }: { suggested: ReplyClass | n
             onClick={() =>
               save.mutate(
                 { draftId: register.draftId, classification: suggested, note: register.note, date: null },
-                { onSuccess: (result) => setSaved({ classification: suggested, queued: result === null }) },
+                { onSuccess: (result) => done(suggested, result === null) },
               )
             }
           >
@@ -279,7 +311,7 @@ function RegisterSuggestion({ suggested, register }: { suggested: ReplyClass | n
           onClose={() => setEditing(false)}
           onSaved={(classification) => {
             setEditing(false)
-            setSaved({ classification, queued: false })
+            done(classification, false)
           }}
         />
       )}
