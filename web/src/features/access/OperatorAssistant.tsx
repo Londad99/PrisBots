@@ -97,6 +97,24 @@ function AssistantChat() {
       },
     )
   }
+  /**
+   * Vuelve a preguntar lo mismo en una conversación nueva: así toma las instrucciones de hoy y no se
+   * queda con la respuesta anterior. Reemplaza esa respuesta; lo que sigue sale de la nueva conversación.
+   */
+  const regenerate = (index: number) => {
+    const question = messages[index - 1]
+    const answer = messages[index]
+    if (ask.isPending || question?.role !== 'ana' || answer?.role !== 'assistant') return
+    ask.mutate(
+      { sessionId: null, text: question.text, draftId: answer.register?.draftId ?? null },
+      {
+        onSuccess: (result) => {
+          setSessionId(result.sessionId)
+          setMessages((current) => current.map((message, position) => (position === index ? { ...answer, text: result.reply, suggested: result.suggested } : message)))
+        },
+      },
+    )
+  }
   const restart = () => {
     setSessionId(null)
     setMessages([])
@@ -123,7 +141,8 @@ function AssistantChat() {
       </Card>
 
       {messages.map((message, index) => (
-        <Paper key={index} withBorder radius="md" p="md" bg={message.role === 'ana' ? 'gray.0' : undefined}>
+        // La clave cambia al regenerar: el botón «Registrar» vuelve a empezar con la sugerencia nueva.
+        <Paper key={`${index}-${message.text.length}`} withBorder radius="md" p="md" bg={message.role === 'ana' ? 'gray.0' : undefined}>
           <Text size="xs" c="dimmed" mb={4}>
             {message.role === 'ana' ? 'Tú' : 'Asistente'}
           </Text>
@@ -136,7 +155,12 @@ function AssistantChat() {
               <SimpleMarkdown markdown={message.text} />
               <Group justify="space-between" align="flex-start" wrap="wrap" gap="xs" mt="sm">
                 <RegisterSuggestion suggested={message.suggested} register={message.register} />
-                <CopyTextButton value={message.text} label="Copiar respuesta" size="compact-sm" />
+                <Group gap="xs">
+                  <Button size="compact-sm" variant="default" leftSection={<RefreshCw size={14} aria-hidden />} loading={ask.isPending} onClick={() => regenerate(index)}>
+                    Regenerar
+                  </Button>
+                  <CopyTextButton value={message.text} label="Copiar respuesta" size="compact-sm" />
+                </Group>
               </Group>
             </>
           )}
