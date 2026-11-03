@@ -1,7 +1,10 @@
-import { ActionIcon, Alert, Button, Card, Group, Loader, NumberInput, Progress, Select, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core'
+import { ActionIcon, Alert, Badge, Button, Card, Group, Loader, NumberInput, Progress, ScrollArea, Select, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core'
 import { CircleAlert, FlaskConical, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { NICHE_STATE_META, useAddDeposit, useLabs, useRemoveDeposit, useSetNicheState, VERDICT_META, type NicheReport, type NicheState } from './labsApi'
+import {
+  NICHE_LEAD_STAGE_META, NICHE_STATE_META, useAddDeposit, useLabs, useNicheLeads, useRemoveDeposit, useSetNicheState, VERDICT_META,
+  type NicheLeadStage, type NicheReport, type NicheState,
+} from './labsApi'
 
 const COP = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
 /** Hoy en Colombia, AAAA-MM-DD. */
@@ -99,8 +102,82 @@ function NicheCard({ report }: { report: NicheReport }) {
         {verdict.detail} {report.state === 'PROBANDO' && report.verdict !== 'SEGUIR' && report.verdict !== 'AMPLIAR' && 'Cambia la etapa cuando lo decidas.'}
       </Alert>
 
+      <NicheLeads nicheId={report.id} />
       <Deposits report={report} />
     </Card>
+  )
+}
+
+const STAGES = Object.keys(NICHE_LEAD_STAGE_META) as NicheLeadStage[]
+const shortDate = (iso: string) => new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'short' }).format(new Date(iso))
+
+/** Los negocios del nicho y en qué etapa va cada uno; las etapas filtran la lista. */
+function NicheLeads({ nicheId }: { nicheId: string }) {
+  const { data, error, isPending } = useNicheLeads(nicheId)
+  const [stage, setStage] = useState<NicheLeadStage | null>(null)
+  if (isPending) return <Loader size="xs" mt="md" aria-label="Cargando los negocios del nicho" />
+  if (error) {
+    return (
+      <Text size="sm" c="red" mt="md">
+        {error.message}
+      </Text>
+    )
+  }
+  const counts = new Map(STAGES.map((item) => [item, data.filter((lead) => lead.stage === item).length]))
+  const shown = stage ? data.filter((lead) => lead.stage === stage) : data
+  return (
+    <Stack gap="xs" mt="md">
+      <Title order={4} size="h6">
+        Negocios del nicho ({data.length})
+      </Title>
+      {data.length === 0 ? (
+        <Text size="sm" c="dimmed">
+          Todavía no se ha importado ninguno. El piloto busca los del nicho primero, hasta su cupo del día.
+        </Text>
+      ) : (
+        <>
+          <Group gap={6}>
+            <StageFilter label={`Todos ${data.length}`} tone="dark" active={stage === null} onClick={() => setStage(null)} />
+            {STAGES.filter((item) => (counts.get(item) ?? 0) > 0).map((item) => (
+              <StageFilter
+                key={item}
+                label={`${NICHE_LEAD_STAGE_META[item].label} ${counts.get(item)}`}
+                tone={NICHE_LEAD_STAGE_META[item].tone}
+                active={stage === item}
+                onClick={() => setStage(stage === item ? null : item)}
+              />
+            ))}
+          </Group>
+          <ScrollArea.Autosize mah={320} type="auto">
+            <Stack gap={0}>
+              {shown.map((lead) => (
+                <Group key={lead.leadId} justify="space-between" wrap="nowrap" gap="sm" py={8} style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <Text size="sm" fw={500} truncate>
+                      {lead.business}
+                    </Text>
+                    <Text size="xs" c="dimmed">
+                      {[lead.city, `importado el ${shortDate(lead.importedAt)}`, lead.sentAt && `enviado el ${shortDate(lead.sentAt)}`].filter(Boolean).join(' · ')}
+                    </Text>
+                  </div>
+                  <Badge color={NICHE_LEAD_STAGE_META[lead.stage].tone} variant="light" style={{ flexShrink: 0 }}>
+                    {NICHE_LEAD_STAGE_META[lead.stage].label}
+                  </Badge>
+                </Group>
+              ))}
+            </Stack>
+          </ScrollArea.Autosize>
+        </>
+      )}
+    </Stack>
+  )
+}
+
+function StageFilter({ label, tone, active, onClick }: { label: string; tone: string; active: boolean; onClick: () => void }) {
+  return (
+    <Badge component="button" type="button" color={tone} variant={active ? 'filled' : 'light'} aria-pressed={active} onClick={onClick} style={{ cursor: 'pointer' }}>
+      {label}
+    </Badge>
   )
 }
 

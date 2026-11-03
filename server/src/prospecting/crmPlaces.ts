@@ -83,6 +83,24 @@ export async function botUserId(): Promise<number> {
   return (await crm.get<{ id: number }>('/api/auth/me')).id
 }
 
+export interface CategoryLead {
+  id: number
+  businessName: string
+  city: string | null
+  createdAt: string
+}
+
+/** Negocios de una categoría del CRM, los más nuevos primero (hasta `max`). */
+export async function leadsInCategory(categoryId: number, max = 200): Promise<CategoryLead[]> {
+  const leads: CategoryLead[] = []
+  for (let page = 0; leads.length < max; page++) {
+    const response = await crm.get<PageResponse<CategoryLead>>(`/api/leads?categoryId=${categoryId}&sort=createdAt,desc&page=${page}&size=100`)
+    leads.push(...response.content)
+    if (page + 1 >= response.totalPages) break
+  }
+  return leads.slice(0, max)
+}
+
 /** Negocios del bot que siguen en Nuevo sin investigar: la reserva por trabajar. */
 export async function botBacklog(ownerId: number): Promise<number> {
   const page = await crm.get<PageResponse<unknown>>(`/api/leads?ownerId=${ownerId}&status=NUEVO&researched=false&size=1`)

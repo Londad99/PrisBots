@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { addDeposit, labsReports, removeDeposit } from '../labs/labs.js'
-import { loadAllPackages, NICHE_STATES, PackageError, saveNicheState } from '../packages/packages.js'
+import { addDeposit, labsReports, nicheLeads, removeDeposit } from '../labs/labs.js'
+import { loadAllPackages, NICHE_STATES, PackageError, saveNicheState, type Niche } from '../packages/packages.js'
 
 /** Pestaña «Labs»: cómo va la prueba de cada nicho, sus anticipos y su etapa. Solo para ti. */
 
@@ -18,12 +18,21 @@ function invalid(error: z.ZodError): Response {
   return Response.json({ message: 'Hay datos inválidos', fieldErrors }, { status: 400 })
 }
 
+async function findNiche(id: string) {
+  return (await loadAllPackages()).find((pack): pack is typeof pack & { niche: Niche } => pack.id === id && pack.niche !== null) ?? null
+}
+
 async function isNiche(id: string): Promise<boolean> {
-  return (await loadAllPackages()).some((pack) => pack.id === id && pack.niche !== null)
+  return (await findNiche(id)) !== null
 }
 
 export const labsRoutes = new Hono()
   .get('/', async (c) => c.json(await labsReports()))
+  .get('/:id/leads', async (c) => {
+    const niche = await findNiche(c.req.param('id'))
+    if (!niche) return c.json({ message: 'Ese nicho no existe.' }, 404)
+    return c.json(await nicheLeads(niche))
+  })
   .post('/:id/deposits', async (c) => {
     if (!(await isNiche(c.req.param('id')))) return c.json({ message: 'Ese nicho no existe.' }, 404)
     const parsed = depositSchema.safeParse(await c.req.json().catch(() => null))

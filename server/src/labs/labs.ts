@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { listDrafts } from '../db/drafts.js'
+import { listDrafts, type DraftStatus } from '../db/drafts.js'
 import { getValue, replyClassesByLead, setValue, type ReplyClass } from '../db/inbox.js'
+import { prospectOutcomes, type ProspectOutcome } from '../db/prospectLeads.js'
+import { categoryIds, categoryKey, leadsInCategory } from '../prospecting/crmPlaces.js'
 import { loadAllPackages, type Niche, type NicheState, type ServicePackage } from '../packages/packages.js'
 
 /**
@@ -97,6 +99,62 @@ export function nicheReport(
     verdict,
     goal,
   }
+}
+
+/** Dónde va cada negocio del nicho, del más atrasado al más avanzado; dudosos y descartados aparte. */
+export const NICHE_LEAD_STAGES = ['POR_INVESTIGAR', 'POR_REDACTAR', 'PARA_ENVIAR', 'APLAZADO', 'ENVIADO', 'RESPONDIO', 'INTERESADO', 'DUDOSO', 'DESCARTADO'] as const
+export type NicheLeadStage = (typeof NICHE_LEAD_STAGES)[number]
+
+export interface NicheLead {
+  leadId: number
+  business: string
+  city: string | null
+  importedAt: string
+  stage: NicheLeadStage
+  /** Cuándo salió el primer mensaje. */
+  sentAt: string | null
+}
+
+/** La etapa de un negocio según lo que decidió el bot, sus mensajes y sus respuestas. Función pura. */
+export function nicheLeadStage(input: {
+  outcome: ProspectOutcome | null
+  draftStatuses: DraftStatus[]
+  replies: Array<ReplyClass | null>
+}): NicheLeadStage {
+  const answers = input.replies.filter((item) => item !== 'AUTOMATICA')
+  if (answers.some((item) => item !== null && INTERESTED.has(item))) return 'INTERESADO'
+  if (answers.length > 0) return 'RESPONDIO'
+  const statuses = new Set(input.draftStatuses)
+  if (statuses.has('ENVIADO')) return 'ENVIADO'
+  if (statuses.has('APROBADO') || statuses.has('PROGRAMADO')) return 'PARA_ENVIAR'
+  if (statuses.has('APLAZADO')) return 'APLAZADO'
+  if (statuses.has('EN_CURSO') || input.outcome === 'LISTO') return 'POR_REDACTAR'
+  if (input.outcome === 'DESCARTADO') return 'DESCARTADO'
+  if (input.outcome === 'DUDOSO') return 'DUDOSO'
+  return 'POR_INVESTIGAR'
+}
+
+/** Los negocios del nicho (por su categoría del CRM) con la etapa de cada uno. */
+export async function nicheLeads(pack: { niche: Niche }): Promise<NicheLead[]> {
+  const categoryId = (await categoryIds()).get(categoryKey(pack.niche.category))
+  if (!categoryId) return []
+  const leads = await leadsInCategory(categoryId)
+  const ids = new Set(leads.map((lead) => lead.id))
+  const drafts = listDrafts(['EN_CURSO', 'APROBADO', 'PROGRAMADO', 'APLAZADO', 'ENVIADO']).filter((draft) => ids.has(draft.leadId))
+  const outcomes = prospectOutcomes([...ids])
+  const replies = replyClassesByLead()
+  return leads.map((lead) => {
+    const own = drafts.filter((draft) => draft.leadId === lead.id)
+    const firstSent = own.find((draft) => draft.status === 'ENVIADO' && draft.kind === 'CONTACTO' && draft.touch === 0)
+    return {
+      leadId: lead.id,
+      business: lead.businessName,
+      city: lead.city,
+      importedAt: lead.createdAt,
+      stage: nicheLeadStage({ outcome: outcomes.get(lead.id) ?? null, draftStatuses: own.map((draft) => draft.status), replies: replies.get(lead.id) ?? [] }),
+      sentAt: firstSent?.sentAt ?? null,
+    }
+  })
 }
 
 export async function labsReports(): Promise<NicheReport[]> {

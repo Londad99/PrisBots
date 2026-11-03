@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { applyNicheState, nicheFor, parsePackage, PackageError } from '../packages/packages.js'
 import { remainingNicheQuotas, selectForToday } from '../prioritization/rules.js'
 import type { LeadState } from '../db/leadState.js'
-import { labsVerdict, nicheReport } from './labs.js'
+import { labsVerdict, nicheLeadStage, nicheReport } from './labs.js'
 
 const NICHE_FILE = `---
 id: pedidos-panaderias
@@ -75,4 +75,19 @@ test('cupo del nicho: aparte del general, sin el mínimo de respuesta, y el corr
   const selection = selectForToday(states, { email: 0, assisted: 1 }, 40, { nicho: 2 })
   assert.deepEqual([...selection.entries()].sort(), [[1, 'SELECCIONADO'], [2, 'SELECCIONADO'], [3, 'EN_ESPERA'], [4, 'EN_ESPERA'], [5, 'SELECCIONADO']])
   assert.deepEqual(remainingNicheQuotas([{ id: 'nicho', dailyQuota: 10 }], [{ packageId: 'nicho' }, { packageId: 'otro' }]), { nicho: 9 })
+})
+
+test('cada negocio del nicho queda en la etapa más avanzada que tiene', () => {
+  const base = { outcome: null, draftStatuses: [], replies: [] }
+  assert.equal(nicheLeadStage(base), 'POR_INVESTIGAR')
+  assert.equal(nicheLeadStage({ ...base, outcome: 'LISTO' }), 'POR_REDACTAR')
+  assert.equal(nicheLeadStage({ ...base, outcome: 'DESCARTADO' }), 'DESCARTADO')
+  assert.equal(nicheLeadStage({ ...base, outcome: 'DUDOSO' }), 'DUDOSO')
+  assert.equal(nicheLeadStage({ ...base, outcome: 'LISTO', draftStatuses: ['APROBADO'] }), 'PARA_ENVIAR')
+  assert.equal(nicheLeadStage({ ...base, outcome: 'LISTO', draftStatuses: ['APLAZADO'] }), 'APLAZADO')
+  assert.equal(nicheLeadStage({ ...base, outcome: 'LISTO', draftStatuses: ['ENVIADO', 'EN_CURSO'] }), 'ENVIADO')
+  // Una respuesta automática no cuenta como respuesta.
+  assert.equal(nicheLeadStage({ ...base, draftStatuses: ['ENVIADO'], replies: ['AUTOMATICA'] }), 'ENVIADO')
+  assert.equal(nicheLeadStage({ ...base, draftStatuses: ['ENVIADO'], replies: [null] }), 'RESPONDIO')
+  assert.equal(nicheLeadStage({ ...base, draftStatuses: ['ENVIADO'], replies: [null, 'PREGUNTA'] }), 'INTERESADO')
 })

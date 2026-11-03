@@ -55,6 +55,15 @@ export function getProspectLead(leadId: number): ProspectLead | null {
   return row ? fromRow(row) : null
 }
 
+/** Lo que decidió el bot con cada uno de esos negocios (los que no aparecen no tienen decisión). */
+export function prospectOutcomes(leadIds: number[]): Map<number, ProspectOutcome> {
+  if (leadIds.length === 0) return new Map()
+  const rows = db()
+    .prepare(`SELECT lead_id, outcome FROM prospect_lead WHERE lead_id IN (${leadIds.map(() => '?').join(', ')})`)
+    .all(...leadIds) as Array<{ lead_id: number; outcome: ProspectOutcome }>
+  return new Map(rows.map((row) => [row.lead_id, row.outcome]))
+}
+
 export function listProspectLeads(outcomes: ProspectOutcome[], limit = 60): ProspectLead[] {
   const placeholders = outcomes.map(() => '?').join(', ')
   const rows = db()
