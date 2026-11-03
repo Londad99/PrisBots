@@ -42,10 +42,11 @@ export function useQuickReplies() {
 
 export interface AssistantStatus {
   ready: boolean
+  /** Abierto con los permisos del asistente (sin comandos ni escritura). */
+  locked: boolean
   version: string | null
-  /** Su IP y el puerto donde PrisBots busca su OpenCode: para armarle el comando. */
-  host: string
-  port: number
+  /** El comando de PowerShell para abrirlo bien: lo arma el servidor. */
+  command: string
 }
 
 export function useAssistantStatus() {
@@ -58,10 +59,18 @@ export interface AssistantInput {
   draftId: number | null
 }
 
+export interface AssistantReply {
+  sessionId: string
+  reply: string
+  model: string
+  /** La clasificación que sugirió, para registrarla con un botón. */
+  suggested: ReplyClass | null
+}
+
 /** Un mensaje a su asistente; la respuesta puede tardar lo que tarde su modelo. */
 export const useAskAssistant = () =>
-  useMutation<{ sessionId: string; reply: string }, ApiError, AssistantInput>({
-    mutationFn: (input) => api.post<{ sessionId: string; reply: string }>('/operator/assistant/messages', input),
+  useMutation<AssistantReply, ApiError, AssistantInput>({
+    mutationFn: (input) => api.post<AssistantReply>('/operator/assistant/messages', input),
   })
 
 /**

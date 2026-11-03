@@ -11,7 +11,7 @@ const CHANNEL_LABEL: Record<OperatorSentChat['channel'], string> = { EMAIL: 'Cor
 const shortDate = (iso: string) => new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'short' }).format(new Date(iso))
 
 /** Qué pasa después de anotar cada tipo de respuesta (server/src/replies/applyReply.ts). */
-const NEXT_STEP: Record<ReplyClass, string> = {
+export const NEXT_STEP: Record<ReplyClass, string> = {
   INTERESADO: 'Contéstale ya con uno de los textos de abajo. La respuesta con la propuesta y el boceto te llega a «Para enviar» en la próxima vuelta del piloto (máximo una hora).',
   PREGUNTA: 'Contéstale ya con uno de los textos de abajo. La respuesta con la propuesta y el boceto te llega a «Para enviar» en la próxima vuelta del piloto (máximo una hora).',
   MAS_ADELANTE: 'PrisBots le vuelve a escribir en la fecha que pusiste (o en 30 días). Despídete con el texto de abajo.',

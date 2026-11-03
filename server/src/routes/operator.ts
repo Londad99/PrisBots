@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { askAssistant, AssistantError, assistantBase, assistantStatus } from '../assistant/assistant.js'
+import { askAssistant, AssistantError, assistantBase, assistantStatus, setupCommand } from '../assistant/assistant.js'
 import { env } from '../config/env.js'
 import { loadQuickReplies } from '../content/content.js'
 import { clientAddress } from '../localOnly.js'
@@ -73,8 +73,9 @@ export const operatorRoutes = new Hono()
   .get('/quick-replies', async (c) => c.json(await loadQuickReplies()))
   // Asistente: el OpenCode de quien pide, en su propia IP.
   .get('/assistant', async (c) => {
-    const status = await assistantStatus(assistantBase(clientAddress(c)))
-    return c.json({ ...status, host: clientAddress(c).replace(/^::ffff:/, ''), port: env.PRISBOTS_ASSISTANT_PORT })
+    const host = clientAddress(c).replace(/^::ffff:/, '')
+    const status = await assistantStatus(assistantBase(host))
+    return c.json({ ...status, command: setupCommand(host, env.PRISBOTS_ASSISTANT_PORT) })
   })
   .post('/assistant/messages', async (c) => {
     const parsed = assistantSchema.safeParse(await c.req.json().catch(() => null))

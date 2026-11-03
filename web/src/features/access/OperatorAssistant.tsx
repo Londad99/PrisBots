@@ -1,17 +1,24 @@
 import { Alert, Button, Card, Code, Group, List, Loader, Paper, Select, Stack, Text, Textarea, Title } from '@mantine/core'
-import { CircleAlert, RefreshCw, RotateCcw, SendHorizontal } from 'lucide-react'
+import { Check, CircleAlert, RefreshCw, RotateCcw, SendHorizontal } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { CopyTextButton } from '@/components/CopyTextButton'
 import { SimpleMarkdown } from '@/components/SimpleMarkdown'
-import { useAskAssistant, useAssistantStatus, useOperatorSent, type AssistantStatus } from './operatorApi'
+import { ReplyForm } from '@/features/replies/ReplyForm'
+import { REPLY_CLASS_META, type ReplyClass } from '@/features/replies/types'
+import { NEXT_STEP } from './OperatorReplies'
+import { useAskAssistant, useAssistantStatus, useOperatorReply, useOperatorSent, type AssistantStatus } from './operatorApi'
 
-interface ChatMessage {
-  role: 'ana' | 'assistant'
-  text: string
+/** Con qué negocio y qué pegó Ana: para registrar su respuesta con un botón. */
+interface RegisterTarget {
+  draftId: number
+  business: string
+  note: string
 }
 
+type ChatMessage = { role: 'ana'; text: string } | { role: 'assistant'; text: string; suggested: ReplyClass | null; register: RegisterTarget | null }
+
 /**
- * Su asistente: su propio OpenCode, sin herramientas. Le pega lo que respondió un negocio y le dice
+ * Su asistente: su propio OpenCode, con los comandos prohibidos. Le pega lo que respondió un negocio y le dice
  * cómo clasificarlo, qué contestarle y qué sigue. Las instrucciones están en contenido/asistente-ana.md.
  */
 export function OperatorAssistant() {
@@ -28,9 +35,12 @@ export function OperatorAssistant() {
   return <AssistantChat />
 }
 
-/** Cómo abrir su OpenCode para que PrisBots lo encuentre: en su IP de Tailscale, en una carpeta vacía. */
+/**
+ * Cómo abrir su OpenCode para que PrisBots lo encuentre: en su IP de Tailscale, en su carpeta y con
+ * los comandos prohibidos. El comando lo arma el servidor.
+ */
 function SetupCard({ status, onRetry, checking }: { status: AssistantStatus; onRetry: () => void; checking: boolean }) {
-  const command = `New-Item -ItemType Directory -Force "$HOME\\asistente-prisbots" | Out-Null; Set-Location "$HOME\\asistente-prisbots"; opencode serve --hostname ${status.host} --port ${status.port}`
+  const { command } = status
   return (
     <Card withBorder padding="lg">
       <Stack gap="sm">
@@ -38,11 +48,13 @@ function SetupCard({ status, onRetry, checking }: { status: AssistantStatus; onR
           Abre tu OpenCode
         </Title>
         <Text size="sm" c="dimmed">
-          El asistente usa tu OpenCode y tu cuenta. PrisBots no lo encuentra abierto.
+          {status.version && !status.locked
+            ? 'Tu OpenCode está abierto, pero sin los permisos del asistente. Ciérralo (Ctrl + C en esa ventana) y ábrelo con este comando.'
+            : 'El asistente usa tu OpenCode y tu cuenta. PrisBots no lo encuentra abierto.'}
         </Text>
         <List size="sm" type="ordered" spacing={4}>
           <List.Item>Abre PowerShell en tu computador.</List.Item>
-          <List.Item>Pega este comando y presiona Enter. Crea una carpeta vacía para el asistente y abre OpenCode ahí.</List.Item>
+          <List.Item>Pega este comando y presiona Enter. Crea una carpeta para el asistente, le prohíbe ejecutar comandos o tocar tus archivos, y abre OpenCode ahí.</List.Item>
         </List>
         <Code block>{command}</Code>
         <Group gap="xs">
@@ -52,7 +64,7 @@ function SetupCard({ status, onRetry, checking }: { status: AssistantStatus; onR
           </Button>
         </Group>
         <Text size="xs" c="dimmed">
-          Deja esa ventana abierta mientras trabajas. Si Windows pregunta por el firewall, permite solo «redes privadas». El asistente no puede leer ni cambiar nada en tu computador: solo responde.
+          Deja esa ventana abierta mientras trabajas. Si la cierras, vuelve a pegar el mismo comando. Si Windows pregunta por el firewall, permite solo «redes privadas».
         </Text>
       </Stack>
     </Card>
@@ -73,12 +85,14 @@ function AssistantChat() {
     if (!question || ask.isPending) return
     setMessages((current) => [...current, { role: 'ana', text: question }])
     setText('')
+    const chat = (chats ?? []).find((item) => String(item.draftId) === draftId)
+    const register = chat ? { draftId: chat.draftId, business: chat.business, note: question } : null
     ask.mutate(
-      { sessionId, text: question, draftId: draftId ? Number(draftId) : null },
+      { sessionId, text: question, draftId: chat?.draftId ?? null },
       {
         onSuccess: (result) => {
           setSessionId(result.sessionId)
-          setMessages((current) => [...current, { role: 'assistant', text: result.reply }])
+          setMessages((current) => [...current, { role: 'assistant', text: result.reply, suggested: result.suggested, register }])
         },
       },
     )
@@ -120,7 +134,8 @@ function AssistantChat() {
           ) : (
             <>
               <SimpleMarkdown markdown={message.text} />
-              <Group justify="flex-end" mt="xs">
+              <Group justify="space-between" align="flex-start" wrap="wrap" gap="xs" mt="sm">
+                <RegisterSuggestion suggested={message.suggested} register={message.register} />
                 <CopyTextButton value={message.text} label="Copiar respuesta" size="compact-sm" />
               </Group>
             </>
@@ -143,18 +158,16 @@ function AssistantChat() {
 
       <form onSubmit={send}>
         <Stack gap="xs">
-          {messages.length === 0 && (
-            <Select
-              label="¿De qué negocio? (opcional)"
-              description="Si lo eliges, el asistente ve el mensaje que le enviamos."
-              placeholder="Ninguno"
-              searchable
-              clearable
-              data={(chats ?? []).map((chat) => ({ value: String(chat.draftId), label: chat.business }))}
-              value={draftId}
-              onChange={setDraftId}
-            />
-          )}
+          <Select
+            label="¿De qué negocio?"
+            description="El asistente ve lo que le enviamos y si ya había respondido, y te deja registrar su respuesta con un botón."
+            placeholder="Elige el negocio"
+            searchable
+            clearable
+            data={(chats ?? []).map((chat) => ({ value: String(chat.draftId), label: chat.business }))}
+            value={draftId}
+            onChange={setDraftId}
+          />
           <Textarea
             label="Tu mensaje"
             placeholder="Ej.: me respondieron «Buenas tardes» y «Sí». ¿Qué hago?"
@@ -174,6 +187,78 @@ function AssistantChat() {
           </Group>
         </Stack>
       </form>
+    </Stack>
+  )
+}
+
+/**
+ * Registrar con un toque lo que sugirió el asistente, o corregirlo en el formulario ya lleno. Nunca se
+ * registra solo: una mala clasificación tiene efectos («Pidió la baja» no le vuelve a escribir).
+ */
+function RegisterSuggestion({ suggested, register }: { suggested: ReplyClass | null; register: RegisterTarget | null }) {
+  const save = useOperatorReply()
+  const [saved, setSaved] = useState<{ classification: ReplyClass; queued: boolean } | null>(null)
+  const [editing, setEditing] = useState(false)
+  if (!register) {
+    return (
+      <Text size="xs" c="dimmed" style={{ flex: 1, minWidth: 200 }}>
+        Elige el negocio arriba para registrar su respuesta desde aquí.
+      </Text>
+    )
+  }
+  if (saved) {
+    return (
+      <Alert color="teal" icon={<Check size={16} />} style={{ flex: 1, minWidth: 240 }} title={`Registrada como «${REPLY_CLASS_META[saved.classification].label}»`}>
+        <Text size="sm">{NEXT_STEP[saved.classification]}</Text>
+        {saved.queued && (
+          <Text size="sm" mt={4}>
+            Sin conexión con PrisBots: quedó guardada y se sube sola cuando vuelva.
+          </Text>
+        )}
+      </Alert>
+    )
+  }
+  return (
+    <Stack gap={6} style={{ flex: 1, minWidth: 240 }}>
+      <Group gap="xs">
+        {suggested && (
+          <Button
+            size="compact-sm"
+            leftSection={<Check size={14} aria-hidden />}
+            loading={save.isPending}
+            onClick={() =>
+              save.mutate(
+                { draftId: register.draftId, classification: suggested, note: register.note, date: null },
+                { onSuccess: (result) => setSaved({ classification: suggested, queued: result === null }) },
+              )
+            }
+          >
+            Registrar como «{REPLY_CLASS_META[suggested].label}»
+          </Button>
+        )}
+        <Button size="compact-sm" variant={suggested ? 'subtle' : 'light'} onClick={() => setEditing(true)}>
+          {suggested ? 'Otra clasificación' : 'Registrar respuesta'}
+        </Button>
+      </Group>
+      {save.error && (
+        <Text size="xs" c="red">
+          {save.error.message}
+        </Text>
+      )}
+      {editing && (
+        <ReplyForm
+          draftId={register.draftId}
+          business={register.business}
+          operator
+          initialClassification={suggested ?? 'INTERESADO'}
+          initialNote={register.note}
+          onClose={() => setEditing(false)}
+          onSaved={(classification) => {
+            setEditing(false)
+            setSaved({ classification, queued: false })
+          }}
+        />
+      )}
     </Stack>
   )
 }

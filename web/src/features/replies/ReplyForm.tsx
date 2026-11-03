@@ -13,10 +13,19 @@ const CLASS_OPTIONS = MANUAL_CLASSES.map((value) => ({ value, label: REPLY_CLASS
  * anotó, para mostrarle después qué contestar.
  */
 export function ReplyForm({
-  draftId, business, onClose, onSaved, operator = false,
-}: { draftId: number; business: string; onClose: () => void; onSaved?: (classification: ReplyClass) => void; operator?: boolean }) {
-  const [classification, setClassification] = useState<ReplyClass>('INTERESADO')
-  const [note, setNote] = useState('')
+  draftId, business, onClose, onSaved, operator = false, initialClassification = 'INTERESADO', initialNote = '',
+}: {
+  draftId: number
+  business: string
+  onClose: () => void
+  onSaved?: (classification: ReplyClass) => void
+  operator?: boolean
+  /** Lo que sugirió el asistente y lo que pegó la operadora, para que solo lo confirme. */
+  initialClassification?: ReplyClass
+  initialNote?: string
+}) {
+  const [classification, setClassification] = useState<ReplyClass>(initialClassification)
+  const [note, setNote] = useState(initialNote)
   const [date, setDate] = useState('')
   const ownerSave = useManualReply()
   const operatorSave = useOperatorReply()
