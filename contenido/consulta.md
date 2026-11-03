@@ -69,4 +69,4 @@ Las secciones que terminan en «— Presencia Digital» o «— Tienda en Línea
 ## Después de la reunión
 - Registra en el CRM la interacción, el resultado y el siguiente paso con fecha.
 - Si cerró, crea la propuesta formal en el CRM y comparte la lista de materiales.
-- Precios de referencia: Presencia Digital $1.500.000 en pago único; con 3 meses de redes por adelantado, $1.550.000; plan de redes $150.000 al mes. El cliente paga su dirección web y su alojamiento directo al proveedor.
+- Precios de referencia: Presencia Digital $1.500.000 en pago único o $130.000 al mes por 12 meses; para los primeros 10 clientes, con 3 meses de redes por adelantado, $1.550.000; Plan de redes Básico $200.000, Activo $350.000 y Pro $550.000 al mes. El cliente paga su dirección web y su alojamiento directo al proveedor.

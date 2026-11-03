@@ -8,7 +8,8 @@ orden: 1
 precioImplementacionCOP: 1500000
 mensualidadCOP: null
 # Solo sale en la propuesta con precio (la respuesta a quien mostró interés), nunca en los mensajes.
-ofertaPropuesta: "Si pagas 3 meses del plan mensual de redes por adelantado, todo queda en $1.550.000: la página y 3 meses de redes. Después, el Plan de redes Básico cuesta $200.000 al mes."
+# La oferta de $1.550.000 regala casi 2 meses de redes: se limitó a los primeros 10 clientes (2026-11-03).
+ofertaPropuesta: "Solo para los primeros 10 clientes: si pagas 3 meses del plan mensual de redes por adelantado, todo queda en $1.550.000, la página y 3 meses de redes. Después, el Plan de redes Básico cuesta $200.000 al mes."
 opciones:
   - nombre: Pago único
     precioImplementacionCOP: 1500000
