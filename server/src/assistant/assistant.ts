@@ -95,9 +95,12 @@ interface SessionMessage {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+/** El modelo no tiene cupo (o OpenCode lo está reintentando): se prueba con el siguiente modelo gratis. */
+export class ModelLimitError extends AssistantError {}
+
 /**
  * Espera a que la conversación termine y devuelve el texto de la última respuesta. Si OpenCode está
- * reintentando (sin cupo del modelo, por ejemplo), se corta y se dice por qué en vez de esperar.
+ * reintentando (sin cupo del modelo, por ejemplo), se corta en vez de esperar.
  */
 async function waitForReply(base: string, sessionId: string, previousId: string | null): Promise<string> {
   const session = encodeURIComponent(sessionId)
@@ -107,11 +110,10 @@ async function waitForReply(base: string, sessionId: string, previousId: string 
     const status = (await call<Record<string, SessionStatus>>(base, 'GET', '/session/status'))[sessionId]
     if (status?.type === 'retry') {
       await call(base, 'POST', `/session/${session}/abort`).catch(() => null)
-      throw new AssistantError(`Tu OpenCode no pudo responder: ${status.action?.title ?? status.message}. ${status.action?.message ?? ''}`.trim())
+      throw new ModelLimitError(`${status.action?.title ?? status.message}. ${status.action?.message ?? ''}`.trim())
     }
     if (status && status.type !== 'idle') continue
-    const messages = await call<SessionMessage[]>(base, 'GET', `/session/${session}/message?limit=1`)
-    const last = messages.at(-1)
+    const last = await lastMessage(base, sessionId)
     // Recién enviado, la conversación puede verse quieta un instante con la respuesta anterior.
     if (last?.info.role !== 'assistant' || last.info.id === previousId) continue
     const reply = last.parts.filter((part) => part.type === 'text' && part.text).map((part) => part.text).join('\n').trim()
@@ -122,14 +124,63 @@ async function waitForReply(base: string, sessionId: string, previousId: string 
   throw new AssistantError('El asistente tardó demasiado en responder. Inténtalo de nuevo.')
 }
 
-/** Un mensaje al asistente, en la conversación `sessionId` (o una nueva). */
-export async function askAssistant(base: string, input: { sessionId: string | null; text: string; draftId: number | null }): Promise<{ sessionId: string; reply: string }> {
+async function lastMessage(base: string, sessionId: string): Promise<SessionMessage | undefined> {
+  return (await call<SessionMessage[]>(base, 'GET', `/session/${encodeURIComponent(sessionId)}/message?limit=1`)).at(-1)
+}
+
+export interface FreeModel {
+  providerID: string
+  modelID: string
+}
+
+interface ProviderList {
+  all: Array<{ id: string; models: Record<string, { id: string; status?: string; cost?: { input: number; output: number } }> }>
+  default: Record<string, string>
+  connected: string[]
+}
+
+/**
+ * Los modelos gratis (costo 0) de las cuentas que tiene conectadas, sin los retirados. El que usa por
+ * defecto va primero. Función pura sobre lo que responde `GET /provider`.
+ */
+export function freeModelsFrom(list: ProviderList): FreeModel[] {
+  return list.all
+    .filter((provider) => list.connected.includes(provider.id))
+    .flatMap((provider) =>
+      Object.values(provider.models)
+        .filter((model) => model.cost?.input === 0 && model.cost.output === 0 && model.status !== 'deprecated')
+        .map((model) => ({ providerID: provider.id, modelID: model.id }))
+        .sort((a, b) => Number(b.modelID === list.default[provider.id]) - Number(a.modelID === list.default[provider.id])),
+    )
+}
+
+/** Hasta cuándo no se vuelve a probar un modelo que llegó al límite: el cupo gratis no se repone enseguida. */
+const LIMIT_PAUSE_MS = 3 * 60 * 60_000
+const exhausted = new Map<string, number>()
+const modelKey = (base: string, model: FreeModel) => `${base}|${model.providerID}/${model.modelID}`
+
+/**
+ * Un mensaje al asistente, en la conversación `sessionId` (o una nueva). Usa sus modelos gratis en
+ * orden: si uno llegó al límite, pasa al siguiente y lo deja quieto unas horas.
+ */
+export async function askAssistant(
+  base: string,
+  input: { sessionId: string | null; text: string; draftId: number | null },
+  now = Date.now,
+): Promise<{ sessionId: string; reply: string; model: string }> {
+  const models = freeModelsFrom(await call<ProviderList>(base, 'GET', '/provider')).filter((model) => (exhausted.get(modelKey(base, model)) ?? 0) <= now())
+  if (models.length === 0) throw new AssistantError('Tus modelos gratis de OpenCode llegaron al límite por ahora. Inténtalo más tarde o usa «Qué responder».')
   const sessionId = input.sessionId ?? (await call<{ id: string }>(base, 'POST', '/session', { title: 'Asistente de PrisBots' })).id
-  const previousId = input.sessionId ? ((await call<SessionMessage[]>(base, 'GET', `/session/${encodeURIComponent(sessionId)}/message?limit=1`)).at(-1)?.info.id ?? null) : null
-  await call(base, 'POST', `/session/${encodeURIComponent(sessionId)}/prompt_async`, {
-    system: await systemPrompt(),
-    tools: NO_TOOLS,
-    parts: [{ type: 'text', text: `${chatContext(input.draftId)}${input.text}` }],
-  })
-  return { sessionId, reply: await waitForReply(base, sessionId, previousId) }
+  const body = { system: await systemPrompt(), tools: NO_TOOLS, parts: [{ type: 'text', text: `${chatContext(input.draftId)}${input.text}` }] }
+  for (const model of models) {
+    const previousId = (await lastMessage(base, sessionId))?.info.id ?? null
+    await call(base, 'POST', `/session/${encodeURIComponent(sessionId)}/prompt_async`, { ...body, model })
+    try {
+      return { sessionId, reply: await waitForReply(base, sessionId, previousId), model: model.modelID }
+    } catch (error) {
+      if (!(error instanceof ModelLimitError)) throw error
+      exhausted.set(modelKey(base, model), now() + LIMIT_PAUSE_MS)
+    }
+  }
+  throw new AssistantError('Tus modelos gratis de OpenCode llegaron al límite por ahora. Inténtalo más tarde o usa «Qué responder».')
 }
