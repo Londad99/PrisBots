@@ -30,6 +30,7 @@ noRecomendadoSi:
 - Página web profesional de una sola página, con el nombre del negocio y botón de WhatsApp
 - Negocio bien configurado en Google y Google Maps, con una estrategia para conseguir más reseñas
 - Revisión o creación de las redes sociales del negocio
+- Si perdió el acceso a una red, lo acompañamos a intentar recuperarla con el proceso de Meta (lo decide Meta: no se asegura). Mientras tanto se arma lo demás del paquete; si en unas 2 semanas no se recupera, se le crea una nueva
 - Primer mes de redes incluido (como el Plan de redes Básico): 4 publicaciones en el mes (imágenes o carruseles) en todas sus redes, respuesta a comentarios y chats, parrilla de contenido e informe del mes
 - Al terminar el mes, un plan de marketing para seguir creciendo
 - Dirección web y alojamiento listos para el primer año (los paga el negocio directamente al proveedor), con un manual corto para renovarlos o cancelarlos
@@ -42,6 +43,7 @@ Que te encuentren en internet y te elijan frente a la competencia: más público
 - Tu propia página web, con el nombre de tu negocio y botón de WhatsApp
 - Tu negocio bien configurado en Google Maps, con un plan para conseguir más reseñas
 - Tus redes al día el primer mes: 4 publicaciones, respuesta a comentarios y chats, y un informe de qué funcionó
+- Si perdiste el acceso a tu página o tu Instagram, te acompañamos a intentar recuperarlo; si no se puede, te creamos una nueva
 - Un plan de marketing para los meses siguientes
 - Tu dirección web y alojamiento listos el primer año (los pagas directo al proveedor), con un manual para renovarlos
 

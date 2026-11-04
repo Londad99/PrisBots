@@ -111,8 +111,11 @@ function AssistantChat() {
     const question = messages[index - 1]
     const answer = messages[index]
     if (ask.isPending || question?.role !== 'ana' || answer?.role !== 'assistant') return
+    // La conversación nueva no sabe lo que Ana contó antes: va todo, en orden, con la pregunta al final.
+    const told = messages.slice(0, index).filter((message) => message.role === 'ana').map((message) => message.text)
+    const text = told.length > 1 ? `Esto es lo que te he contado de este negocio, en orden:\n\n${told.map((item, position) => `${position + 1}. ${item}`).join('\n\n')}\n\nResponde al último, teniendo en cuenta todo lo anterior.` : question.text
     ask.mutate(
-      { sessionId: null, text: question.text, draftId: answer.register?.draftId ?? null },
+      { sessionId: null, text, draftId: answer.register?.draftId ?? null },
       {
         onSuccess: (result) => {
           setSessionId(result.sessionId)
