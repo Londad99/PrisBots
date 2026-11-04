@@ -1,7 +1,7 @@
 import { Resvg } from '@resvg/resvg-js'
 import satori from 'satori'
 import { COLORS, dataUrl, interFonts, prismondLogo } from './brand.js'
-import { initials, type ProposalContent } from './content.js'
+import { initials, type PriceLine, type ProposalContent } from './content.js'
 import type { StoredLogo } from './logos.js'
 
 /**
@@ -66,6 +66,22 @@ function businessLogo(content: ProposalContent, logo: StoredLogo | null): Node {
   )
 }
 
+/** El precio especial: la nota arriba y, por opción, el normal tachado al lado del nuevo. */
+function specialPrices(lines: PriceLine[], note: string): Node {
+  return box(
+    { flexDirection: 'column', marginBottom: 20 },
+    text(note, { fontSize: 22, fontWeight: 700, color: COLORS.brand, marginBottom: 10 }),
+    ...lines.map((line) =>
+      box(
+        { alignItems: 'baseline', flexWrap: 'wrap', marginBottom: 6 },
+        text(`${line.label}:`, { fontSize: 28, fontWeight: 700, color: COLORS.ink, marginRight: 12 }),
+        line.was && text(line.was, { fontSize: 24, color: COLORS.muted, textDecoration: 'line-through', marginRight: 12 }),
+        text(`${line.now}${line.suffix}`, { fontSize: 28, fontWeight: 700, color: COLORS.ink }),
+      ),
+    ),
+  )
+}
+
 export async function renderProposalImage(content: ProposalContent, logo: StoredLogo | null): Promise<Buffer> {
   const prismond = dataUrl('image/png', await prismondLogo())
   const tree = box(
@@ -96,7 +112,9 @@ export async function renderProposalImage(content: ProposalContent, logo: Stored
           text(content.fact.text, { fontSize: 26, color: COLORS.ink, lineHeight: 1.35 }),
           text(`Fuente: ${content.fact.source}`, { fontSize: 20, color: COLORS.muted, marginTop: 8 }),
         ),
-      content.price && text(content.price, { fontSize: 28, fontWeight: 700, color: COLORS.ink, marginBottom: content.offer ? 8 : 20 }),
+      content.priceLines && content.specialNote
+        ? specialPrices(content.priceLines, content.specialNote)
+        : content.price && text(content.price, { fontSize: 28, fontWeight: 700, color: COLORS.ink, marginBottom: content.offer ? 8 : 20 }),
       content.offer && text(content.offer, { fontSize: 22, color: COLORS.text, lineHeight: 1.35, marginBottom: 20 }),
     ),
     // Pie: la llamada a la acción y el contacto.

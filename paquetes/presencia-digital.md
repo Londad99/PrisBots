@@ -18,6 +18,13 @@ opciones:
     mensualidadCOP: 130000
     mesesMinimos: 12
     detalle: "Sin pago inicial. La página y Google Maps, con la dirección web, el alojamiento y los cambios pequeños incluidos. Las redes van aparte (Plan de redes). A los 12 meses la página pasa a ser del negocio, o sigue con Soporte y mantenimiento."
+# Precio de los primeros clientes (2026-11-04): en la propuesta, el normal sale tachado al lado.
+# Mientras esté, la oferta de 3 meses de redes no sale (se contradirían). Bórralo para volver al normal.
+precioEspecial:
+  nota: Precio especial para los primeros clientes
+  precios:
+    Pago único: 1200000
+    Mensualidad: 110000
 idealPara:
   - negocios sin página web propia
   - negocios que solo existen en Instagram, WhatsApp o Linktree

@@ -23,7 +23,11 @@ export interface ProposalContent {
   fact: { text: string; source: string } | null
   /** null en el refresco: ahí no se habla de precio. */
   price: string | null
-  /** Oferta del paquete, solo junto al precio. */
+  /** El precio por partes, para dibujar el normal tachado al lado del especial. null = sin precio. */
+  priceLines: PriceLine[] | null
+  /** «Precio especial para los primeros clientes», si lo hay. */
+  specialNote: string | null
+  /** Oferta del paquete, solo junto al precio (no con precio especial: se contradirían). */
   offer: string | null
   cta: string
   contact: string[]
@@ -57,7 +61,36 @@ export function optionPriceText(option: PackageOption): string {
   return `${option.name}: ${amount}`
 }
 
+export interface PriceLine {
+  label: string
+  /** El precio normal, tachado; null si no hay precio especial para esta opción. */
+  was: string | null
+  now: string
+  /** « al mes (mínimo 12 meses)», o vacío en un pago único. */
+  suffix: string
+}
+
+/** Una línea por opción, con el precio especial si el paquete lo tiene para ella. Sin opciones: null. */
+export function priceLines(servicePackage: ServicePackage): PriceLine[] | null {
+  if (servicePackage.options.length === 0) return null
+  return servicePackage.options.map((option) => {
+    const monthly = option.setupPriceCop === null
+    const normal = (monthly ? option.monthlyPriceCop : option.setupPriceCop) ?? 0
+    const special = servicePackage.specialPrice?.byOption[option.name] ?? null
+    const suffix = monthly ? ` al mes${option.minMonths ? ` (mínimo ${option.minMonths} meses)` : ''}` : ''
+    return special !== null && special < normal
+      ? { label: option.name, was: money(normal), now: money(special), suffix }
+      : { label: option.name, was: null, now: money(normal), suffix }
+  })
+}
+
+function lineText(line: PriceLine): string {
+  return `${line.label}: ${line.now}${line.suffix}${line.was ? ` (antes ${line.was})` : ''}`
+}
+
 export function priceText(servicePackage: ServicePackage): string {
+  const lines = priceLines(servicePackage)
+  if (lines && servicePackage.specialPrice) return lines.map(lineText).join(' · o ')
   const { setupPriceCop, monthlyPriceCop } = servicePackage
   // Con opciones (pago único o mensualidad), el cliente elige: van todas.
   if (servicePackage.options.length > 0) return servicePackage.options.map(optionPriceText).join(' · o ')
@@ -82,7 +115,9 @@ export function buildProposal(input: ProposalInput): ProposalContent {
     benefits: (servicePackage.benefits.length > 0 ? servicePackage.benefits : [input.strategy.benefit]).slice(0, MAX_BENEFITS),
     fact: input.fact ? { text: input.fact.corto ?? input.fact.dato, source: input.fact.fuente } : null,
     price: input.variant === 'RESPUESTA' ? priceText(servicePackage) : null,
-    offer: input.variant === 'RESPUESTA' ? servicePackage.offer : null,
+    priceLines: input.variant === 'RESPUESTA' ? priceLines(servicePackage) : null,
+    specialNote: input.variant === 'RESPUESTA' ? (servicePackage.specialPrice?.note ?? null) : null,
+    offer: input.variant === 'RESPUESTA' && !servicePackage.specialPrice ? servicePackage.offer : null,
     cta: 'Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros.',
     contact: [input.website, input.whatsapp ? `WhatsApp ${input.whatsapp}` : null].filter((item): item is string => Boolean(item)),
   }

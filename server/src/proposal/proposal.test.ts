@@ -27,6 +27,7 @@ const servicePackage: ServicePackage = {
   clientItems: ['Tu propia página web', 'Tu perfil en Google Maps', 'Tus redes al día', 'Un informe mensual', 'Sobra'],
   benefits: ['Que te encuentren en Google', 'Más clientes en tu local', 'Imagen profesional', 'Sobra'],
   niche: null,
+  specialPrice: null,
 }
 const strategy: Strategy = {
   packageId: 'presencia-digital',
@@ -80,6 +81,27 @@ test('con formas de pago, la propuesta las muestra todas para que el cliente eli
     { name: 'Mensualidad', setupPriceCop: null, monthlyPriceCop: 130_000, minMonths: 12, detail: 'x' },
   ]
   assert.equal(priceText({ ...servicePackage, setupPriceCop: 1_500_000, options }), 'Pago único: $1.500.000 · o Mensualidad: $130.000 al mes (mínimo 12 meses)')
+})
+
+test('con precio especial, el normal sale tachado al lado y la oferta no sale', () => {
+  const options = [
+    { name: 'Pago único', setupPriceCop: 1_500_000, monthlyPriceCop: null, minMonths: null, detail: 'x' },
+    { name: 'Mensualidad', setupPriceCop: null, monthlyPriceCop: 130_000, minMonths: 12, detail: 'x' },
+  ]
+  const special = {
+    ...servicePackage, setupPriceCop: 1_500_000, options, offer: 'Con 3 meses de redes: $1.550.000.',
+    specialPrice: { note: 'Precio especial para los primeros clientes', byOption: { 'Pago único': 1_200_000, Mensualidad: 110_000 } },
+  }
+  const proposal = buildProposal({ ...input, servicePackage: special, variant: 'RESPUESTA' })
+  assert.deepEqual(proposal.priceLines, [
+    { label: 'Pago único', was: '$1.500.000', now: '$1.200.000', suffix: '' },
+    { label: 'Mensualidad', was: '$130.000', now: '$110.000', suffix: ' al mes (mínimo 12 meses)' },
+  ])
+  assert.equal(proposal.specialNote, 'Precio especial para los primeros clientes')
+  assert.equal(proposal.offer, null)
+  assert.equal(proposal.price, 'Pago único: $1.200.000 (antes $1.500.000) · o Mensualidad: $110.000 al mes (mínimo 12 meses) (antes $130.000)')
+  // En el refresco no hay precio de ningún tipo.
+  assert.equal(buildProposal({ ...input, servicePackage: special, variant: 'REFRESCO' }).priceLines, null)
 })
 
 test('la oferta del paquete solo sale junto al precio', () => {

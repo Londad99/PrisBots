@@ -65,7 +65,22 @@ const headerSchema = z.object({
   /** Lo que se suma suelto a cualquier opción (p. ej. una publicación adicional). */
   extras: z.array(extraSchema).default([]),
   nicho: nicheSchema.nullable().default(null),
+  /**
+   * Precio especial (p. ej. para los primeros clientes): en la propuesta, el de la opción sale tachado
+   * y este al lado. `precios`: nombre de la opción → precio especial. Solo en la propuesta con precio.
+   */
+  precioEspecial: z
+    .object({ nota: z.string().trim().min(1), precios: z.record(z.string().trim().min(1), price) })
+    .nullable()
+    .default(null),
 })
+
+export interface SpecialPrice {
+  /** Cómo se presenta: «Precio especial para los primeros clientes». */
+  note: string
+  /** Por nombre de opción («Pago único», «Mensualidad»). */
+  byOption: Record<string, number>
+}
 
 export interface Niche {
   /** Categoría del CRM de sus negocios. */
@@ -114,6 +129,7 @@ export interface ServicePackage {
   benefits: string[]
   /** Prismond Labs: null en los paquetes de siempre. */
   niche: Niche | null
+  specialPrice: SpecialPrice | null
 }
 
 export class PackageError extends Error {
@@ -163,6 +179,7 @@ export function parsePackage(fileName: string, content: string): ServicePackage 
       dailyQuota: data.nicho.cupoDiario,
       guide: sectionText(match[2] ?? '', 'Primer mensaje del nicho'),
     },
+    specialPrice: data.precioEspecial && { note: data.precioEspecial.nota, byOption: data.precioEspecial.precios },
   }
 }
 
