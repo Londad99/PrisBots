@@ -41,6 +41,12 @@ test('QA de la respuesta: sin salida amable, con la consulta y sin precios escri
   assert.ok(checkDeliverability({ subject: null, body: `Hola, equipo de La Espiga. ${words(170)}` }, 'EMAIL', replyContext).some((p) => p.startsWith('Muy largo')))
 })
 
+test('la respuesta puede saludar a quien escribió sin nombrar al negocio; el primer mensaje no', () => {
+  const body = `Hola, Ángel, gracias por responder. ${words(40)}. Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros: ¿qué día te queda bien?`
+  assert.ok(!checkDeliverability({ subject: null, body }, 'WHATSAPP', replyContext).some((p) => p.startsWith('Nombra al negocio')))
+  assert.ok(checkDeliverability({ subject: null, body }, 'WHATSAPP', { businessName: 'La Espiga', contactName: null }).some((p) => p.startsWith('Nombra al negocio')))
+})
+
 test('se redacta primero a quien respondió, luego los toques y al final los nuevos', () => {
   useDatabase(open(':memory:'))
   lead(1, 'SELECCIONADO')

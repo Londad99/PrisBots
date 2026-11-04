@@ -193,7 +193,8 @@ export function checkDeliverability(draft: Draft, channel: Exclude<Channel, 'NON
   const problems: string[] = []
   const touch = context?.touch ?? 0
   const reply = context?.reply ?? false
-  if (context && !greetsByName(draft.body, context.businessName, context.contactName)) {
+  // En la respuesta ya hay conversación: puede saludar a quien escribió (que la ficha no conoce) sin nombrar al negocio.
+  if (context && !reply && !greetsByName(draft.body, context.businessName, context.contactName)) {
     problems.push(`Nombra al negocio (${context.businessName})${context.contactName ? ` o a ${context.contactName}` : ''} en el saludo o en la observación.`)
   }
   // Las líneas separadas solo se exigen al primer mensaje: los toques son tan cortos que caben en una o dos.
