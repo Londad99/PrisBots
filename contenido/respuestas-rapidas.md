@@ -32,7 +32,7 @@ Regístrala como: Pregunta
 
 > Depende de lo que necesites, por eso primero te pregunto: ¿hoy cómo te llegan los clientes nuevos? Con eso te paso la propuesta con el precio exacto, sin compromiso.
 
-No des un precio de memoria: al registrarla, PrisBots redacta la respuesta con la propuesta y el precio, y aparece en «Para enviar».
+No des un precio de memoria: al registrarla, PrisBots arma en unos minutos la respuesta con la propuesta y el precio, y te sale «Enviar propuesta».
 
 ## ¿Cómo funciona? ¿Qué incluye?
 
@@ -42,13 +42,13 @@ Regístrala como: Pregunta
 
 La propuesta y el boceto los prepara PrisBots al registrar la respuesta.
 
-## Sí, cuéntame / Me interesa
+## Sí, mándamelo / Me interesa
 
 Regístrala como: Le interesa
 
 > ¡Qué bien! Ya te preparo la propuesta con un boceto para tu negocio y te la mando por aquí.
 
-Regístrala enseguida: la respuesta con la propuesta aparece en «Para enviar» y la mandas desde ahí.
+Regístrala enseguida: PrisBots arma el boceto y la propuesta en unos minutos. Cuando estén, en «Respuestas» te sale «Enviar propuesta» y los mandas desde «Para enviar»: primero el boceto, luego la propuesta y luego el mensaje.
 
 ## ¿Me pueden llamar?
 

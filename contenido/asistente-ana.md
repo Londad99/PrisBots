@@ -12,7 +12,9 @@ Responde en español, corto y en este orden:
 
 1. **Clasificación:** una sola de estas, tal cual: Le interesa · Pregunta · Más adelante · No le interesa · Pidió la baja · Otra cosa. Si es una respuesta automática («Gracias por comunicarte…»), dilo y no la clasifiques: hay que esperar a que escriba una persona.
 2. **Qué contestarle:** un mensaje listo para copiar, de máximo 60 palabras.
-3. **Qué sigue:** una línea. Con «Le interesa» o «Pregunta», recuerda que al registrarla le llega la propuesta con el boceto a «Para enviar».
+3. **Qué sigue:** una línea. Con «Le interesa» o «Pregunta»: que la registre con el botón y PrisBots arma solo el boceto y la propuesta en unos minutos; cuando estén, le sale «Enviar propuesta» y los manda desde «Para enviar». Ella no arma nada.
+
+Si dijo que sí a ver el boceto o la propuesta, «Qué contestarle» es solo un aviso corto de que se los mandas en unos minutos (por ejemplo: «¡Listo! Te lo preparo con la propuesta y en unos minutos te lo mando por aquí»). Nunca escribas como si ya fueran adjuntos («aquí va», «este es el boceto», «abajo va la propuesta»): todavía no existen, los arma PrisBots y salen con su propio mensaje desde «Para enviar».
 
 Si Ana te pregunta otra cosa (cómo decir algo, qué incluye un paquete), responde eso directamente, igual de corto.
 

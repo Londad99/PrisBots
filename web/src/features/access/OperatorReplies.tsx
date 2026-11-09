@@ -6,20 +6,24 @@ import { ReplyForm } from '@/features/replies/ReplyForm'
 import { REPLY_CLASS_META, type ReplyClass } from '@/features/replies/types'
 import { useOfflineState, type QueuedChange } from './offline'
 import { useOperatorSent, useQuickReplies, type OperatorSentChat, type QuickReply } from './operatorApi'
+import { ProposalBadge, ProposalProgressCard } from './ProposalProgress'
 
 const CHANNEL_LABEL: Record<OperatorSentChat['channel'], string> = { EMAIL: 'Correo', WHATSAPP: 'WhatsApp', INSTAGRAM: 'Instagram' }
 const shortDate = (iso: string) => new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'short' }).format(new Date(iso))
 
 /** Qué pasa después de anotar cada tipo de respuesta (server/src/replies/applyReply.ts). */
 export const NEXT_STEP: Record<ReplyClass, string> = {
-  INTERESADO: 'Contéstale ya con uno de los textos de abajo. La respuesta con la propuesta y el boceto te llega a «Para enviar» en la próxima vuelta del piloto (máximo una hora).',
-  PREGUNTA: 'Contéstale ya con uno de los textos de abajo. La respuesta con la propuesta y el boceto te llega a «Para enviar» en la próxima vuelta del piloto (máximo una hora).',
+  INTERESADO: 'No tienes que armar nada: PrisBots ya está preparando el boceto y la propuesta. Mientras, dile que en unos minutos se los mandas.',
+  PREGUNTA: 'No tienes que armar nada: PrisBots ya está preparando el boceto y la propuesta. Mientras, contéstale lo que preguntó y dile que en unos minutos se los mandas.',
   MAS_ADELANTE: 'PrisBots le vuelve a escribir en la fecha que pusiste (o en 30 días). Despídete con el texto de abajo.',
   NO_INTERESADO: 'No se le vuelve a escribir. Despídete con el texto de abajo.',
   BAJA: 'Queda en la lista de no contactar: no se le escribe más por ningún canal.',
   AUTOMATICA: 'No cambia nada: los seguimientos siguen.',
   OTRO: 'Queda en «Respuestas» para que la revisen. Si no sabes qué contestar, espera.',
 }
+
+/** Las respuestas que llevan boceto y propuesta (server/src/replies/proposalProgress.ts). */
+export const wantsProposal = (classification: ReplyClass) => classification === 'INTERESADO' || classification === 'PREGUNTA'
 
 /** Las respuestas rápidas que la guía dice registrar con esa clasificación. */
 export function quickRepliesFor(classification: ReplyClass, replies: QuickReply[]): QuickReply[] {
@@ -41,7 +45,7 @@ export function OperatorSentChats() {
   const { data: loaded, error, isPending } = useOperatorSent()
   const { queue } = useOfflineState()
   const [replying, setReplying] = useState<OperatorSentChat | null>(null)
-  const [saved, setSaved] = useState<{ business: string; classification: ReplyClass } | null>(null)
+  const [saved, setSaved] = useState<{ draftId: number; business: string; classification: ReplyClass } | null>(null)
   if (isPending) return <Loader size="sm" aria-label="Cargando los chats enviados" />
   // Sin conexión se sigue con lo último que llegó: el aviso de arriba lo explica.
   if (!loaded) {
@@ -60,7 +64,7 @@ export function OperatorSentChats() {
           Respuestas · {data.length} {data.length === 1 ? 'chat enviado' : 'chats enviados'}
         </Title>
         <Text size="sm" c="dimmed">
-          Cuando un negocio te responda, búscalo aquí y toca «Registrar respuesta»: enseguida te muestra qué contestarle. Si le interesa o pregunta algo, la propuesta te llega después a «Para enviar».
+          Cuando un negocio te responda, búscalo aquí y toca «Registrar respuesta»: enseguida te muestra qué contestarle. Si quiere la propuesta, PrisBots la arma sola en unos minutos y aquí te sale el botón «Enviar propuesta».
         </Text>
         {data.length === 0 && (
           <Text size="sm" c="dimmed" mt="md">
@@ -81,7 +85,8 @@ export function OperatorSentChats() {
                   {chat.sentAt && ` · enviado el ${shortDate(chat.sentAt)}`}
                 </Text>
               </div>
-              <Group gap="xs" wrap="nowrap">
+              <Group gap="xs" wrap="wrap" justify="flex-end">
+                {chat.proposal && !chat.queued && <ProposalBadge step={chat.proposal.step} />}
                 {chat.reply && (
                   <Badge color={chat.reply.classification ? REPLY_CLASS_META[chat.reply.classification].tone : 'gray'} variant="light">
                     {chat.reply.classification ? REPLY_CLASS_META[chat.reply.classification].label : 'Por clasificar'}
@@ -104,7 +109,7 @@ export function OperatorSentChats() {
           operator
           onClose={() => setReplying(null)}
           onSaved={(classification) => {
-            setSaved({ business: replying.business, classification })
+            setSaved({ draftId: replying.draftId, business: replying.business, classification })
             setReplying(null)
           }}
         />
@@ -115,7 +120,7 @@ export function OperatorSentChats() {
 }
 
 /** Justo después de anotar: qué pasa ahora y los textos de la guía para esa respuesta. */
-function WhatToAnswer({ business, classification, onClose }: { business: string; classification: ReplyClass; onClose: () => void }) {
+function WhatToAnswer({ draftId, business, classification, onClose }: { draftId: number; business: string; classification: ReplyClass; onClose: () => void }) {
   const { data } = useQuickReplies()
   const { offline } = useOfflineState()
   const suggestions = quickRepliesFor(classification, data ?? [])
@@ -128,6 +133,7 @@ function WhatToAnswer({ business, classification, onClose }: { business: string;
           </Badge>
         </Group>
         <Text size="sm">{NEXT_STEP[classification]}</Text>
+        {!offline && wantsProposal(classification) && <ProposalProgressCard draftId={draftId} />}
         {offline && (
           <Text size="sm" c="orange.8">
             Ahora no hay conexión con PrisBots: la respuesta quedó guardada y se sube sola cuando vuelva. La propuesta llega después de eso.

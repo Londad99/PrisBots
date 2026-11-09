@@ -148,6 +148,14 @@ export function activeDraftFor(leadId: number): DraftRecord | null {
   return row ? fromRow(row) : null
 }
 
+/** La respuesta (con propuesta) que se redactó para un negocio desde `sinceIso`, en cualquier estado. */
+export function latestReplyDraftFor(leadId: number, sinceIso: string): DraftRecord | null {
+  const row = db()
+    .prepare("SELECT * FROM draft WHERE lead_id = ? AND kind = 'RESPUESTA' AND created_at >= ? ORDER BY id DESC LIMIT 1")
+    .get(leadId, sinceIso) as Row | undefined
+  return row ? fromRow(row) : null
+}
+
 export function listDrafts(statuses: DraftStatus[]): DraftRecord[] {
   const placeholders = statuses.map(() => '?').join(', ')
   const rows = db()

@@ -6,7 +6,8 @@ import { SimpleMarkdown } from '@/components/SimpleMarkdown'
 import { ReplyForm } from '@/features/replies/ReplyForm'
 import { REPLY_CLASS_META, type ReplyClass } from '@/features/replies/types'
 import { conversationTitle, emptyConversation, loadConversations, saveConversations, type ChatMessage, type Conversation, type RegisterTarget } from './assistantHistory'
-import { NEXT_STEP } from './OperatorReplies'
+import { NEXT_STEP, wantsProposal } from './OperatorReplies'
+import { ProposalProgressCard } from './ProposalProgress'
 import { useAskAssistant, useAssistantStatus, useOperatorReply, useOperatorSent, type AssistantStatus } from './operatorApi'
 
 const shortDate = (iso: string) => new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso))
@@ -269,6 +270,11 @@ function RegisterSuggestion({
     return (
       <Alert color="teal" icon={<Check size={16} />} style={{ flex: 1, minWidth: 240 }} title={`Registrada como «${REPLY_CLASS_META[saved.classification].label}»`}>
         <Text size="sm">{NEXT_STEP[saved.classification]}</Text>
+        {!saved.queued && wantsProposal(saved.classification) && (
+          <div style={{ marginTop: 10 }}>
+            <ProposalProgressCard draftId={register.draftId} />
+          </div>
+        )}
         {saved.queued && (
           <Text size="sm" mt={4}>
             Sin conexión con PrisBots: quedó guardada y se sube sola cuando vuelva.

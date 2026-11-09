@@ -4,6 +4,8 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
+**La propuesta se arma sola al registrar «Le interesa» (2026-11-09):** al anotar que un negocio quiere la propuesta (o pregunta algo), PrisBots empieza en ese momento a redactar la respuesta con el boceto y la propuesta, sin esperar la vuelta del piloto (`server/src/replies/proposalProgress.ts`). En el panel de Ana, una tarjeta muestra el avance (registrada → armándose → lista en «Para enviar» → esperar respuesta) y en «Respuestas» sale el botón «Enviar propuesta» cuando está lista. El asistente ya no contesta como si el boceto fuera adjunto: dice que se lo mandas en unos minutos.
+
 **Panel de la operadora: respuestas, sin conexión y asistente (2026-11-03):**
 - **Respuestas:** sus chats enviados del último mes; registra lo que contestaron (`POST /api/operator/drafts/:id/reply`, la misma lógica que «Respuestas» del dueño) y enseguida ve qué pasa después y los textos de la guía para ese tipo.
 - **Qué responder:** textos para copiar de `contenido/respuestas-rapidas.md` (se lee en cada uso), en «tú» y con cómo registrar cada uno.

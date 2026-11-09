@@ -1,5 +1,6 @@
 import { Alert, Button, Card, Container, Group, Loader, PinInput, Stack, Tabs, Text, Title } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { BookOpen, Bot, CircleAlert, FileDown, LogOut, MessageSquareReply, Package, Send, Sparkles } from 'lucide-react'
 import { DraftCard } from '@/features/outbox/DraftCard'
 import { OPERATOR_FILE_URL, useOperatorDrafts } from '@/features/outbox/outboxApi'
@@ -9,6 +10,7 @@ import { OfflineBanner, useQueueSync } from './OfflineBanner'
 import { OperatorAssistant } from './OperatorAssistant'
 import { useOfflineState } from './offline'
 import { OperatorSentChats, QuickRepliesGuide } from './OperatorReplies'
+import { isOperatorTab, OperatorTabContext, type OperatorTab } from './operatorTabs'
 
 /** Lo que ve la operadora cuando entra por Tailscale: el PIN y, después, sus pestañas. */
 export function OperatorApp({ unlocked }: { unlocked: boolean }) {
@@ -38,10 +40,12 @@ export function OperatorApp({ unlocked }: { unlocked: boolean }) {
  */
 function OperatorTabs() {
   useQueueSync()
+  const [tab, setTab] = useState<OperatorTab>('outbox')
   return (
+    <OperatorTabContext.Provider value={setTab}>
     <Stack gap="md">
       <OfflineBanner />
-      <Tabs defaultValue="outbox" keepMounted={false}>
+      <Tabs value={tab} onChange={(value) => isOperatorTab(value) && setTab(value)} keepMounted={false}>
         <Tabs.List mb="lg">
           <Tabs.Tab value="outbox" leftSection={<Send size={16} aria-hidden />}>
             Para enviar
@@ -76,6 +80,7 @@ function OperatorTabs() {
         </Tabs.Panel>
       </Tabs>
     </Stack>
+    </OperatorTabContext.Provider>
   )
 }
 

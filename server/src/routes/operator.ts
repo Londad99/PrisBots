@@ -7,6 +7,7 @@ import { clientAddress } from '../localOnly.js'
 import { listDrafts, type DraftRecord } from '../db/drafts.js'
 import { latestReplyByDraft, type ReplyClass } from '../db/inbox.js'
 import { markSent, SendError } from '../execution/markSent.js'
+import { prepareProposalsNow, proposalProgress, type ProposalProgress } from '../replies/proposalProgress.js'
 import { chatsForOperator } from './outbox.js'
 import { manualReplySchema, saveManualReply } from './replies.js'
 
@@ -30,6 +31,8 @@ export interface OperatorSentChat {
   sentAt: string | null
   /** La última respuesta anotada, o null si no respondió o todavía no se anotó. */
   reply: { classification: ReplyClass | null; receivedAt: string } | null
+  /** Si pidió la propuesta: en qué va (preparando, lista en «Para enviar», enviada). */
+  proposal: ProposalProgress | null
 }
 
 export function sentChatsForOperator(now = new Date()): OperatorSentChat[] {
@@ -38,14 +41,18 @@ export function sentChatsForOperator(now = new Date()): OperatorSentChat[] {
   return listDrafts(['ENVIADO'])
     .filter((draft) => draft.channel !== 'EMAIL' && (draft.sentAt ?? '') >= since)
     .slice(0, SENT_LIMIT)
-    .map((draft) => ({
-      draftId: draft.id,
-      business: draft.business,
-      channel: draft.channel,
-      recipient: draft.recipient,
-      sentAt: draft.sentAt,
-      reply: replies.get(draft.id) ?? null,
-    }))
+    .map((draft) => {
+      const reply = replies.get(draft.id) ?? null
+      return {
+        draftId: draft.id,
+        business: draft.business,
+        channel: draft.channel,
+        recipient: draft.recipient,
+        sentAt: draft.sentAt,
+        reply,
+        proposal: proposalProgress(draft, reply),
+      }
+    })
 }
 
 export const operatorRoutes = new Hono()
@@ -61,14 +68,20 @@ export const operatorRoutes = new Hono()
       throw error
     }
   })
-  .get('/sent', (c) => c.json(sentChatsForOperator()))
+  .get('/sent', (c) => {
+    // Si el piloto no ha pasado, la propuesta de quien la pidió empieza ya (no espera la hora).
+    prepareProposalsNow()
+    return c.json(sentChatsForOperator())
+  })
   .post('/drafts/:id/reply', async (c) => {
     const id = Number(c.req.param('id'))
     // Solo sus chats enviados: los correos se anotan desde «Respuestas».
     if (!sentChatsForOperator().some((chat) => chat.draftId === id)) return c.json({ message: 'Ese mensaje no está en tus chats enviados.' }, 404)
     const parsed = manualReplySchema.safeParse(await c.req.json().catch(() => null))
     if (!parsed.success) return c.json({ message: 'Hay datos inválidos' }, 400)
-    return saveManualReply(id, parsed.data)
+    const response = await saveManualReply(id, parsed.data)
+    if (response.ok) prepareProposalsNow()
+    return response
   })
   .get('/quick-replies', async (c) => c.json(await loadQuickReplies()))
   // Asistente: el OpenCode de quien pide, en su propia IP.

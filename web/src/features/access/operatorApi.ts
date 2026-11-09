@@ -13,6 +13,15 @@ export interface OperatorSentChat {
   recipient: string
   sentAt: string | null
   reply: { classification: ReplyClass | null; receivedAt: string } | null
+  /** Si pidió la propuesta: en qué va. */
+  proposal: ProposalProgress | null
+}
+
+export type ProposalStep = 'PREPARANDO' | 'LISTA' | 'ENVIADA' | 'REVISAR'
+
+export interface ProposalProgress {
+  step: ProposalStep
+  detail: string | null
 }
 
 export interface QuickReply {
@@ -32,8 +41,15 @@ function operatorQuery<T>(key: string, path: string, refetchInterval?: number) {
   }
 }
 
+/** Mientras se arma una propuesta se consulta seguido, para avisarle apenas quede lista. */
+const PREPARING_POLL_MS = 10_000
+const IDLE_POLL_MS = 60_000
+
 export function useOperatorSent() {
-  return useQuery<OperatorSentChat[], ApiError>(operatorQuery<OperatorSentChat[]>('sent', '/operator/sent', 60_000))
+  return useQuery<OperatorSentChat[], ApiError>({
+    ...operatorQuery<OperatorSentChat[]>('sent', '/operator/sent'),
+    refetchInterval: (query) => (query.state.data?.some((chat) => chat.proposal?.step === 'PREPARANDO') ? PREPARING_POLL_MS : IDLE_POLL_MS),
+  })
 }
 
 export function useQuickReplies() {
