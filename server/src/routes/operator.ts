@@ -7,6 +7,8 @@ import { clientAddress } from '../localOnly.js'
 import { listDrafts, type DraftRecord } from '../db/drafts.js'
 import { latestReplyByDraft, type ReplyClass } from '../db/inbox.js'
 import { markSent, SendError } from '../execution/markSent.js'
+import { gateContext, type GateContext } from '../sending/presendGate.js'
+import { getSettings } from '../settings/settingsStore.js'
 import { prepareProposalsNow, proposalProgress, type ProposalProgress } from '../replies/proposalProgress.js'
 import { chatsForOperator } from './outbox.js'
 import { manualReplySchema, saveManualReply } from './replies.js'
@@ -35,7 +37,7 @@ export interface OperatorSentChat {
   proposal: ProposalProgress | null
 }
 
-export function sentChatsForOperator(now = new Date()): OperatorSentChat[] {
+export function sentChatsForOperator(now = new Date(), gate: GateContext | null = null): OperatorSentChat[] {
   const since = new Date(now.getTime() - SENT_WINDOW_DAYS * 86_400_000).toISOString()
   const replies = latestReplyByDraft()
   return listDrafts(['ENVIADO'])
@@ -50,7 +52,7 @@ export function sentChatsForOperator(now = new Date()): OperatorSentChat[] {
         recipient: draft.recipient,
         sentAt: draft.sentAt,
         reply,
-        proposal: proposalProgress(draft, reply),
+        proposal: proposalProgress(draft, reply, gate),
       }
     })
 }
@@ -68,10 +70,10 @@ export const operatorRoutes = new Hono()
       throw error
     }
   })
-  .get('/sent', (c) => {
+  .get('/sent', async (c) => {
     // Si el piloto no ha pasado, la propuesta de quien la pidió empieza ya (no espera la hora).
     prepareProposalsNow()
-    return c.json(sentChatsForOperator())
+    return c.json(sentChatsForOperator(new Date(), await gateContext((await getSettings()).smtpUser)))
   })
   .post('/drafts/:id/reply', async (c) => {
     const id = Number(c.req.param('id'))

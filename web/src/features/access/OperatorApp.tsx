@@ -140,6 +140,9 @@ function OperatorOutbox() {
   }
   const queuedSent = new Set(queue.filter((change) => change.kind === 'sent').map((change) => change.draftId))
   const data = loaded.filter((draft) => !queuedSent.has(draft.id))
+  // Las respuestas con propuesta van arriba: quien dijo que sí no debe esperar entre decenas de primeros mensajes.
+  const proposals = data.filter((draft) => draft.kind === 'RESPUESTA')
+  const firstMessages = data.filter((draft) => draft.kind !== 'RESPUESTA')
 
   return (
     <Stack gap="lg">
@@ -168,7 +171,20 @@ function OperatorOutbox() {
           </Text>
         )}
       </Card>
-      {data.map((draft) => (
+      {proposals.length > 0 && (
+        <Alert color="teal" variant="light" icon={<Package size={18} />} title={`Propuestas para enviar primero · ${proposals.length}`}>
+          Son de negocios que dijeron que sí. En su chat manda, en este orden: 1) el boceto, 2) la propuesta, 3) el mensaje (con «Copiar mensaje»). Después toca «Ya lo envié».
+        </Alert>
+      )}
+      {proposals.map((draft) => (
+        <DraftCard key={draft.id} draft={draft} dryRun={false} operator />
+      ))}
+      {proposals.length > 0 && firstMessages.length > 0 && (
+        <Title order={3} size="h5" mt="md">
+          Primeros mensajes · {firstMessages.length}
+        </Title>
+      )}
+      {firstMessages.map((draft) => (
         <DraftCard key={draft.id} draft={draft} dryRun={false} operator />
       ))}
     </Stack>

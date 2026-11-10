@@ -247,6 +247,9 @@ export function checkDeliverability(draft: Draft, channel: Exclude<Channel, 'NON
   }
   if (reply) {
     if (!offersFreeConsultation(draft.body)) problems.push('La llamada a la acción debe ofrecer la consulta inicial gratis con uno de nuestros ingenieros.')
+    if (channel !== 'EMAIL' && (ANA_PATTERN.test(draft.body) || /^\s*hola\b/i.test(draft.body))) {
+      problems.push('En el chat ya hay conversación: no saludes ni te presentes de nuevo, arranca respondiendo lo que dijo.')
+    }
   } else {
     problems.push(...conversationProblems(draft, channel, touch))
   }

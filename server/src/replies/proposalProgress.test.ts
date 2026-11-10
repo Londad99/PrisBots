@@ -55,3 +55,13 @@ test('una respuesta anterior a lo que anotó no cuenta', () => {
   replyDraft('APROBADO')
   assert.equal(proposalProgress({ leadId: LEAD }, { ...interested, receivedAt: '2999-01-01T00:00:00.000Z' }), null)
 })
+
+test('lista pero retenida por la revisión final: no se le dice «lista»', () => {
+  useDatabase(open(':memory:'))
+  withStage('EN_ESPERA')
+  const draft = createDraft(LEAD, 'Kaffe', 'WHATSAPP', '+57 300', { touch: 0, parentId: null, kind: 'RESPUESTA' })
+  updateDraft({ ...draft, status: 'APROBADO', body: 'uno dos tres cuatro cinco seis siete ocho nueve diez' })
+  const gate = { ownDomain: 'prismond.com', guideShingles: new Set(['uno dos tres cuatro cinco seis siete ocho nueve diez']) }
+  assert.equal(proposalProgress({ leadId: LEAD }, interested, gate)?.step, 'REVISAR')
+  assert.equal(proposalProgress({ leadId: LEAD }, interested, { ...gate, guideShingles: new Set() })?.step, 'LISTA')
+})

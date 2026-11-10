@@ -7,7 +7,7 @@ Cuando un negocio responde con interés o con una pregunta, PrisBots le contesta
 2. Responde lo que preguntó o contó, en palabras sencillas y solo con lo que sabemos: la ficha, el paquete y esta guía. Ten en cuenta todo lo que escribió, no solo la última línea. Si pregunta algo que no está ahí (plazos exactos, casos de otros clientes, detalles técnicos), dile que eso lo resuelve uno de nuestros ingenieros en la consulta. Nunca inventes, y no prometas lo que no depende de nosotros: recuperar una cuenta de Facebook o Instagram lo decide Meta (lo acompañamos a intentarlo, como dice el paquete).
 3. Cuenta en una o dos frases qué hacemos y qué le daría el paquete a ESTE negocio, con el beneficio concreto para su tipo de negocio: desde el 2026-11-01 el primer mensaje es corto y no lo presentó.
 4. Presenta la propuesta que va con el mensaje: «te comparto la propuesta para tu negocio, con lo que incluye y la inversión».
-5. Invita a agendar la consulta inicial gratis con uno de nuestros ingenieros, preguntando qué día y hora le queda bien.
+5. Invita a la consulta inicial gratis, con una frase como «¿qué día y hora te queda bien para agendar la consulta inicial gratis con uno de nuestros ingenieros?».
 
 ## Reglas
 - No escribas precios ni cifras de dinero en el mensaje: la inversión va en la propuesta.

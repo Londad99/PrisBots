@@ -27,8 +27,12 @@ function inbound(leadId: number, receivedAt: string, classification: 'INTERESADO
 }
 
 test('QA de la respuesta: sin salida amable, con la consulta y sin precios escritos', () => {
-  const body = `Hola, equipo de La Espiga. Gracias por responder. ${words(40)}. Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros: ¿qué día te queda bien?`
+  const body = `Claro que sí, La Espiga. ${words(40)}. Te ofrecemos una consulta inicial gratis con uno de nuestros ingenieros: ¿qué día te queda bien?`
   assert.deepEqual(checkDeliverability({ subject: null, body }, 'WHATSAPP', replyContext), [])
+  // En el chat ya hay conversación: volver a saludar o presentarse se corrige; en el correo se saluda.
+  const greeting = `Hola, soy Ana, de Prismond. ${body}`
+  assert.ok(checkDeliverability({ subject: null, body: greeting }, 'WHATSAPP', replyContext).some((p) => p.includes('no saludes ni te presentes')))
+  assert.ok(!checkDeliverability({ subject: 'Re: Hola', body: `Hola, equipo de La Espiga. ${body}` }, 'EMAIL', replyContext).some((p) => p.includes('no saludes')))
   // Sin el contexto de respuesta, un toque por correo pediría la salida amable y no ofrecería la consulta.
   const asTouch = checkDeliverability({ subject: 'Re: Hola', body }, 'EMAIL', { businessName: 'La Espiga', contactName: null, touch: 1 })
   assert.ok(asTouch.some((p) => p.includes('salida amable')))

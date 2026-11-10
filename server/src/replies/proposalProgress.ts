@@ -2,6 +2,7 @@ import { composeJob, pendingToCompose, startComposition } from '../composition/c
 import { latestReplyDraftFor, type DraftRecord } from '../db/drafts.js'
 import type { ReplyClass } from '../db/inbox.js'
 import { getLeadState } from '../db/leadState.js'
+import { presendProblems, type GateContext } from '../sending/presendGate.js'
 import { budgetPausedUntil, COST } from '../llm/dailyBudget.js'
 
 /**
@@ -52,12 +53,17 @@ function fromDraft(draft: DraftRecord): ProposalProgress {
 export function proposalProgress(
   sent: Pick<DraftRecord, 'leadId'>,
   reply: { classification: ReplyClass | null; receivedAt: string } | null,
+  gate: GateContext | null = null,
   now = Date.now(),
 ): ProposalProgress | null {
   if (!reply?.classification || !WANTS_PROPOSAL.has(reply.classification)) return null
   const draft = latestReplyDraftFor(sent.leadId, reply.receivedAt)
   const waiting = getLeadState(sent.leadId)?.stage === 'POR_RESPONDER'
   // Aplazada pero todavía en cola: la redacción lo vuelve a intentar.
+  // Retenida por la revisión final: no le aparece en «Para enviar», así que no puede decir «lista».
+  if (draft?.status === 'APROBADO' && gate && presendProblems(draft, gate).length > 0) {
+    return { step: 'REVISAR', detail: 'PrisBots la frenó en la revisión final y no te aparece en «Para enviar». Avisa para que la revisen.' }
+  }
   if (draft && !(waiting && (draft.status === 'APLAZADO' || draft.status === 'DESCARTADO'))) return fromDraft(draft)
   if (!waiting) return null
   const paused = budgetPausedUntil(COST.message, undefined, now)
