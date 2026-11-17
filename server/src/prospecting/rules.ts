@@ -18,6 +18,8 @@ export interface PlannedSearch {
   category: string
   /** Lo que va en «Zona»: «Los Caobos, Cúcuta, Norte de Santander». */
   area: string
+  /** La ciudad con la que se importa al CRM. */
+  city: string
 }
 
 export interface PlanInput {
@@ -25,6 +27,12 @@ export interface PlanInput {
   zones: string[]
   city: string
   region: string
+  /** Otras ciudades, «Ciudad, Departamento»: se busca la ciudad entera. */
+  otherCities?: string[]
+  /** Qué parte de las búsquedas va a la ciudad principal (0 a 1). Sin otras ciudades, todas. */
+  homeShare?: number
+  /** Para barajar las otras ciudades (en las pruebas, fijo). */
+  random?: () => number
   history: PastSearch[]
   now: Date
 }
@@ -50,29 +58,74 @@ export function searchKey(term: string, area: string | null): string {
  * lo agotado (Google ya no tiene más páginas), salvo que haya pasado el plazo.
  */
 export function planSearches(input: PlanInput): PlannedSearch[] {
+  const home = [areaFor(null, input.city, input.region), ...input.zones.map((zone) => areaFor(zone, input.city, input.region))]
+    .map((area) => ({ area, city: input.city }))
+  const others = shuffled(parseCities(input.otherCities ?? []), input.random ?? Math.random)
+    .filter(({ city }) => city.toLowerCase() !== input.city.toLowerCase())
+    .map(({ city, region }) => ({ area: areaFor(null, city, region), city }))
+  const homePlan = searchesIn(home, input)
+  const otherPlan = searchesIn(others, input)
+  // Las nuevas primero, mezcladas según la proporción; las ya buscadas hace tiempo al final.
+  const fresh = mixByShare(homePlan.fresh, otherPlan.fresh, input.homeShare ?? 1)
+  const stale = [...homePlan.stale, ...otherPlan.stale].sort((a, b) => a.lastSearchedAt - b.lastSearchedAt)
+  return [...fresh, ...stale.map(({ term, category, area, city }) => ({ term, category, area, city }))]
+}
+
+function searchesIn(areas: Array<{ area: string; city: string }>, input: PlanInput) {
   const recent = new Map<string, PastSearch>()
   for (const past of input.history) recent.set(searchKey(past.term, past.area), past)
-
-  const areas = [areaFor(null, input.city, input.region), ...input.zones.map((zone) => areaFor(zone, input.city, input.region))]
   const fresh: PlannedSearch[] = []
   const stale: Array<PlannedSearch & { lastSearchedAt: number }> = []
+  const seen = new Set<string>()
   // Zona por zona, todos los tipos de negocio: así una tanda corta ya cubre varios rubros.
-  for (const area of new Set(areas)) {
+  for (const { area, city } of areas) {
+    if (seen.has(area)) continue
+    seen.add(area)
     for (const { term, category } of input.terms) {
       const past = recent.get(searchKey(term, area))
       if (!past) {
-        fresh.push({ term, category, area })
+        fresh.push({ term, category, area, city })
         continue
       }
       const searchedAt = Date.parse(past.lastSearchedAt)
-      if (daysBetween(searchedAt, input.now.getTime()) >= RESEARCH_AFTER_DAYS) {
-        stale.push({ term, category, area, lastSearchedAt: searchedAt })
-      }
+      if (daysBetween(searchedAt, input.now.getTime()) >= RESEARCH_AFTER_DAYS) stale.push({ term, category, area, city, lastSearchedAt: searchedAt })
     }
   }
-  // Las ya buscadas hace tiempo van después, la más antigua primero.
-  stale.sort((a, b) => a.lastSearchedAt - b.lastSearchedAt)
-  return [...fresh, ...stale.map(({ term, category, area }) => ({ term, category, area }))]
+  return { fresh, stale }
+}
+
+/** «Pasto, Nariño» → { city: 'Pasto', region: 'Nariño' }; lo mal escrito se ignora. */
+export function parseCities(lines: string[]): Array<{ city: string; region: string }> {
+  return lines
+    .map((line) => line.split(',').map((part) => part.trim()))
+    .filter((parts): parts is [string, string] => parts.length === 2 && Boolean(parts[0]) && Boolean(parts[1]))
+    .map(([city, region]) => ({ city, region }))
+}
+
+function shuffled<T>(items: T[], random: () => number): T[] {
+  const copy = [...items]
+  for (let index = copy.length - 1; index > 0; index--) {
+    const other = Math.floor(random() * (index + 1))
+    ;[copy[index], copy[other]] = [copy[other] as T, copy[index] as T]
+  }
+  return copy
+}
+
+/**
+ * Intercala dos listas para que, en cualquier tramo, la principal tenga más o menos `share` de los
+ * puestos. Cuando una se acaba, sigue la otra.
+ */
+export function mixByShare<T>(main: T[], rest: T[], share: number): T[] {
+  const mixed: T[] = []
+  let fromMain = 0
+  let index = 0
+  while (fromMain < main.length || index - fromMain < rest.length) {
+    const takenRest = index - fromMain
+    const wantsMain = fromMain < main.length && (takenRest >= rest.length || fromMain < Math.round((index + 1) * share))
+    mixed.push(wantsMain ? (main[fromMain++] as T) : (rest[takenRest] as T))
+    index++
+  }
+  return mixed
 }
 
 function daysBetween(from: number, to: number): number {

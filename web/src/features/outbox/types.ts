@@ -50,6 +50,8 @@ export interface OutboxDraft {
   hasLogo: boolean
   /** La revisión final lo retuvo: no sale ni se le pasa a la operadora. */
   held: string | null
+  /** Retenido porque el contacto no parece del negocio. */
+  recipientDoubt: boolean
   /** Instagram enviado sin respuesta: se puede marcar «No lo ha visto». */
   canMarkNotSeen: boolean
 }

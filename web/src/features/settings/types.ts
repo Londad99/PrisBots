@@ -28,6 +28,8 @@ export interface SettingsView {
   prospectZones: string[]
   prospectCity: string
   prospectRegion: string
+  prospectOtherCities: string[]
+  prospectHomeShare: number
   prospectDailyImports: number
   prospectBacklogTarget: number
   prospectSearchesPerRun: number
@@ -71,6 +73,8 @@ export interface SettingsUpdate {
   prospectZones?: string[]
   prospectCity?: string
   prospectRegion?: string
+  prospectOtherCities?: string[]
+  prospectHomeShare?: number
   prospectDailyImports?: number
   prospectBacklogTarget?: number
   prospectSearchesPerRun?: number

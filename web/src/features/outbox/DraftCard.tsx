@@ -2,7 +2,7 @@ import { ActionIcon, Alert, Anchor, Badge, Box, Button, Card, Collapse, Group, M
 import { Check, CircleAlert, ExternalLink, Info, MoreHorizontal, RotateCcw, Send, X } from 'lucide-react'
 import { useState } from 'react'
 import { CopyTextButton } from '@/components/CopyTextButton'
-import { useDiscardDraft, useMarkSent, useOperatorMarkSent, useRedraft, useScheduleEmail } from './outboxApi'
+import { useConfirmRecipient, useDiscardDraft, useMarkSent, useOperatorMarkSent, useRedraft, useScheduleEmail } from './outboxApi'
 import { ProposalImage, VisualImage } from './ProposalImage'
 import { CHANNEL_META, targetLabel, type OutboxDraft } from './types'
 
@@ -19,7 +19,7 @@ const GOOGLE_VIEW_TOUCH = 2
  * Desde el 2026-11-01: la respuesta por chat lleva el boceto de su página y la propuesta (por correo,
  * el PDF); el día 7, cómo lo ven hoy en Google. El primer mensaje y los demás toques van sin imagen.
  */
-function MessageImage({ draft }: { draft: OutboxDraft }) {
+export function MessageImage({ draft }: { draft: OutboxDraft }) {
   if (draft.kind === 'RESPUESTA') {
     if (draft.channel === 'EMAIL') return <ProposalImage draft={draft} variant="RESPUESTA" format="pdf" />
     return (
@@ -33,7 +33,7 @@ function MessageImage({ draft }: { draft: OutboxDraft }) {
   return null
 }
 
-const hasImage = (draft: OutboxDraft) => draft.kind === 'RESPUESTA' || (draft.channel !== 'EMAIL' && draft.touch === GOOGLE_VIEW_TOUCH)
+export const hasImage = (draft: OutboxDraft) => draft.kind === 'RESPUESTA' || (draft.channel !== 'EMAIL' && draft.touch === GOOGLE_VIEW_TOUCH)
 
 /**
  * Un mensaje aprobado: lo abres, lo pegas (con su imagen) y marcas «Ya lo envié».
@@ -46,6 +46,7 @@ export function DraftCard({ draft, dryRun, operator = false }: { draft: OutboxDr
   const discard = useDiscardDraft()
   const redraft = useRedraft()
   const schedule = useScheduleEmail()
+  const confirmRecipient = useConfirmRecipient()
   const [details, setDetails] = useState(false)
   const fullText = [draft.body, draft.signature].filter(Boolean).join('\n\n')
   const error = markSent.error ?? discard.error ?? redraft.error ?? schedule.error
@@ -119,6 +120,18 @@ export function DraftCard({ draft, dryRun, operator = false }: { draft: OutboxDr
       {draft.held && draft.held !== draft.error && (
         <Alert color="red" icon={<CircleAlert size={16} />} mb="sm">
           {draft.held}
+          {draft.recipientDoubt && !operator && (
+            <Group gap="xs" mt="xs">
+              {draft.link && (
+                <Button component="a" href={draft.link} target="_blank" rel="noopener noreferrer" size="compact-sm" variant="default" leftSection={<ExternalLink size={14} aria-hidden />}>
+                  Ver el contacto
+                </Button>
+              )}
+              <Button size="compact-sm" color="green" loading={confirmRecipient.isPending} onClick={() => confirmRecipient.mutate(draft.id)}>
+                Sí es su contacto
+              </Button>
+            </Group>
+          )}
         </Alert>
       )}
       {(draft.error || error) && (

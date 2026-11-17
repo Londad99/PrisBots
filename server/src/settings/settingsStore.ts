@@ -53,6 +53,10 @@ export interface Settings {
   prospectZones: string[]
   prospectCity: string
   prospectRegion: string
+  /** Otras ciudades del país, «Ciudad, Departamento»: cada tanda las baraja y las mezcla con la principal. */
+  prospectOtherCities: string[]
+  /** Qué parte de las búsquedas va a la ciudad principal (0 a 1); el resto, a las otras. */
+  prospectHomeShare: number
   /** Negocios nuevos que el bot importa al día, como mucho. */
   prospectDailyImports: number
   /** Si el bot ya tiene esta cantidad de negocios sin investigar, no busca más. */
@@ -108,6 +112,8 @@ const DEFAULTS: Settings = {
   prospectZones: DEFAULT_ZONES,
   prospectCity: 'Cúcuta',
   prospectRegion: 'Norte de Santander',
+  prospectOtherCities: ['Bogotá, Cundinamarca', 'Medellín, Antioquia', 'Cali, Valle del Cauca', 'Barranquilla, Atlántico', 'Cartagena, Bolívar', 'Bucaramanga, Santander', 'Pereira, Risaralda', 'Manizales, Caldas', 'Armenia, Quindío', 'Ibagué, Tolima', 'Villavicencio, Meta', 'Santa Marta, Magdalena', 'Pasto, Nariño', 'Neiva, Huila', 'Montería, Córdoba', 'Valledupar, Cesar', 'Tunja, Boyacá', 'Popayán, Cauca', 'Sincelejo, Sucre', 'Riohacha, La Guajira', 'Envigado, Antioquia', 'Bello, Antioquia', 'Soacha, Cundinamarca', 'Floridablanca, Santander', 'Palmira, Valle del Cauca', 'Duitama, Boyacá', 'Sogamoso, Boyacá', 'Girardot, Cundinamarca', 'Pamplona, Norte de Santander', 'Ocaña, Norte de Santander'],
+  prospectHomeShare: 0.3,
   prospectDailyImports: 30,
   prospectBacklogTarget: 40,
   prospectSearchesPerRun: 4,
@@ -145,6 +151,8 @@ const storedSchema = z.object({
   prospectZones: z.array(z.string()),
   prospectCity: z.string(),
   prospectRegion: z.string(),
+  prospectOtherCities: z.array(z.string()),
+  prospectHomeShare: z.number().min(0).max(1),
   prospectDailyImports: z.number().int().min(0),
   prospectBacklogTarget: z.number().int().min(0),
   prospectSearchesPerRun: z.number().int().min(0),

@@ -8,6 +8,7 @@ import { PackagesPage } from '@/features/packages/PackagesPage'
 import { useLock, useUnlock } from './accessApi'
 import { OfflineBanner, useQueueSync } from './OfflineBanner'
 import { OperatorAssistant } from './OperatorAssistant'
+import { OperatorRound } from './OperatorRound'
 import { useOfflineState } from './offline'
 import { OperatorSentChats, QuickRepliesGuide } from './OperatorReplies'
 import { isOperatorTab, OperatorTabContext, type OperatorTab } from './operatorTabs'
@@ -153,7 +154,7 @@ function OperatorOutbox() {
               Para enviar · {data.length} {data.length === 1 ? 'listo' : 'listos'}
             </Title>
             <Text size="sm" c="dimmed">
-              Si falta la tarjeta, sube el logo (una captura de su foto de perfil sirve). Abre el chat, envía primero la imagen, luego el mensaje, y marca «Ya lo envié».
+              Toca «Empezar ronda»: PrisBots abre cada chat con el mensaje listo y tú solo tocas Enviar. Si lleva imágenes, primero arrástralas al chat.
             </Text>
           </div>
           <Button variant="subtle" color="gray" leftSection={<LogOut size={16} aria-hidden />} loading={lock.isPending} onClick={() => lock.mutate()}>
@@ -161,6 +162,7 @@ function OperatorOutbox() {
           </Button>
         </Group>
         <Group gap="xs" mt="md">
+          <OperatorRound drafts={[...proposals, ...firstMessages]} />
           <Button component="a" href={OPERATOR_FILE_URL} download variant="default" leftSection={<FileDown size={16} aria-hidden />} disabled={data.length === 0}>
             Descargar archivo (para el celular)
           </Button>

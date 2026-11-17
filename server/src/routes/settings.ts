@@ -35,6 +35,8 @@ function toView(settings: Settings): SettingsView {
     prospectZones: settings.prospectZones,
     prospectCity: settings.prospectCity,
     prospectRegion: settings.prospectRegion,
+    prospectOtherCities: settings.prospectOtherCities,
+    prospectHomeShare: settings.prospectHomeShare,
     prospectDailyImports: settings.prospectDailyImports,
     prospectBacklogTarget: settings.prospectBacklogTarget,
     prospectSearchesPerRun: settings.prospectSearchesPerRun,
@@ -99,6 +101,11 @@ const updateSchema = z.object({
   prospectZones: z.array(z.string().trim().min(2, 'Zona demasiado corta').max(80)).max(80, 'Máximo 80 zonas').optional(),
   prospectCity: z.string().trim().min(2, 'Escribe la ciudad').max(80).optional(),
   prospectRegion: z.string().trim().max(80).optional(),
+  prospectOtherCities: z
+    .array(z.string().trim().regex(/^[^,]{2,60},[^,]{2,60}$/, 'Escribe «Ciudad, Departamento»'))
+    .max(80, 'Máximo 80 ciudades')
+    .optional(),
+  prospectHomeShare: z.number().min(0, 'Entre 0 y 100 %').max(1, 'Entre 0 y 100 %').optional(),
   prospectDailyImports: z.number().int().min(0, 'No puede ser negativo').max(200, 'Máximo 200 al día').optional(),
   prospectBacklogTarget: z.number().int().min(0, 'No puede ser negativo').max(500, 'Máximo 500').optional(),
   prospectSearchesPerRun: z.number().int().min(0, 'No puede ser negativo').max(20, 'Máximo 20 por tanda').optional(),

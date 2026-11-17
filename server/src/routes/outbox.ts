@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { composeJob, pendingToCompose, startComposition } from '../composition/composeJob.js'
 import { assistedLink } from '../composition/recipient.js'
-import { listDrafts, retiredPendingCount, type DraftRecord } from '../db/drafts.js'
+import { type DraftRecord, getDraft, listDrafts, retiredPendingCount } from '../db/drafts.js'
 import { getInboxMessage } from '../db/inbox.js'
 import { variantStats } from '../composition/variantStats.js'
 import { getLeadState } from '../db/leadState.js'
@@ -14,6 +14,7 @@ import type { JobState } from '../jobs/backgroundJob.js'
 import { coldEmailPause, resumeColdEmails, type ColdEmailPause } from '../sending/bounceGuard.js'
 import { cancelScheduled, scheduleEmail } from '../sending/emailScheduler.js'
 import { gateContext, heldMessage, presendProblems, type GateContext } from '../sending/presendGate.js'
+import { confirmRecipient, recipientDoubt } from '../sending/recipientCheck.js'
 import { getSettings } from '../settings/settingsStore.js'
 
 export interface OutboxDraft extends DraftRecord {
@@ -25,6 +26,8 @@ export interface OutboxDraft extends DraftRecord {
   hasLogo: boolean
   /** La revisión final lo retuvo (enlace de otro sitio, pedazo de la guía…): no se le pasa a la operadora. */
   held: string | null
+  /** Se retuvo porque el contacto no parece del negocio: se libera con «Sí es su contacto». */
+  recipientDoubt: boolean
   /** Instagram enviado sin respuesta: se puede marcar «No lo ha visto». */
   canMarkNotSeen: boolean
 }
@@ -56,6 +59,7 @@ async function withLink(draft: DraftRecord, gate: GateContext): Promise<OutboxDr
     theirMessage: inbound ? (inbound.body ?? inbound.summary) : null,
     hasLogo: (await getLogo(draft.leadId)) !== null,
     held: problems.length > 0 ? heldMessage(problems) : null,
+    recipientDoubt: gate.confirmedRecipients ? recipientDoubt(draft, gate.confirmedRecipients) !== null : false,
     canMarkNotSeen: canMarkNotSeen(draft, getLeadState(draft.leadId)?.stage ?? null),
   }
 }
@@ -126,6 +130,15 @@ export const outboxRoutes = new Hono()
   .post('/:id/crm-retry', (c) => handle(c.req.param('id'), retryCrmRegistration))
   .post('/:id/redraft', (c) => handle(c.req.param('id'), redraftDraft))
   .post('/:id/discard', (c) => handle(c.req.param('id'), discardDraft))
+  // El contacto no lleva el nombre del negocio, pero alguien revisó que sí es suyo.
+  .post('/:id/confirm-recipient', (c) =>
+    handle(c.req.param('id'), (id) => {
+      const draft = getDraft(id)
+      if (!draft) throw new SendError('Ese mensaje no existe.', 404)
+      confirmRecipient(draft.recipient)
+      return draft
+    }),
+  )
   // Instagram: el primer mensaje sigue sin abrir, no se le mandan los toques.
   .post('/:id/not-seen', (c) => handle(c.req.param('id'), markNotSeen))
   // Cuántos respondieron a cada alternativa del primer mensaje.

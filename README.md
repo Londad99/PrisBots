@@ -4,6 +4,8 @@ Equipo de agentes **local** de Prismond: toma los negocios investigados en Prism
 
 ## Estado actual
 
+**Ronda de envío, ciudades del país y revisión de contactos (2026-11-17):** en «Para enviar», Ana toca «Empezar ronda» y PrisBots abre cada chat (WhatsApp Web con el mensaje escrito; Instagram en la conversación, con el mensaje copiado): ella solo toca Enviar y luego «Ya lo envié → siguiente», que abre el próximo (`web/src/features/access/OperatorRound.tsx`). Prospectar ya no busca solo en Cúcuta: Ajustes → Prospección tiene «Otras ciudades del país» y qué parte va a la ciudad principal (30 % por defecto); cada tanda baraja las ciudades y cada negocio se importa con su ciudad. Antes de enviar, un Gmail/Hotmail o un Instagram que no lleva nada propio del nombre del negocio (o solo un nombre de pila, como «Gladys») se retiene hasta que se toque «Sí es su contacto» (`server/src/sending/recipientCheck.ts`).
+
 **La propuesta se arma sola al registrar «Le interesa» (2026-11-09):** al anotar que un negocio quiere la propuesta (o pregunta algo), PrisBots empieza en ese momento a redactar la respuesta con el boceto y la propuesta, sin esperar la vuelta del piloto (`server/src/replies/proposalProgress.ts`). En el panel de Ana, una tarjeta muestra el avance (registrada → armándose → lista en «Para enviar» → esperar respuesta) y en «Respuestas» sale el botón «Enviar propuesta» cuando está lista. El asistente ya no contesta como si el boceto fuera adjunto: dice que se lo mandas en unos minutos.
 
 **Panel de la operadora: respuestas, sin conexión y asistente (2026-11-03):**

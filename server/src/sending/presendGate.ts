@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import type { DraftRecord } from '../db/drafts.js'
+import { confirmedRecipients, recipientDoubt } from './recipientCheck.js'
 
 /**
  * Última revisión antes de que algo salga, en código y sin IA (idea de Harvey). Lo que leen los
@@ -30,6 +31,8 @@ export interface GateContext {
   ownDomain: string
   /** Grupos de SHINGLE_WORDS palabras de nuestras guías. */
   guideShingles: Set<string>
+  /** Contactos que alguien confirmó como del negocio aunque no lleven su nombre. */
+  confirmedRecipients?: ReadonlySet<string>
 }
 
 function normalizedWords(text: string): string[] {
@@ -76,7 +79,10 @@ function hostOf(link: string): string {
 const belongsTo = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`)
 
 /** Los motivos para retenerlo; vacío = puede salir. */
-export function presendProblems(draft: Pick<DraftRecord, 'channel' | 'recipient' | 'subject' | 'body'>, context: GateContext): string[] {
+export function presendProblems(
+  draft: Pick<DraftRecord, 'channel' | 'recipient' | 'subject' | 'body'> & { business?: string },
+  context: GateContext,
+): string[] {
   const text = [draft.subject, draft.body].filter(Boolean).join('\n')
   const allowed = [context.ownDomain.toLowerCase()]
   if (draft.channel === 'EMAIL') allowed.push(draft.recipient.split('@')[1]?.toLowerCase() ?? '')
@@ -94,6 +100,10 @@ export function presendProblems(draft: Pick<DraftRecord, 'channel' | 'recipient'
 
   if (shingles(text).some((group) => context.guideShingles.has(group))) problems.push('Copia un pedazo de nuestras guías internas.')
   if (PLACEHOLDER.test(text)) problems.push('Quedó un hueco de plantilla sin llenar.')
+  if (draft.business && context.confirmedRecipients) {
+    const doubt = recipientDoubt({ channel: draft.channel, recipient: draft.recipient, business: draft.business }, context.confirmedRecipients)
+    if (doubt) problems.push(doubt)
+  }
   return problems
 }
 
@@ -110,7 +120,7 @@ async function loadGuideShingles(): Promise<Set<string>> {
 }
 
 export async function gateContext(senderEmail: string): Promise<GateContext> {
-  return { ownDomain: senderEmail.split('@')[1] ?? 'prismond.com', guideShingles: await loadGuideShingles() }
+  return { ownDomain: senderEmail.split('@')[1] ?? 'prismond.com', guideShingles: await loadGuideShingles(), confirmedRecipients: confirmedRecipients() }
 }
 
 /** Prefijo del motivo en draft.error: así «Para enviar» muestra por qué no salió. */

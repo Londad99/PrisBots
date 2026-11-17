@@ -46,7 +46,10 @@ async function assess(settings: Settings) {
   const backlog = await botBacklog(ownerId)
   const today = importedToday()
   const now = new Date()
-  const place = { zones: settings.prospectZones, city: settings.prospectCity, region: settings.prospectRegion, history, now }
+  const place = {
+    zones: settings.prospectZones, city: settings.prospectCity, region: settings.prospectRegion,
+    otherCities: settings.prospectOtherCities, homeShare: settings.prospectHomeShare, history, now,
+  }
   const input = allowanceInput(settings, today, backlog, usage)
   const nicheImportedToday = importedToday(now, niche.terms.map(({ term }) => term))
   return {
@@ -94,7 +97,7 @@ export function startProspecting(): boolean {
       return
     }
     const categories = await categoryIds()
-    const target = { ownerId: first.ownerId, city: settings.prospectCity }
+    const target = { ownerId: first.ownerId }
     progress.setTotal(allowance.imports)
     // Las búsquedas por tanda se comparten entre el nicho y los demás rubros.
     let searchesLeft = allowance.searches
@@ -119,7 +122,7 @@ async function runPlan(
   plan: PlannedSearch[],
   allowance: Allowance,
   categories: Map<string, number>,
-  target: Omit<ImportTarget, 'categoryId'>,
+  target: Omit<ImportTarget, 'categoryId' | 'city'>,
   progress: JobProgress,
 ): Promise<number | null> {
   const budget = { searches: allowance.searches, imports: allowance.imports }
@@ -130,7 +133,8 @@ async function runPlan(
       progress.fail(`La categoría «${search.category}» no existe en el CRM (o está inactiva). Corrígela en Prospección → Qué buscar.`)
       return null
     }
-    await runSearch(search, { ...target, categoryId }, budget, progress)
+    // Cada negocio se importa con la ciudad de su búsqueda (no siempre la principal).
+    await runSearch(search, { ...target, categoryId, city: search.city }, budget, progress)
   }
   return budget.searches
 }

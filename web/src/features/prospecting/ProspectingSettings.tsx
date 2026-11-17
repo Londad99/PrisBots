@@ -43,6 +43,8 @@ function ProspectingSettingsForm({ settings }: { settings: SettingsView }) {
   const [zones, setZones] = useState(settings.prospectZones.join('\n'))
   const [city, setCity] = useState(settings.prospectCity)
   const [region, setRegion] = useState(settings.prospectRegion)
+  const [otherCities, setOtherCities] = useState(settings.prospectOtherCities.join('\n'))
+  const [homePercent, setHomePercent] = useState(Math.round(settings.prospectHomeShare * 100))
   const [dailyImports, setDailyImports] = useState(settings.prospectDailyImports)
   const [backlogTarget, setBacklogTarget] = useState(settings.prospectBacklogTarget)
   const [searchesPerRun, setSearchesPerRun] = useState(settings.prospectSearchesPerRun)
@@ -50,6 +52,7 @@ function ProspectingSettingsForm({ settings }: { settings: SettingsView }) {
   const fieldErrors = update.error?.fieldErrors ?? {}
   const termsError = Object.entries(fieldErrors).find(([field]) => field.startsWith('prospectTerms'))?.[1]
   const zonesError = Object.entries(fieldErrors).find(([field]) => field.startsWith('prospectZones'))?.[1]
+  const citiesError = Object.entries(fieldErrors).find(([field]) => field.startsWith('prospectOtherCities'))?.[1]
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
@@ -58,6 +61,8 @@ function ProspectingSettingsForm({ settings }: { settings: SettingsView }) {
       prospectZones: parseLines(zones),
       prospectCity: city.trim(),
       prospectRegion: region.trim(),
+      prospectOtherCities: parseLines(otherCities),
+      prospectHomeShare: homePercent / 100,
       prospectDailyImports: dailyImports,
       prospectBacklogTarget: backlogTarget,
       prospectSearchesPerRun: searchesPerRun,
@@ -103,6 +108,27 @@ function ProspectingSettingsForm({ settings }: { settings: SettingsView }) {
               error={fieldErrors.prospectRegion}
             />
           </SimpleGrid>
+          <Textarea
+            label="Otras ciudades del país"
+            description="Una por línea, «Ciudad, Departamento». En cada tanda se barajan y se mezclan con la ciudad principal; ahí se busca la ciudad entera."
+            autosize
+            minRows={4}
+            maxRows={10}
+            value={otherCities}
+            onChange={(event) => setOtherCities(event.currentTarget.value)}
+            error={citiesError}
+          />
+          <NumberInput
+            label="Parte de las búsquedas en la ciudad principal"
+            description="El resto va a las otras ciudades. 30 % = de cada 10 búsquedas, unas 3 en la ciudad principal."
+            min={0}
+            max={100}
+            step={10}
+            suffix=" %"
+            value={homePercent}
+            onChange={(value) => setHomePercent(typeof value === 'number' ? value : 0)}
+            error={fieldErrors.prospectHomeShare}
+          />
           <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
             <NumberInput
               label="Importar al día, como mucho"

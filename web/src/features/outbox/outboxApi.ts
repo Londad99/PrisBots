@@ -75,4 +75,6 @@ export function useVariantStats() {
   return useQuery<VariantResult[], ApiError>({ queryKey: ['outbox', 'variants'], queryFn: () => api.get<VariantResult[]>('/outbox/variants') })
 }
 
+export const useConfirmRecipient = () =>
+  useOutboxMutation<number, OutboxDraft>((id) => api.post<OutboxDraft>(`/outbox/${id}/confirm-recipient`))
 export const useDiscardDraft = () => useOutboxMutation<number, OutboxDraft>((id) => api.post<OutboxDraft>(`/outbox/${id}/discard`))
