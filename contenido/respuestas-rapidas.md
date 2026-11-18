@@ -50,6 +50,14 @@ Regístrala como: Le interesa
 
 Regístrala enseguida: PrisBots arma el boceto y la propuesta en unos minutos. Cuando estén, en «Respuestas» te sale «Enviar propuesta» y los mandas desde «Para enviar»: primero el boceto, luego la propuesta y luego el mensaje.
 
+## Mándenme la propuesta al correo
+
+Regístrala como: Le interesa
+
+> ¡Perfecto! Te la enviamos a ese correo hoy mismo, con lo que incluye y la inversión.
+
+Pega en «Lo que dijo» su mensaje con el correo (o escríbelo en el campo del correo): PrisBots se la manda por correo, con el PDF. Tú no envías nada más por el chat.
+
 ## ¿Me pueden llamar?
 
 Regístrala como: Le interesa

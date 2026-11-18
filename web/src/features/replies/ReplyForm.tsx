@@ -5,6 +5,9 @@ import { useOperatorReply } from '@/features/access/operatorApi'
 import { useManualReply } from './repliesApi'
 import { MANUAL_CLASSES, REPLY_CLASS_META, type ReplyClass } from './types'
 
+/** Un correo dentro de lo que dijo («envíanos la propuesta a mercadeo@…»). */
+const EMAIL = /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/i
+
 const CLASS_OPTIONS = MANUAL_CLASSES.map((value) => ({ value, label: REPLY_CLASS_META[value].label }))
 
 /**
@@ -27,6 +30,9 @@ export function ReplyForm({
   const [classification, setClassification] = useState<ReplyClass>(initialClassification)
   const [note, setNote] = useState(initialNote)
   const [date, setDate] = useState('')
+  const [replyTo, setReplyTo] = useState('')
+  const wantsProposal = classification === 'INTERESADO' || classification === 'PREGUNTA'
+  const detectedEmail = note.match(EMAIL)?.[0] ?? null
   const ownerSave = useManualReply()
   const operatorSave = useOperatorReply()
   const save = operator ? operatorSave : ownerSave
@@ -50,6 +56,20 @@ export function ReplyForm({
           value={note}
           onChange={(event) => setNote(event.currentTarget.value)}
         />
+        {wantsProposal && (
+          <TextInput
+            label="¿Pidió que le mandemos la propuesta a un correo?"
+            description={
+              detectedEmail && !replyTo
+                ? `Vimos un correo en lo que dijo: se la mandamos a ${detectedEmail}. Escribe otro solo si es distinto.`
+                : 'Si lo dejas vacío, la propuesta va por el mismo chat. Con correo, la manda Prismond por correo.'
+            }
+            type="email"
+            placeholder={detectedEmail ?? 'correo@negocio.com'}
+            value={replyTo}
+            onChange={(event) => setReplyTo(event.currentTarget.value)}
+          />
+        )}
         {classification === 'MAS_ADELANTE' && (
           <TextInput
             label="¿Cuándo volver a escribirle?"
@@ -72,7 +92,10 @@ export function ReplyForm({
             loading={save.isPending}
             onClick={() =>
               save.mutate(
-                { draftId, classification, note: note.trim(), date: classification === 'MAS_ADELANTE' && date ? date : null },
+                {
+                  draftId, classification, note: note.trim(), date: classification === 'MAS_ADELANTE' && date ? date : null,
+                  replyTo: wantsProposal && replyTo.trim() ? replyTo.trim() : null,
+                },
                 { onSuccess: () => (onSaved ? onSaved(classification) : onClose()) },
               )
             }

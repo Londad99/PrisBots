@@ -86,7 +86,7 @@ export function OperatorSentChats() {
                 </Text>
               </div>
               <Group gap="xs" wrap="wrap" justify="flex-end">
-                {chat.proposal && !chat.queued && <ProposalBadge step={chat.proposal.step} />}
+                {chat.proposal && !chat.queued && <ProposalBadge step={chat.proposal.step} byEmail={chat.proposal.byEmail} />}
                 {chat.reply && (
                   <Badge color={chat.reply.classification ? REPLY_CLASS_META[chat.reply.classification].tone : 'gray'} variant="light">
                     {chat.reply.classification ? REPLY_CLASS_META[chat.reply.classification].label : 'Por clasificar'}

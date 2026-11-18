@@ -35,6 +35,12 @@ export async function cleanInstagram(leadId: number): Promise<string | null | un
   return clean
 }
 
+/** Quita de la ficha un Instagram que resultó ser de otro negocio (p. ej. uno con el mismo nombre en otro país). */
+export async function removeInstagram(leadId: number): Promise<void> {
+  const lead = await crm.get<CrmLead>(`/api/leads/${leadId}`)
+  if (lead.instagram) await putLead(lead, { instagram: null })
+}
+
 /** El PUT del CRM reemplaza la ficha entera: se reenvían todos sus campos con los cambios encima. */
 async function putLead(lead: CrmLead, changes: { email?: string; instagram?: string | null }): Promise<void> {
   if (!lead.category || !lead.countryCode || !lead.priority) {

@@ -108,6 +108,12 @@ export function listInbox(limit = 100): InboxMessage[] {
   return rows.map(fromRow)
 }
 
+/** La última respuesta registrada a un mensaje (para no guardar la misma dos veces). */
+export function latestInboxForDraft(draftId: number): InboxMessage | null {
+  const row = db().prepare('SELECT * FROM inbox_message WHERE draft_id = ? ORDER BY id DESC LIMIT 1').get(draftId) as Row | undefined
+  return row ? fromRow(row) : null
+}
+
 /** La última respuesta con interés o con una pregunta de un negocio: la que contesta la fase 5b. */
 export function latestInterestedReply(leadId: number): InboxMessage | null {
   const row = db()

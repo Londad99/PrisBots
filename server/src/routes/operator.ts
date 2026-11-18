@@ -6,7 +6,9 @@ import { loadQuickReplies } from '../content/content.js'
 import { clientAddress } from '../localOnly.js'
 import { listDrafts, type DraftRecord } from '../db/drafts.js'
 import { latestReplyByDraft, type ReplyClass } from '../db/inbox.js'
-import { markSent, SendError } from '../execution/markSent.js'
+import { discardDraft, markSent, SendError } from '../execution/markSent.js'
+import { addExclusion } from '../db/inbox.js'
+import { logLeadEvent } from '../db/leadState.js'
 import { gateContext, type GateContext } from '../sending/presendGate.js'
 import { getSettings } from '../settings/settingsStore.js'
 import { prepareProposalsNow, proposalProgress, type ProposalProgress } from '../replies/proposalProgress.js'
@@ -19,6 +21,19 @@ const assistantSchema = z.object({
   sessionId: z.string().regex(/^ses[\w-]+$/).nullable(),
   text: z.string().trim().min(1).max(4_000),
   draftId: z.number().int().positive().nullable(),
+})
+
+/** Por qué la operadora no le manda un mensaje a un negocio. */
+export const DISCARD_REASONS = {
+  NO_ES_EL_NEGOCIO: 'El contacto no es de ese negocio',
+  CERRADO: 'Está cerrado o ya no existe',
+  NO_APLICA: 'No encaja (ya tiene página, es una cadena, otro país…)',
+  OTRO: 'Otro motivo',
+} as const
+
+const discardSchema = z.object({
+  reason: z.enum(Object.keys(DISCARD_REASONS) as [keyof typeof DISCARD_REASONS, ...Array<keyof typeof DISCARD_REASONS>]),
+  note: z.string().trim().max(500).optional(),
 })
 
 /** Chats enviados que todavía puede anotar: los del último mes. */
@@ -65,6 +80,24 @@ export const operatorRoutes = new Hono()
     if (!(await chatsForOperator()).some((draft) => draft.id === id)) return c.json({ message: 'Ese mensaje ya no está en tu lista.' }, 404)
     try {
       return c.json(await markSent(id))
+    } catch (error) {
+      if (error instanceof SendError) return c.json({ message: error.message }, error.status)
+      throw error
+    }
+  })
+  // «No enviar»: no le escribe a ese negocio. Si el contacto es de otro, tampoco se usa para nadie más.
+  .post('/drafts/:id/discard', async (c) => {
+    const id = Number(c.req.param('id'))
+    const draft = (await chatsForOperator()).find((item) => item.id === id)
+    if (!draft) return c.json({ message: 'Ese mensaje ya no está en tu lista.' }, 404)
+    const parsed = discardSchema.safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success) return c.json({ message: 'Elige el motivo.' }, 400)
+    const { reason, note } = parsed.data
+    try {
+      const discarded = discardDraft(id)
+      logLeadEvent(draft.leadId, 'operadora', 'NO_ENVIAR', { draftId: id, reason: DISCARD_REASONS[reason], note: note ?? null })
+      if (reason === 'NO_ES_EL_NEGOCIO') addExclusion(draft.recipient, draft.leadId, `La operadora: no es de ${draft.business}`)
+      return c.json(discarded)
     } catch (error) {
       if (error instanceof SendError) return c.json({ message: error.message }, error.status)
       throw error

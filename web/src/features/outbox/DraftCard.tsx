@@ -1,6 +1,6 @@
 import { ActionIcon, Alert, Anchor, Badge, Box, Button, Card, Collapse, Group, Menu, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Check, CircleAlert, ExternalLink, Info, MoreHorizontal, RotateCcw, Send, X } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CopyTextButton } from '@/components/CopyTextButton'
 import { useConfirmRecipient, useDiscardDraft, useMarkSent, useOperatorMarkSent, useRedraft, useScheduleEmail } from './outboxApi'
 import { ProposalImage, VisualImage } from './ProposalImage'
@@ -39,7 +39,9 @@ export const hasImage = (draft: OutboxDraft) => draft.kind === 'RESPUESTA' || (d
  * Un mensaje aprobado: lo abres, lo pegas (con su imagen) y marcas «Ya lo envié».
  * operator: la vista de la operadora, sin «Redactar de nuevo» ni «No contactar».
  */
-export function DraftCard({ draft, dryRun, operator = false }: { draft: OutboxDraft; dryRun: boolean; operator?: boolean }) {
+export function DraftCard({
+  draft, dryRun, operator = false, extraActions = null,
+}: { draft: OutboxDraft; dryRun: boolean; operator?: boolean; extraActions?: ReactNode }) {
   const adminMarkSent = useMarkSent()
   const operatorMarkSent = useOperatorMarkSent()
   const markSent = operator ? operatorMarkSent : adminMarkSent
@@ -145,6 +147,7 @@ export function DraftCard({ draft, dryRun, operator = false }: { draft: OutboxDr
         <Button color="green" leftSection={<Check size={16} aria-hidden />} loading={markSent.isPending} onClick={() => markSent.mutate(draft.id)}>
           {draft.channel === 'EMAIL' ? 'Ya lo envié a mano' : 'Ya lo envié'}
         </Button>
+        {extraActions}
       </Group>
     </Card>
   )

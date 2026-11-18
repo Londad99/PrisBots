@@ -1,8 +1,9 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { getDraft } from '../db/drafts.js'
-import { getInboxMessage, insertInboxMessage, listInbox, type InboxMessage, type ReplyClass } from '../db/inbox.js'
+import { getInboxMessage, insertInboxMessage, latestInboxForDraft, listInbox, type InboxMessage, type ReplyClass } from '../db/inbox.js'
 import { applyReply } from '../replies/applyReply.js'
+import { emailIn, saveReplyContact } from '../replies/replyContact.js'
 import { checkInbox, inboxCheckState, type InboxCheckState } from '../replies/inboxJob.js'
 
 export interface RepliesResponse {
@@ -21,14 +22,26 @@ export const manualReplySchema = z.object({
   classification: z.enum(CLASSES),
   note: z.string().trim().max(2_000, 'Máximo 2000 caracteres').optional(),
   date: dateField,
+  /** Pidió la propuesta por correo, a esta dirección. */
+  replyTo: z.string().trim().email('Escribe un correo válido').max(200).nullable().optional(),
 })
 const manualSchema = manualReplySchema.extend({ draftId: z.number().int().positive() })
 const classifySchema = z.object({ classification: z.enum(CLASSES), date: dateField })
+
+const DUPLICATE_WINDOW_MS = 10 * 60_000
 
 /** Guarda lo que respondió un negocio a un mensaje enviado y lo aplica (CRM, secuencia, respuesta). */
 export async function saveManualReply(draftId: number, reply: z.infer<typeof manualReplySchema>): Promise<Response> {
   const draft = getDraft(draftId)
   if (!draft || draft.status !== 'ENVIADO') return Response.json({ message: 'Solo se registran respuestas de mensajes enviados.' }, { status: 409 })
+  // Un doble clic (o tres) no debe registrar la misma respuesta varias veces.
+  const previous = latestInboxForDraft(draftId)
+  if (previous && previous.classification === reply.classification && (previous.body ?? '') === (reply.note ?? '') && Date.now() - Date.parse(previous.receivedAt) < DUPLICATE_WINDOW_MS) {
+    return Response.json(previous)
+  }
+  const wantsProposal = reply.classification === 'INTERESADO' || reply.classification === 'PREGUNTA'
+  const replyTo = reply.replyTo || (draft.channel !== 'EMAIL' ? emailIn(reply.note) : null)
+  if (wantsProposal && replyTo && draft.channel !== 'EMAIL') saveReplyContact(draft.leadId, replyTo)
   const summary = reply.note || CLASS_LABEL[reply.classification]
   const message = insertInboxMessage({
     messageId: null, inReplyTo: null, fromAddress: draft.recipient, fromName: null, subject: null,

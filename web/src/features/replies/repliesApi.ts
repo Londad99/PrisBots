@@ -39,6 +39,8 @@ export interface ManualReplyInput {
   classification: ReplyClass
   note: string
   date: string | null
+  /** Pidió la propuesta por correo, a esta dirección. */
+  replyTo?: string | null
 }
 
 export const useManualReply = () =>

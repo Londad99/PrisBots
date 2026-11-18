@@ -5,6 +5,7 @@ import { hasImage, MessageImage } from '@/features/outbox/DraftCard'
 import { useOperatorMarkSent } from '@/features/outbox/outboxApi'
 import type { OutboxDraft } from '@/features/outbox/types'
 import { copyText } from '@/lib/clipboard'
+import { OperatorDiscardButton } from './OperatorDiscard'
 
 /**
  * La ronda de la operadora: PrisBots abre cada chat con el mensaje listo y ella solo toca «Enviar»
@@ -156,11 +157,11 @@ function RoundModal({ drafts, onClose }: { drafts: OutboxDraft[]; onClose: () =>
   const [sent, setSent] = useState(0)
   const draft = drafts[index]
 
-  const goTo = (next: number) => {
+  const goTo = (next: number, openNext = true) => {
     setIndex(next)
     const nextDraft = drafts[next]
     // El siguiente se abre en el mismo clic, salvo que lleve imagen: primero tiene que verla aquí.
-    if (nextDraft && !hasImage(nextDraft)) {
+    if (nextDraft && openNext && !hasImage(nextDraft)) {
       openChat(nextDraft)
       setOpened(true)
     } else {
@@ -229,9 +230,12 @@ function RoundModal({ drafts, onClose }: { drafts: OutboxDraft[]; onClose: () =>
         )}
 
         <Group justify="space-between" wrap="wrap" gap="xs">
-          <Button variant="subtle" color="gray" leftSection={<SkipForward size={16} aria-hidden />} onClick={() => goTo(index + 1)}>
-            Saltar este
-          </Button>
+          <Group gap={4}>
+            <Button variant="subtle" color="gray" leftSection={<SkipForward size={16} aria-hidden />} onClick={() => goTo(index + 1)}>
+              Saltar este
+            </Button>
+            <OperatorDiscardButton draft={draft} onDiscarded={() => goTo(index + 1, false)} />
+          </Group>
           <Button
             color="green"
             size="md"

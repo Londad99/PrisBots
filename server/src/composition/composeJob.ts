@@ -19,6 +19,7 @@ import { budgetPausedUntil, COST } from '../llm/dailyBudget.js'
 import { loadAllPackages, loadPackages, type ServicePackage } from '../packages/packages.js'
 import { threadSubject } from '../sequence/rules.js'
 import { recipientFor } from './recipient.js'
+import { replyContactFor } from '../replies/replyContact.js'
 
 /**
  * Etapas 3 a 5 (DISENO.md, secciones 7 y 8) para los negocios seleccionados:
@@ -231,20 +232,25 @@ async function composeReply(state: LeadState, shared: Shared): Promise<boolean> 
   const servicePackage = packageOf(shared, first.packageId)
   if (!servicePackage) throw new Error('No hay paquetes cargados.')
   setStage(state.leadId, 'EN_REDACCION')
-  const record = createDraft(state.leadId, state.businessName, last.channel, last.recipient, {
+  // Si contestó por chat pero pidió la propuesta por correo, la respuesta va por correo a esa dirección.
+  const redirect = last.channel === 'EMAIL' ? null : replyContactFor(state.leadId)
+  const channel = redirect?.channel ?? last.channel
+  const record = createDraft(state.leadId, state.businessName, channel, redirect?.recipient ?? last.recipient, {
     touch: last.touch, parentId: last.id, kind: 'RESPUESTA', inboxId: inbound.id,
   })
   Object.assign(record, { strategy: first.strategy, packageId: servicePackage.id })
-  const theirWords = (inbound.body?.trim() || inbound.summary || 'Respondió con interés, sin más detalle.').slice(0, MAX_REPLY_CHARS)
+  const said = (inbound.body?.trim() || inbound.summary || 'Respondió con interés, sin más detalle.').slice(0, MAX_REPLY_CHARS)
+  const where = last.channel === 'INSTAGRAM' ? 'Instagram' : 'WhatsApp'
+  const theirWords = redirect ? `${said}\n\n(Nos escribió por ${where} y pidió que le mandáramos la propuesta a este correo.)` : said
   return runAttempts({
-    record, dossier, markdown: `${toMarkdownDossier(dossier)}\n\n## Lo que nos respondió\n${theirWords}`, channel: last.channel,
+    record, dossier, markdown: `${toMarkdownDossier(dossier)}\n\n## Lo que nos respondió\n${theirWords}`, channel,
     strategy: first.strategy, servicePackage, fact: null,
     guide: `${shared.replyGuide}\n\n---\nGuía del primer mensaje (tono y palabras):\n${shared.guide}`,
     signature: shared.signature,
     touch: null,
     reply: {
       previousMessages: thread.map((draft) => draft.body ?? '').filter(Boolean),
-      subject: last.channel === 'EMAIL' ? threadSubject(inbound.subject ?? first.subject) : null,
+      subject: last.channel === 'EMAIL' ? threadSubject(inbound.subject ?? first.subject) : redirect ? `Propuesta para ${state.businessName}` : null,
       priceDefined: servicePackage.setupPriceCop !== null || servicePackage.monthlyPriceCop !== null,
     },
     variant: null,

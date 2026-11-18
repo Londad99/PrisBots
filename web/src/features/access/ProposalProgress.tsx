@@ -46,9 +46,11 @@ export function ProposalProgressCard({ draftId }: { draftId: number }) {
           }
         />
         <Stepper.Step
-          label="Mándala desde «Para enviar»"
+          label={progress.byEmail ? `Prismond la manda por correo a ${progress.byEmail}` : 'Mándala desde «Para enviar»'}
           description={
-            progress.step === 'LISTA' ? (
+            progress.byEmail ? (
+              progress.detail ?? 'Tú no tienes que enviar nada. Si quieres, avísale por el chat que se la mandamos al correo.'
+            ) : progress.step === 'LISTA' ? (
               <>
                 <Text size="sm" component="span" display="block">
                   En este orden: 1) el boceto, 2) la propuesta, 3) el mensaje. Luego toca «Ya lo envié».
@@ -69,9 +71,16 @@ export function ProposalProgressCard({ draftId }: { draftId: number }) {
 }
 
 /** La etiqueta corta para la lista de chats, con el atajo cuando ya está lista. */
-export function ProposalBadge({ step }: { step: ProposalStep }) {
+export function ProposalBadge({ step, byEmail = null }: { step: ProposalStep; byEmail?: string | null }) {
   const goToTab = useGoToTab()
   const meta = PROPOSAL_BADGE[step]
+  if (byEmail && step !== 'REVISAR') {
+    return (
+      <Badge color={step === 'ENVIADA' ? 'gray' : 'blue'} variant="light">
+        {step === 'ENVIADA' ? 'Propuesta enviada por correo' : 'Propuesta: va por correo'}
+      </Badge>
+    )
+  }
   if (step === 'LISTA') {
     return (
       <Button size="compact-sm" color="teal" leftSection={<Send size={14} aria-hidden />} onClick={() => goToTab('outbox')}>

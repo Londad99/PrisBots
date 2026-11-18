@@ -8,6 +8,7 @@ import { PackagesPage } from '@/features/packages/PackagesPage'
 import { useLock, useUnlock } from './accessApi'
 import { OfflineBanner, useQueueSync } from './OfflineBanner'
 import { OperatorAssistant } from './OperatorAssistant'
+import { OperatorDiscardButton } from './OperatorDiscard'
 import { OperatorRound } from './OperatorRound'
 import { useOfflineState } from './offline'
 import { OperatorSentChats, QuickRepliesGuide } from './OperatorReplies'
@@ -179,7 +180,7 @@ function OperatorOutbox() {
         </Alert>
       )}
       {proposals.map((draft) => (
-        <DraftCard key={draft.id} draft={draft} dryRun={false} operator />
+        <DraftCard key={draft.id} draft={draft} dryRun={false} operator extraActions={<OperatorDiscardButton draft={draft} />} />
       ))}
       {proposals.length > 0 && firstMessages.length > 0 && (
         <Title order={3} size="h5" mt="md">
@@ -187,7 +188,7 @@ function OperatorOutbox() {
         </Title>
       )}
       {firstMessages.map((draft) => (
-        <DraftCard key={draft.id} draft={draft} dryRun={false} operator />
+        <DraftCard key={draft.id} draft={draft} dryRun={false} operator extraActions={<OperatorDiscardButton draft={draft} />} />
       ))}
     </Stack>
   )

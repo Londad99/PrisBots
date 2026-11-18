@@ -22,6 +22,8 @@ export type ProposalStep = 'PREPARANDO' | 'LISTA' | 'ENVIADA' | 'REVISAR'
 export interface ProposalProgress {
   step: ProposalStep
   detail: string | null
+  /** Pidió la propuesta por correo: la manda Prismond, no ella. */
+  byEmail: string | null
 }
 
 export interface QuickReply {
@@ -109,5 +111,24 @@ export function useOperatorReply() {
     onSuccess: (result) => {
       if (result) void queryClient.invalidateQueries({ queryKey: ['operator'] })
     },
+  })
+}
+
+/** Espejo de DISCARD_REASONS en server/src/routes/operator.ts. */
+export const DISCARD_REASONS = {
+  NO_ES_EL_NEGOCIO: 'El contacto no es de ese negocio',
+  CERRADO: 'Está cerrado o ya no existe',
+  NO_APLICA: 'No encaja (ya tiene página, es una cadena, otro país…)',
+  OTRO: 'Otro motivo',
+} as const
+
+export type DiscardReason = keyof typeof DISCARD_REASONS
+
+/** «No enviar»: necesita conexión (no se deja en la fila: es una decisión que hay que ver al momento). */
+export function useOperatorDiscard() {
+  const queryClient = useQueryClient()
+  return useMutation<unknown, ApiError, { draftId: number; reason: DiscardReason; note: string }>({
+    mutationFn: ({ draftId, ...body }) => api.post(`/operator/drafts/${draftId}/discard`, body, { timeoutMs: OPERATOR_TIMEOUT_MS }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['operator'] }),
   })
 }
